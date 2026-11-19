@@ -49,15 +49,33 @@ npm run dev               # http://localhost:3000 (database migrations run on bo
 ```
 
 1. Sign up with any email and a password of 8 or more characters.
-2. Click **New project** and drop `fixtures/scores/orchestra-demo.musicxml`.
-   To try the Sync step, also drop `fixtures/audio/orchestra-demo.mp3`.
-3. On **Sync**, the aligner runs on the first visit. Click a bar or note in
-   the score, or drag a handle in the piano roll, to place a marker; then
+2. Your library starts with **Sample · Tchaikovsky 6 (Hallé)**: the first
+   movement's score, the Hallé recording and a finished sync (no markers),
+   ready at Customize. It is the shared baseline for manual testing, created
+   once per user the first time the library loads (deleting it does not bring
+   it back), from `fixtures/sample/`. Set `SAMPLE_PROJECT=off` to disable it.
+3. For a project of your own, click **New project** and drop
+   `fixtures/scores/orchestra-demo.musicxml`. To try the Sync step, also drop
+   `fixtures/audio/orchestra-demo.mp3`. To start a fresh project from the
+   sample files instead, use **Use sample files** on the Import page.
+4. On **Sync**, pick an aligner and click **Start sync**. Click a bar or note
+   in the score, or drag a handle in the piano roll, to place a marker; then
    **Recompute** to re-run alignment with it.
-4. On **Customize**, drag glows, recolor parts and sections, hide parts, and
+5. On **Customize**, drag glows, recolor parts and sections, hide parts, and
    undo/redo (`⌘Z` / `⇧⌘Z`).
-5. Watch it in **Preview**, then export a `.ovproj` project file or an MP4
+6. Watch it in **Preview**, then export a `.ovproj` project file or an MP4
    from **Export**.
+
+> **Temporary, remove before an official launch.** The sample project and the
+> "Use sample files" option exist only for team testing. The recording is a
+> commercial Hallé release and the score's license is unclear, so neither may
+> ship. To remove: the `fixtures/sample/` folder (and its `COPY` line in the `Dockerfile`),
+> `src/server/services/sample-project.ts`, the `ensureSampleProject` call and the
+> `/:id/sample-files` route in `src/server/routes/projects.ts`, `api.addSampleFiles`
+> (`src/lib/api/types.ts`, `http.ts`, `mock.ts`), the "Use the sample files" card in
+> `src/components/import/ImportPage.tsx`, `env.sampleProject` and `SAMPLE_PROJECT`,
+> `tests/api/sample-project.test.ts`, and add a migration that drops
+> `app.sample_projects`.
 
 MP4 export uses WebCodecs, so use Chrome or Edge. Firefox exports video
 without audio, and we haven't tested Safari yet.
@@ -95,7 +113,9 @@ and the unit, API and end-to-end tests on Node 24. On older Node versions the
 jsdom component tests that read fixtures from disk fail to load.
 
 Alignment accuracy has its own scripts, run with `npx tsx`:
-`scripts/eval-align.ts` checks the aligner on the synthetic demo recording.
+`scripts/eval-align.ts` checks the aligner on the synthetic demo recording, and
+`scripts/eval-real.ts` runs an aligner on a real score and recording and
+compares it with a reference table (needs `ffmpeg`).
 
 ## Project layout
 
@@ -109,8 +129,11 @@ Alignment accuracy has its own scripts, run with `npx tsx`:
   worker (`align/`), audio engines, MP4 export and the visualizer.
 - `src/components/`: UI components, with one folder per screen (`sync/`,
   `customize/`, `editor/`, …) and the shared primitives in `ui/`.
-- `tests/`: unit, API and end-to-end tests. Test inputs are in `fixtures/`.
-- `docs/`: the spec, design decisions (`decisions/`, ADRs 0001–0023), plans,
+- `tests/`: unit, API and end-to-end tests.
+- `fixtures/`: the demo score and recording, parser quirk fixtures
+  (`npm run fixtures` regenerates the generated ones), and `sample/` (the
+  library's sample project).
+- `docs/`: the spec, design decisions (`decisions/`, ADRs 0001–0026), plans,
   research and handoff notes.
 - `infra/`, `scripts/`: AWS resources and deploy scripts.
 
