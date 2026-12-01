@@ -8,7 +8,9 @@ paths:
 
 - Page order is fixed: Import → Sync (audio only) → Customize → Preview → Export.
   Back-navigation: Preview → Customize, and Preview → Sync when a recording exists.
-- Customize layout: instrument list left, visual layout center, settings right.
+- Customize (ADR 0027): first visit runs setup (style chooser, then
+  Arrangement) with no header or tool bar; then the editor: Viewer with the
+  Timeline under it on the left, the Editor panel on the right.
 - Preview: large visualization plus collapsible score, orchestra viewer, and
   visualizer panels; playback controls, score page navigation independent of
   the playing measure, current-measure highlight, click a measure to start.
@@ -24,6 +26,7 @@ paths:
   Sync and Preview use `Transport`; editor pages (ADR 0022) use
   `EditorTransport`, a compact layout of the same controls. Both live in
   `src/components/music/Transport.tsx`; don't add a third.
-- Every project step has the same workflow header (`WorkflowNav`). Editor
+- Every project step has the same workflow header (`WorkflowNav`), except
+  Customize's setup screens (ADR 0027). Editor
   pages put their menus and tools in a tool bar at the top of the editor
   window, not in the header (ADR 0023).
