@@ -1,6 +1,7 @@
 import type { InfoMap } from "./info-map";
 import type { Section } from "./sections";
 import type { SyncState } from "./sync";
+import type { ArrangementPresetId } from "./arrangement";
 
 export interface PartPosition {
   /** 0–1, left → right */
@@ -24,6 +25,19 @@ export interface DisplaySettings {
   reducedMotion: boolean;
   /** 0.6–1.4 multiplier on glow size */
   glowScale: number;
+  /**
+   * Customize setup (ADR 0027). New projects start with `confirmed: false`,
+   * which opens the setup screens; missing means a project from before the
+   * setup flow, which opens straight in the editor.
+   */
+  layout?: DisplayLayout;
+}
+
+export interface DisplayLayout {
+  style: "standard" | "abstract";
+  /** the last preset applied in Arrangement */
+  preset: ArrangementPresetId;
+  confirmed: boolean;
 }
 
 export type AudioSource = "uploaded" | "generated";

@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import type { ProjectStage } from "@/shared/domain";
 import type { DisplaySettings } from "@/shared/project-file";
 import { SECTIONS } from "@/shared/sections";
+import { ARRANGEMENT_PRESET_IDS } from "@/shared/arrangement";
 import { parseSyncState, SyncShapeError, type SyncState } from "@/shared/sync";
 import { ValidationError } from "../errors";
 import * as exportsService from "../services/exports";
@@ -157,6 +158,13 @@ function parseDisplay(body: Record<string, unknown>): DisplaySettings {
         throw new ValidationError(`${field}.${key} must be a hex color like #e2b04c`);
       }
     }
+  }
+  if (body.layout !== undefined) {
+    if (!isPlainObject(body.layout)) throw new ValidationError("layout must be an object");
+    const layout = body.layout as Record<string, unknown>;
+    oneOf(layout.style, "layout.style", ["standard", "abstract"] as const);
+    oneOf(layout.preset, "layout.preset", ARRANGEMENT_PRESET_IDS);
+    bool(layout.confirmed, "layout.confirmed");
   }
   return body as unknown as DisplaySettings;
 }

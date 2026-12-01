@@ -271,6 +271,14 @@ describe("audio, sync and display", () => {
     for (const bad of [{ ...DISPLAY, glowScale: 3 }, { ...DISPLAY, positions: [] }, { ...DISPLAY, sections: { P1: "Choir" } }]) {
       expect((await client.put(`/api/projects/${project.id}/display`, bad)).status).toBe(400);
     }
+    // Customize setup state (ADR 0027): optional, checked when present.
+    const withLayout: DisplaySettings = { ...DISPLAY, layout: { style: "standard", preset: "chamber-group", confirmed: true } };
+    const laid = await client.put<{ project: ProjectDto }>(`/api/projects/${project.id}/display`, withLayout);
+    expect(laid.status).toBe(200);
+    expect(laid.body.project.display?.layout).toEqual(withLayout.layout);
+    for (const layout of [[], { style: "fancy", preset: "symphony", confirmed: true }, { style: "standard", preset: "marching-band", confirmed: true }, { style: "standard", preset: "symphony", confirmed: "yes" }]) {
+      expect((await client.put(`/api/projects/${project.id}/display`, { ...DISPLAY, layout })).status).toBe(400);
+    }
     // Display edits log at most one "edit" line per 10 minutes.
     await client.put(`/api/projects/${project.id}/display`, { ...DISPLAY, glowScale: 1.2 });
     const activity = (await client.get<{ activity: ActivityItem[] }>("/api/activity")).body.activity;
