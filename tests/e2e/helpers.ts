@@ -338,3 +338,13 @@ export async function pickColor(page: Page, label: string, hex: string, scope = 
 export async function startSync(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Start sync" }).click();
 }
+
+/**
+ * A new project's first visit to Customize opens setup (ADR 0027): pick
+ * Standard, then Confirm the suggested arrangement. Waits for the editor.
+ */
+export async function passCustomizeSetup(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Standard" }).click();
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByRole("heading", { name: "Customize the display", level: 1 })).toBeAttached();
+}

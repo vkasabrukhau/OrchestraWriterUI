@@ -2,7 +2,8 @@
 
 import { create } from "zustand";
 import type { InfoMap } from "@/shared/info-map";
-import type { DisplaySettings, PartPosition } from "@/shared/project-file";
+import type { DisplayLayout, DisplaySettings, PartPosition } from "@/shared/project-file";
+import type { ArrangementPresetId } from "@/shared/arrangement";
 import { DEFAULT_SECTION_COLORS, type Section } from "@/shared/sections";
 import { appliedOf, markerBounds, markerPosition, normalizeMarkerLabel, sameMarkerSpot, type ManualMarker, type SyncState } from "@/shared/sync";
 import { canonicalPosition, normalizeMarkers } from "@/lib/score/stamps";
@@ -28,6 +29,7 @@ import type { ProjectDto } from "@/shared/api";
 import { api, errorMessage } from "@/lib/api";
 import { peaksFromInfoMap } from "@/lib/audio";
 import { defaultPositions } from "@/lib/visualizer/seating";
+import { arrangementPositions } from "@/lib/visualizer/arrangements";
 import { jsonEqual } from "@/lib/utils/equal";
 import { defaultDisplay } from "./display-defaults";
 
@@ -103,6 +105,13 @@ interface ProjectState {
   /** group the edits until `endGesture` into one undo step (a drag) */
   beginGesture: () => void;
   endGesture: () => void;
+  /** drop the open gesture: its edits are undone and leave no undo step (Arrangement's Back) */
+  cancelGesture: () => void;
+  // Customize setup (ADR 0027)
+  /** re-seat the parts with a preset; `original` is what "original" restores */
+  applyArrangement: (preset: ArrangementPresetId, original: Record<string, PartPosition>) => void;
+  /** Confirm: mark setup done. Outside the undo history, so undo never reopens setup. */
+  finishSetup: (patch?: Partial<Omit<DisplayLayout, "confirmed">>) => void;
   // project metadata
   rename: (title: string) => Promise<void>;
   // sync (ADR 0018: edits change `manual` only; timing reads `applied` until a recompute)
@@ -150,8 +159,8 @@ let loadedInfoMapKey: string | null = null;
 export const HISTORY_LIMIT = 100;
 let past: DisplaySettings[] = [];
 let future: DisplaySettings[] = [];
-/** inside a gesture, only the first edit records a snapshot */
-let gesture: { recorded: boolean } | null = null;
+/** inside a gesture, only the first edit records a snapshot; `base` is the display it started from */
+let gesture: { recorded: boolean; base: DisplaySettings | null; projectId: string | null } | null = null;
 /** Edits with the same merge key closer together than this share one undo step. */
 export const MERGE_WINDOW_MS = 1000;
 /** the merge key and time of the last display edit */
@@ -273,8 +282,13 @@ export const useProject = create<ProjectState>((set, get) => {
   /** Swap `display` for a snapshot from history and autosave it like any edit. */
   const restoreDisplay = (from: DisplaySettings[], to: DisplaySettings[]) => {
     const current = get().display;
-    const next = from.pop();
-    if (!current || !next) return;
+    const popped = from.pop();
+    if (!current || !popped) return;
+    // finishing setup is not an edit: an undo never sends the user back to it
+    const next =
+      popped.layout && current.layout && popped.layout.confirmed !== current.layout.confirmed
+        ? { ...popped, layout: { ...popped.layout, confirmed: current.layout.confirmed } }
+        : popped;
     to.push(current);
     gesture = null;
     lastMerge = null;
@@ -564,11 +578,41 @@ export const useProject = create<ProjectState>((set, get) => {
     undo: () => restoreDisplay(past, future),
     redo: () => restoreDisplay(future, past),
     beginGesture: () => {
-      gesture = { recorded: false };
+      gesture = { recorded: false, base: get().display, projectId: get().projectId };
       lastMerge = null;
     },
     endGesture: () => {
       gesture = null;
+    },
+    cancelGesture: () => {
+      const g = gesture;
+      gesture = null;
+      lastMerge = null;
+      if (!g || g.projectId !== get().projectId || !g.base) return;
+      if (g.recorded) past.pop();
+      if (get().display === g.base) {
+        set({ canUndo: past.length > 0 });
+        return;
+      }
+      editVersion++;
+      set({ display: g.base, dirty: true, canUndo: past.length > 0, canRedo: future.length > 0 });
+      schedule("display", DISPLAY_SAVE_DEBOUNCE_MS);
+    },
+
+    applyArrangement: (preset, original) =>
+      editDisplay((s) => {
+        if (!s.display || !s.infoMap) return null;
+        const layout: DisplayLayout = { style: "standard", confirmed: false, ...s.display.layout, preset };
+        return { ...s.display, positions: arrangementPositions(preset, s.infoMap.instruments, s.display.sections, original), layout };
+      }),
+
+    finishSetup: (patch) => {
+      const display = get().display;
+      if (!display) return;
+      const layout: DisplayLayout = { style: "standard", preset: "symphony", ...display.layout, ...patch, confirmed: true };
+      editVersion++;
+      set({ display: { ...display, layout }, dirty: true });
+      schedule("display", DISPLAY_SAVE_DEBOUNCE_MS);
     },
 
     rename: async (title) => {

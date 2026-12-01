@@ -1,4 +1,4 @@
-import { AUDIO_FILE, DEMO, SCORE_FILE, api, expect, open, pickColor, previewBar, projectIdFrom, reload, stepUrl, test, startSync } from "./helpers";
+import { AUDIO_FILE, DEMO, SCORE_FILE, api, expect, open, pickColor, previewBar, projectIdFrom, reload, stepUrl, test, startSync, passCustomizeSetup } from "./helpers";
 
 /** Violin I's part id in the demo score. */
 const VIOLIN_I = "P10";
@@ -78,7 +78,7 @@ test("a recording goes from upload through sync, display, preview and both expor
   await test.step("Customize: a new Strings color and a dragged glow both persist", async () => {
     await page.getByRole("button", { name: "Continue to Customize" }).click();
     await expect(page).toHaveURL(stepUrl("customize"));
-    await expect(page.getByRole("heading", { name: "Customize the display", level: 1 })).toBeVisible();
+    await passCustomizeSetup(page);
 
     const sectionColors = page.getByRole("region", { name: "Section colors" });
     await pickColor(page, "Strings color", NEW_STRINGS, sectionColors);
