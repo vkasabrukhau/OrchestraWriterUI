@@ -39,6 +39,8 @@ export interface StageProps {
   onFrame?: (parts: Array<{ id: string; playing: boolean; dynamic: Dynamic; level: number }>) => void;
   /** force label mode */
   labelMode?: DisplaySettings["labelMode"] | "none";
+  /** canvas resolution as a fraction of the device's (the Viewer's ½ and ¼ for speed); default 1 */
+  renderScale?: number;
 }
 
 const LABEL_HZ = 10;
@@ -62,6 +64,7 @@ export function Stage({
   onMeasure,
   onFrame,
   labelMode,
+  renderScale = 1,
 }: StageProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -70,6 +73,8 @@ export function Stage({
   const displayRef = useRef(display);
   const [labels, setLabels] = useState<StageLabel[]>([]);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const scaleRef = useRef(renderScale);
+  const fitRef = useRef<(() => void) | null>(null);
   const mode = labelMode ?? (display.showLabels ? display.labelMode : "none");
   const propsRef = useRef({ clock, interactive, selectedId, previewAll, showSeating, onMeasure, onFrame, mode });
   useEffect(() => {
@@ -91,9 +96,10 @@ export function Stage({
     rendererRef.current = renderer;
     const fit = () => {
       const r = wrap.getBoundingClientRect();
-      renderer.resize(r.width, r.height, window.devicePixelRatio || 1);
+      renderer.resize(r.width, r.height, (window.devicePixelRatio || 1) * scaleRef.current);
       setSize({ w: r.width, h: r.height });
     };
+    fitRef.current = fit;
     const ro = new ResizeObserver(fit);
     ro.observe(wrap);
     // the renderer reads the stage tokens on resize; re-read them when ThemeSync switches Direction A/B
@@ -104,8 +110,14 @@ export function Stage({
       themeObserver.disconnect();
       renderer.destroy();
       rendererRef.current = null;
+      fitRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    scaleRef.current = renderScale;
+    fitRef.current?.();
+  }, [renderScale]);
 
   // render loop
   useEffect(() => {

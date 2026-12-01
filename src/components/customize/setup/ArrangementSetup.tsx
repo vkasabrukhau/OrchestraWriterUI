@@ -55,7 +55,9 @@ export function ArrangementSetup({
   }, []);
 
   const presets = ARRANGEMENT_PRESETS.filter((p) => p.id !== "original" || fromEditor);
-  const ordered = [...presets].sort((a, b) => Number(b.id === suggested) - Number(a.id === suggested));
+  // the current seating (from the editor), then the suggestion, then the rest
+  const rank = (id: ArrangementPresetId) => (id === "original" ? 2 : id === suggested ? 1 : 0);
+  const ordered = [...presets].sort((a, b) => rank(b.id) - rank(a.id));
 
   const pick = (id: ArrangementPresetId) => {
     setActive(id);
