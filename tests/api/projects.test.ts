@@ -305,7 +305,20 @@ describe("audio, sync and display", () => {
     const display = await client.put<{ project: ProjectDto }>(`/api/projects/${project.id}/display`, DISPLAY);
     expect(display.status).toBe(200);
     expect(display.body.project.display).toEqual(DISPLAY);
-    for (const bad of [{ ...DISPLAY, glowScale: 3 }, { ...DISPLAY, positions: [] }, { ...DISPLAY, sections: { P1: "Choir" } }]) {
+    // showMotifs is optional (absent = on) and must be a boolean when present.
+    const withMotifs = await client.put<{ project: ProjectDto }>(`/api/projects/${project.id}/display`, { ...DISPLAY, showMotifs: false });
+    expect(withMotifs.status).toBe(200);
+    expect(withMotifs.body.project.display?.showMotifs).toBe(false);
+    // motifEffects is optional and checked; unknown keys are dropped
+    const effects = { reach: "medium", fadeOverGlows: false, meetOnDoublings: true, styles: { m1: { preset: "shards", color: "rose", junk: 1 } } };
+    const withEffects = await client.put<{ project: ProjectDto }>(`/api/projects/${project.id}/display`, { ...DISPLAY, motifEffects: effects });
+    expect(withEffects.status).toBe(200);
+    expect(withEffects.body.project.display?.motifEffects).toEqual({ ...effects, styles: { m1: { preset: "shards", color: "rose" } } });
+    await client.put(`/api/projects/${project.id}/display`, DISPLAY);
+    for (const bad of [{ ...DISPLAY, motifEffects: { ...effects, reach: "far" } }, { ...DISPLAY, motifEffects: { ...effects, styles: { m1: { color: "#ff0000" } } } }]) {
+      expect((await client.put(`/api/projects/${project.id}/display`, bad)).status).toBe(400);
+    }
+    for (const bad of [{ ...DISPLAY, glowScale: 3 }, { ...DISPLAY, positions: [] }, { ...DISPLAY, sections: { P1: "Choir" } }, { ...DISPLAY, showMotifs: "yes" }]) {
       expect((await client.put(`/api/projects/${project.id}/display`, bad)).status).toBe(400);
     }
     // Display edits log at most one "edit" line per 10 minutes.

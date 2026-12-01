@@ -18,6 +18,11 @@ description: Schema, versioning, and packaging rules for the importable Orchestr
   "motifs":  { "version": 1, "params": {...}, "motifs": [...] } | null
 }
 ```
+`display` may also carry `showMotifs` and `motifEffects` (how motifs look on
+the stage, `src/shared/motif-effects.ts`). Both are optional and absent means
+the defaults, so they need no version bump; the server checks `motifEffects`
+when the project is re-created.
+
 Version history: 1 → 2 added `motifs` (ADR 0027; a v1 file migrates to
 `motifs: null`). On open, motif occurrences are checked against the freshly
 parsed info map (`reconcileMotifs`); passages that no longer match are

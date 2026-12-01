@@ -13,6 +13,13 @@ description: How the orchestra glow visualizer encodes playing state, written dy
 
 Everything else (pitch, articulation, ramps, look-ahead) is later phase.
 
+Pending scope agreement (ADR 0027, `feat/motif-detection`): **motif rings
+and particles** in a separate motif palette (`src/shared/motif-effects.ts`)
+around a part's glow while it plays a kept motif, with a motif key under the
+dynamics legend. The look follows the motif's character, never loudness.
+They must never change brightness, hue, size or position of the glow, and
+particles dim inside other playing glows.
+
 ## Layout
 - Default: labeled orchestra seating plan, conductor at bottom center.
   Strings front, woodwinds behind, brass behind them, percussion at the back.

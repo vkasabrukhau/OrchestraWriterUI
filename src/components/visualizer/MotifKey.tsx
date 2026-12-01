@@ -1,0 +1,70 @@
+"use client";
+
+import type { MotifParticlePreset } from "@/shared/motif-effects";
+import type { MotifKeyItem } from "@/lib/visualizer";
+import { cx } from "@/lib/utils/format";
+
+/** The particle shape a motif throws, as a small icon (matches drawMotifGlyph in the export). */
+export function MotifGlyph({ preset, color, size = 14 }: { preset: MotifParticlePreset; color: string; size?: number }) {
+  const common = { width: size, height: size, viewBox: "-7 -7 14 14", "aria-hidden": true } as const;
+  if (preset === "sparks") {
+    return (
+      <svg {...common}>
+        <g stroke={color} strokeWidth="1.6" strokeLinecap="round">
+          <line x1="-6" y1="0" x2="6" y2="0" />
+          <line x1="0" y1="-6" x2="0" y2="6" />
+          <line x1="-4.2" y1="-4.2" x2="4.2" y2="4.2" />
+          <line x1="-4.2" y1="4.2" x2="4.2" y2="-4.2" />
+        </g>
+      </svg>
+    );
+  }
+  if (preset === "embers") {
+    return (
+      <svg {...common}>
+        <g fill={color}>
+          <circle cx="-3" cy="2" r="2.4" />
+          <circle cx="2.6" cy="1.6" r="2" />
+          <circle cx="0" cy="-3" r="2.1" />
+        </g>
+      </svg>
+    );
+  }
+  if (preset === "petals") {
+    return (
+      <svg {...common}>
+        <ellipse rx="6" ry="2.7" fill={color} transform="rotate(28)" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common}>
+      <path d="M0 -6 L5 4.5 L-4 3 Z" fill={color} />
+    </svg>
+  );
+}
+
+/**
+ * The key for motif colors on the stage: each kept motif's particle shape,
+ * color and name, lit while it plays, with how many times it has started.
+ */
+export function MotifKey({ items, reducedMotion, className }: { items: MotifKeyItem[]; reducedMotion?: boolean; className?: string }) {
+  if (items.length === 0) return null;
+  return (
+    <div className={cx("stage-glass pointer-events-none rounded-xl px-3 py-2", className)} aria-label="Motif key" role="group">
+      <p className="mb-1 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-stage-text-3">Motifs</p>
+      <ul className="space-y-1">
+        {items.map((m) => (
+          <li
+            key={m.motifId}
+            className={cx("flex items-center gap-2 text-[11px] font-semibold", m.active ? "text-stage-text" : "text-stage-text-3", !reducedMotion && "transition-colors duration-200")}
+          >
+            <MotifGlyph preset={m.preset} color={m.color} size={12} />
+            <span className="max-w-[12rem] truncate">{m.name}</span>
+            {m.count > 0 && <span className="tnum ml-auto pl-2 text-[10px] font-medium text-stage-text-3">×{m.count}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

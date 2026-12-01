@@ -45,6 +45,9 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
   const setStage = useProject((s) => s.setStage);
   const setShowLabels = useProject((s) => s.setShowLabels);
   const setReducedMotion = useProject((s) => s.setReducedMotion);
+  const setShowMotifs = useProject((s) => s.setShowMotifs);
+  const motifs = useProject((s) => s.motifs);
+  const hasKeptMotifs = motifs?.motifs.some((m) => m.status === "accepted") ?? false;
   const { clock, measureAt, seekMeasure, toScore, hasRecording, aligned } = useProjectTiming();
   const peaks = useWaveform({ peaks: storePeaks, infoMap });
 
@@ -170,7 +173,7 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
             }
           >
             <div ref={stageRef} className="relative [&:fullscreen]:flex [&:fullscreen]:items-center [&:fullscreen]:bg-stage">
-              <Stage infoMap={infoMap} display={display} clock={clock} onFrame={onFrame} onMeasure={onMeasure} />
+              <Stage infoMap={infoMap} display={display} clock={clock} onFrame={onFrame} onMeasure={onMeasure} motifs={motifs} />
             </div>
           </Panel>
           {!panels.stage && (
@@ -230,6 +233,7 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
           <div className="mt-6 space-y-3 border-t border-line pt-5">
             <Toggle label="Show part labels" checked={display.showLabels} onChange={setShowLabels} />
             <Toggle label="Reduced motion" checked={display.reducedMotion} onChange={setReducedMotion} />
+            {hasKeptMotifs && <Toggle label="Show motifs" checked={display.showMotifs !== false} onChange={setShowMotifs} />}
           </div>
         </aside>
       </div>

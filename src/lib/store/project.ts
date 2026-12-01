@@ -4,6 +4,7 @@ import { create } from "zustand";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings, PartPosition } from "@/shared/project-file";
 import { emptyMotifMap, type MotifMap } from "@/shared/motifs";
+import { DEFAULT_MOTIF_EFFECTS, type MotifEffects } from "@/shared/motif-effects";
 import { DEFAULT_SECTION_COLORS, type Section } from "@/shared/sections";
 import { appliedOf, markerBounds, markerPosition, normalizeMarkerLabel, sameMarkerSpot, type ManualMarker, type SyncState } from "@/shared/sync";
 import { canonicalPosition, normalizeMarkers } from "@/lib/score/stamps";
@@ -96,6 +97,10 @@ interface ProjectState {
   setShowLabels: (v: boolean) => void;
   setLabelMode: (m: DisplaySettings["labelMode"]) => void;
   setReducedMotion: (v: boolean) => void;
+  /** motif progress rings on the stage (ADR 0027) */
+  setShowMotifs: (v: boolean) => void;
+  /** change how motifs look on the stage (ring, beam, particles); one undo step, autosaved with display */
+  setMotifEffects: (fn: (effects: MotifEffects) => MotifEffects) => void;
   setGlowScale: (v: number, opts?: EditOptions) => void;
   /** put one part back on its default seat and drop its color override */
   resetPart: (id: string) => void;
@@ -569,6 +574,8 @@ export const useProject = create<ProjectState>((set, get) => {
     setShowLabels: (showLabels) => editDisplay((s) => (s.display ? { ...s.display, showLabels } : null)),
     setLabelMode: (labelMode) => editDisplay((s) => (s.display ? { ...s.display, labelMode } : null)),
     setReducedMotion: (reducedMotion) => editDisplay((s) => (s.display ? { ...s.display, reducedMotion } : null)),
+    setShowMotifs: (showMotifs) => editDisplay((s) => (s.display ? { ...s.display, showMotifs } : null)),
+    setMotifEffects: (fn) => editDisplay((s) => (s.display ? { ...s.display, motifEffects: fn(s.display.motifEffects ?? DEFAULT_MOTIF_EFFECTS) } : null)),
     setGlowScale: (glowScale, opts) => editDisplay((s) => (s.display ? { ...s.display, glowScale } : null), opts),
 
     resetPart: (id) =>

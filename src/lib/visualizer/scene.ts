@@ -1,8 +1,13 @@
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { CONDUCTOR, GLOW_SIZE } from "./seating";
+
+/** The stage is always drawn 16:9 (Preview, Customize and MP4 export). */
+const STAGE_ASPECT = 16 / 9;
 import type { FrameState } from "./frame-state";
-import type { GlowSprite, RenderScene } from "./renderer";
+import { MOTIF_RING_RADIUS, motifRingsAt } from "./motif-rings";
+import { motifParticlesAt, type MotifFx, type MotifParticle } from "./motif-particles";
+import type { GlowSprite, MotifRingSprite, RenderScene } from "./renderer";
 
 export function partColor(infoMap: InfoMap, display: DisplaySettings, partId: string): string {
   const inst = infoMap.instruments.find((i) => i.id === partId);
@@ -16,7 +21,14 @@ export function buildScene(
   infoMap: InfoMap,
   display: DisplaySettings,
   frame: FrameState | null,
-  options: { showSeating?: boolean; showConductor?: boolean; selectedId?: string | null; forceLevel?: number } = {},
+  options: {
+    showSeating?: boolean;
+    showConductor?: boolean;
+    selectedId?: string | null;
+    forceLevel?: number;
+    /** motif rings and particles at `time` (score seconds); drawn only for visible parts, and only when display.showMotifs isn't off */
+    motifFx?: { fx: MotifFx; time: number; reducedMotion?: boolean };
+  } = {},
 ): RenderScene {
   const visible = new Set(display.visibleParts);
   const sprites: GlowSprite[] = [];
@@ -42,8 +54,31 @@ export function buildScene(
       selected: options.selectedId === inst.id,
     });
   }
+  const motifRings: MotifRingSprite[] = [];
+  let motifParticles: MotifParticle[] = [];
+  const fx = options.motifFx;
+  if (fx && fx.fx.index.entries.length > 0 && display.showMotifs !== false) {
+    const sections = new Map(infoMap.instruments.map((i) => [i.id, i.section]));
+    const seat = (partId: string) => (visible.has(partId) && sections.has(partId) ? (display.positions[partId] ?? { x: 0.5, y: 0.5 }) : undefined);
+    const radius = (partId: string) => GLOW_SIZE[display.sections[partId] ?? sections.get(partId) ?? "Other"].rx * MOTIF_RING_RADIUS;
+    for (const ring of motifRingsAt(fx.fx.index, fx.time, { reducedMotion: fx.reducedMotion })) {
+      const pos = seat(ring.partId);
+      if (!pos) continue;
+      motifRings.push({ ...ring, x: pos.x, y: pos.y, r: radius(ring.partId) });
+    }
+    if (!fx.reducedMotion) {
+      motifParticles = motifParticlesAt(fx.fx.index, fx.fx.events, fx.time, {
+        aspect: STAGE_ASPECT,
+        position: seat,
+        ringRadius: (partId) => radius(partId) * display.glowScale,
+        glows: sprites.filter((g) => g.level > 0.05).map((g) => ({ partId: g.id, x: g.x, y: g.y, r: g.rx * display.glowScale * 0.8 })),
+      });
+    }
+  }
   return {
     sprites,
+    ...(motifRings.length > 0 ? { motifRings } : {}),
+    ...(motifParticles.length > 0 ? { motifParticles } : {}),
     showSeating: options.showSeating ?? true,
     showConductor: options.showConductor ?? true,
     glowScale: display.glowScale,

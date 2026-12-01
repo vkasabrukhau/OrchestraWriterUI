@@ -158,6 +158,7 @@ function StageArea({
   const onFrame = usePartActivity((s) => s.set);
   const { setPosition, beginGesture, endGesture } = useProject.getState();
   const storePeaks = useProject((s) => s.peaks);
+  const motifs = useProject((s) => s.motifs);
   const playing = usePlayback((s) => s.playing);
   const { clock, measureAt } = useProjectTiming();
   // re-render on bar changes only, not every frame
@@ -219,6 +220,8 @@ function StageArea({
               showLegend={showLegend}
               showSeating={showSeating}
               onFrame={onFrame}
+              // paused, every glow is lit for placing parts; motif rings show only while playing
+              motifs={playing ? motifs : null}
               ariaLabel="Orchestra stage. Click a glow to select it, drag to move it; with the stage focused, arrow keys nudge the selected part."
               className="shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
             />

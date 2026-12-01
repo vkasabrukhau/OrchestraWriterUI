@@ -7,6 +7,7 @@ import type { DisplaySettings } from "@/shared/project-file";
 import { SECTIONS } from "@/shared/sections";
 import { parseSyncState, SyncShapeError, type SyncState } from "@/shared/sync";
 import { MotifShapeError, parseMotifMap, type MotifMap } from "@/shared/motifs";
+import { MotifEffectsShapeError, parseMotifEffects } from "@/shared/motif-effects";
 import { ValidationError } from "../errors";
 import * as exportsService from "../services/exports";
 import * as projects from "../services/projects";
@@ -146,6 +147,16 @@ function parseDisplay(body: Record<string, unknown>): DisplaySettings {
   }
   bool(body.showLabels, "showLabels");
   bool(body.reducedMotion, "reducedMotion");
+  if (body.showMotifs !== undefined) bool(body.showMotifs, "showMotifs");
+  if (body.motifEffects !== undefined) {
+    try {
+      // replaced by the checked copy, so unknown keys don't reach the database
+      body.motifEffects = parseMotifEffects(body.motifEffects);
+    } catch (e) {
+      if (e instanceof MotifEffectsShapeError) throw new ValidationError(e.message);
+      throw e;
+    }
+  }
   oneOf(body.labelMode, "labelMode", ["sections", "parts"] as const);
   num(body.glowScale, "glowScale", { min: 0.6, max: 1.4 });
   for (const section of Object.values(body.sections as Record<string, unknown>)) {

@@ -1,3 +1,5 @@
+import type { MotifParticle } from "./motif-particles";
+import type { MotifRing } from "./motif-rings";
 import type { Dynamic } from "@/shared/dynamics";
 
 /** One glow to draw. Coordinates are normalized 0–1 on the stage. */
@@ -18,8 +20,25 @@ export interface GlowSprite {
   selected?: boolean;
 }
 
+/**
+ * A motif ring around a part's glow (ADR 0027). Ink and motif color only: it
+ * never changes the glow's brightness or color. Built from MotifRing
+ * (motif-rings.ts) plus the part's seat.
+ */
+export interface MotifRingSprite extends MotifRing {
+  /** seat, 0–1 of the stage */
+  x: number;
+  y: number;
+  /** ring radius before glowScale, as a share of the stage width */
+  r: number;
+}
+
 export interface RenderScene {
   sprites: GlowSprite[];
+  /** motif rings, drawn over the glows; omitted = none */
+  motifRings?: MotifRingSprite[];
+  /** motif particles, drawn over the rings; omitted = none */
+  motifParticles?: MotifParticle[];
   showSeating: boolean;
   showConductor: boolean;
   /** 0.6–1.4 */

@@ -1,4 +1,5 @@
 import type { InfoMap } from "./info-map";
+import type { MotifEffects } from "./motif-effects";
 import type { MotifMap } from "./motifs";
 import type { Section } from "./sections";
 import type { SyncState } from "./sync";
@@ -25,6 +26,10 @@ export interface DisplaySettings {
   reducedMotion: boolean;
   /** 0.6–1.4 multiplier on glow size */
   glowScale: number;
+  /** draw motif progress rings on the stage (ADR 0027); absent = on */
+  showMotifs?: boolean;
+  /** how motifs look on the stage: ring, beam and particles (ADR 0027); absent = DEFAULT_MOTIF_EFFECTS */
+  motifEffects?: MotifEffects;
 }
 
 export type AudioSource = "uploaded" | "generated";

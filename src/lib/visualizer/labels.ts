@@ -4,6 +4,8 @@ import { BRAVURA_DYNAMICS, DYNAMICS, louder, type Dynamic } from "@/shared/dynam
 import { SECTION_ORDER, type Section } from "@/shared/sections";
 import { mix } from "@/lib/utils/color";
 import { partColor } from "./scene";
+import type { MotifKeyItem } from "./motif-rings";
+import type { MotifParticlePreset } from "@/shared/motif-effects";
 
 /**
  * Part / section labels beside each glow, with leader lines. The same layout
@@ -577,6 +579,111 @@ function legendLayout(ctx: LegendCtx, options: DrawLegendOptions) {
     height: key ? key.y + key.height - m.y : ladder.height,
   };
   return { colWidths, rowWidth, ladder, captionTop, key, bounds };
+}
+
+/* ------------------------------------------------------------------ */
+/* Motif key (export)                                                   */
+/* ------------------------------------------------------------------ */
+
+/** Logical px. Mirrors MotifKey (src/components/visualizer/MotifKey.tsx). */
+export const MOTIF_KEY_METRICS = { padX: 12, padY: 8, title: 9.5, titleGap: 4, row: 18, glyph: 12, glyphGap: 8, text: 11, countGap: 10 } as const;
+const MOTIF_KEY_TITLE = "MOTIFS";
+
+export interface DrawMotifKeyOptions {
+  /** top-left corner, logical px */
+  x: number;
+  y: number;
+  items: MotifKeyItem[];
+  style?: LabelStyle;
+}
+
+function motifKeySize(ctx: LabelCtx, options: DrawMotifKeyOptions) {
+  const style = options.style ?? FALLBACK_LABEL_STYLE;
+  const m = MOTIF_KEY_METRICS;
+  ctx.save();
+  ctx.font = `600 ${m.text}px ${style.sans}`;
+  const nameW = Math.max(0, ...options.items.map((i) => ctx.measureText(i.name).width));
+  ctx.font = `500 ${m.text - 1}px ${style.sans}`;
+  const countW = Math.max(0, ...options.items.map((i) => (i.count > 0 ? ctx.measureText(`×${i.count}`).width : 0)));
+  ctx.restore();
+  return {
+    width: m.padX * 2 + m.glyph + m.glyphGap + nameW + (countW > 0 ? m.countGap + countW : 0),
+    height: m.padY * 2 + m.title + m.titleGap + m.row * options.items.length,
+  };
+}
+
+/** Where the motif key lands; zero size when there are no motifs. */
+export function motifKeyBounds(ctx: LabelCtx, options: DrawMotifKeyOptions): LegendBox {
+  if (options.items.length === 0) return { x: options.x, y: options.y, width: 0, height: 0 };
+  const size = motifKeySize(ctx, options);
+  return { x: options.x, y: options.y, ...size };
+}
+
+/** The key for motif colors: particle shape, color and name per kept motif, lit while it plays. */
+export function drawMotifKey(ctx: CanvasRenderingContext2D, options: DrawMotifKeyOptions): LegendBox {
+  const box = motifKeyBounds(ctx, options);
+  if (box.width === 0) return box;
+  const style = options.style ?? FALLBACK_LABEL_STYLE;
+  const m = MOTIF_KEY_METRICS;
+  ctx.save();
+  glassPanel(ctx, box.x, box.y, box.width, box.height, 12);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.font = `600 ${m.title}px ${style.sans}`;
+  ctx.fillStyle = style.textMuted;
+  withTracking(ctx, 1.71, () => ctx.fillText(MOTIF_KEY_TITLE, box.x + m.padX, box.y + m.padY));
+  ctx.textBaseline = "middle";
+  options.items.forEach((item, i) => {
+    const y = box.y + m.padY + m.title + m.titleGap + m.row * i + m.row / 2;
+    drawMotifGlyph(ctx, item.preset, box.x + m.padX + m.glyph / 2, y, m.glyph / 2, item.color);
+    ctx.font = `600 ${m.text}px ${style.sans}`;
+    ctx.fillStyle = item.active ? style.textStrong : style.textMuted;
+    ctx.fillText(item.name, box.x + m.padX + m.glyph + m.glyphGap, y);
+    if (item.count > 0) {
+      ctx.font = `500 ${m.text - 1}px ${style.sans}`;
+      ctx.fillStyle = style.textMuted;
+      ctx.textAlign = "right";
+      ctx.fillText(`×${item.count}`, box.x + box.width - m.padX, y);
+      ctx.textAlign = "left";
+    }
+  });
+  ctx.restore();
+  return box;
+}
+
+/** A motif's particle shape as a small icon (matches MotifGlyph in the DOM). */
+export function drawMotifGlyph(ctx: CanvasRenderingContext2D, preset: MotifParticlePreset, x: number, y: number, r: number, color: string) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  ctx.beginPath();
+  if (preset === "sparks") {
+    ctx.lineWidth = r * 0.28;
+    ctx.lineCap = "round";
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 4;
+      ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      ctx.lineTo(-Math.cos(a) * r, -Math.sin(a) * r);
+    }
+    ctx.stroke();
+  } else if (preset === "embers") {
+    for (const [dx, dy, rr] of [[-0.43, 0.29, 0.34], [0.37, 0.23, 0.29], [0, -0.43, 0.3]]) {
+      ctx.moveTo(dx * r + rr * r, dy * r);
+      ctx.arc(dx * r, dy * r, rr * r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  } else if (preset === "petals") {
+    ctx.ellipse(0, 0, r * 0.86, r * 0.39, 0.49, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.moveTo(0, -r * 0.86);
+    ctx.lineTo(r * 0.71, r * 0.64);
+    ctx.lineTo(-r * 0.57, r * 0.43);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 function glassPanel(ctx: LegendCtx, x: number, y: number, w: number, h: number, r: number) {

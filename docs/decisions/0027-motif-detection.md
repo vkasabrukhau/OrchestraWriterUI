@@ -88,5 +88,58 @@ MTC-ANN) can extend the evaluation once their licenses are checked.
   motifs to restore. The part lanes outline the open motif's passages in
   ink (dashed while suggested), scroll to its first passage, and have a
   select tool that picks a bar range by dragging across a lane.
-- **The stage does not show motifs yet**; that is the visual redesign's
-  call (read `activeOccurrences`).
+- **Stage display**: see below.
+
+## Stage display (added 2026-12-01)
+Pending the team's scope decision: this adds a fourth thing on screen
+(`.claude/rules/visualizer.md`), so `STATE.md` has to move motifs out of
+later phase in the merging PR. Settled with a prototype on real timings
+(Valse sentimentale, Tchaikovsky 6 fugato and bars 64–79).
+
+- **A neon ring around the glow** while a part plays a kept motif
+  (`src/lib/visualizer/motif-rings.ts`, drawn by `Canvas2DGlowRenderer`).
+  One segment per note, sized by rhythm, clockwise from 12 o'clock; notes
+  still to come show as a faint track. Nothing appears before an entry
+  starts, which keeps it narrower than the later-phase look-ahead ring. The
+  ring and particles never change a glow's brightness, color, size or seat.
+- **Character decides the look** (speed, leap size, rhythmic variety →
+  an "energy" 0–1, never loudness). Calm motifs: a round ring, a steady beam
+  and a trail of particles behind it. Energetic motifs: a corner on every
+  note boundary (so each motif has its own silhouette), a beam that starts
+  slow and accelerates into each corner, and a hit there: a spike, a flash,
+  a spring pulse of the whole ring and, on strong hits, an afterimage.
+  Notes shorter than 0.22 s hit proportionally softer so fast figures don't
+  strobe.
+- **Particles** (`motif-particles.ts`) burst where the beam lands; the last
+  note gets the biggest burst. Four presets (sparks, embers, petals, shards)
+  and four motif colors (lime, ice, silver, rose) chosen away from the
+  section hues; defaults come from the motif's character and differ between
+  motifs. Each burst is paced by the note it ends, against the motif's
+  typical note (√(typical ÷ note), 0.625–1.5×): particles cover the same
+  distance, but a quick note's burst snaps out and fades fast while a long
+  note's drifts and lingers, with particles up to 1.25× bigger. The leading part of a doubled statement gets the full burst,
+  doublings less, and repeats within 3 s hit softer. At most 700 particles
+  per frame, counting only live ones; above that each particle's fixed
+  random key decides whether it stays, so the same particles are kept from
+  frame to frame (thinning by a running count made dense trails flicker). When 3 or more parts play the same statement, their last hits
+  fly to one point between them and burst there together.
+- **Particles dim inside other playing parts' glows** ("Fade over other
+  glows", on by default), so no part looks lit or louder than written.
+- **Settings** live in `display.motifEffects` (`src/shared/motif-effects.ts`,
+  checked by the server): reach (close / medium / broad), fade over other
+  glows, meet on doublings, and per motif: particles, burst or trail, round
+  or corners, steady or accelerating beam, color (palette ids, never free
+  hex). Everything starts on Auto. Edited on Customize → Motifs, with undo,
+  autosaved with display; "Show motifs" (`display.showMotifs`) turns all of
+  it off.
+- **A motif key** under the dynamics legend (stage and MP4) lists each kept
+  motif's particle shape, color and name, lit while it plays, with how many
+  times it has started. Every color encoding keeps a visible legend.
+- **Reduced motion**: no particles, beam, pulses or fades; segments light on
+  each note.
+- Rings and particles are pure functions of score time (particles regenerate
+  from fixed seeds), so Preview, Customize (while playing) and MP4 export
+  draw identical frames and seeking is exact.
+- Follow-ups: corners only on accented or downbeat notes for long fast
+  motifs (17-note motifs read almost round); particles don't avoid part
+  labels yet.

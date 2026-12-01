@@ -56,6 +56,10 @@ services:
     environment:
       COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: orchestra-audio
       COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
+      # A fixed root. Without it S3Mock starts every run in a new random temp
+      # folder, so after a Docker restart the bucket is empty while Postgres
+      # still points at the old keys ("Download failed (404)" on open).
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /tmp/s3mock
     # Objects live inside the container (S3Mock runs as a non-root user and cannot
     # write to a mounted volume). They survive restarts, and `down` wipes them.
     ports:

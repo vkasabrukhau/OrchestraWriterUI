@@ -5,10 +5,23 @@ import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import type { Dynamic } from "@/shared/dynamics";
 import { usePlayback } from "@/lib/store/playback";
-import { Canvas2DGlowRenderer, FrameEngine, buildScene, computeLabels, placeLabels, type GlowRenderer, type StageLabel } from "@/lib/visualizer";
+import type { MotifMap } from "@/shared/motifs";
+import {
+  Canvas2DGlowRenderer,
+  FrameEngine,
+  buildMotifFx,
+  buildScene,
+  computeLabels,
+  motifKeyAt,
+  placeLabels,
+  type GlowRenderer,
+  type MotifKeyItem,
+  type StageLabel,
+} from "@/lib/visualizer";
 import { cx } from "@/lib/utils/format";
 import { Dyn } from "@/components/music/Dyn";
 import { LadderDots } from "@/components/music/DynamicLegend";
+import { MotifKey } from "./MotifKey";
 
 export type { StageLabel } from "@/lib/visualizer";
 
@@ -39,6 +52,8 @@ export interface StageProps {
   onFrame?: (parts: Array<{ id: string; playing: boolean; dynamic: Dynamic; level: number }>) => void;
   /** force label mode */
   labelMode?: DisplaySettings["labelMode"] | "none";
+  /** kept motifs draw progress rings around their parts' glows (ADR 0027) */
+  motifs?: MotifMap | null;
 }
 
 const LABEL_HZ = 10;
@@ -62,6 +77,7 @@ export function Stage({
   onMeasure,
   onFrame,
   labelMode,
+  motifs,
 }: StageProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -69,6 +85,7 @@ export function Stage({
   const engineRef = useRef<FrameEngine | null>(null);
   const displayRef = useRef(display);
   const [labels, setLabels] = useState<StageLabel[]>([]);
+  const [motifKey, setMotifKey] = useState<MotifKeyItem[]>([]);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const mode = labelMode ?? (display.showLabels ? display.labelMode : "none");
   const propsRef = useRef({ clock, interactive, selectedId, previewAll, showSeating, onMeasure, onFrame, mode });
@@ -80,6 +97,13 @@ export function Stage({
   useEffect(() => {
     engineRef.current = new FrameEngine(infoMap);
   }, [infoMap]);
+
+  // rings and particle events for kept motifs; rebuilt when motifs or their look change, not on every display edit
+  const motifFx = useMemo(() => buildMotifFx(infoMap, motifs, display.motifEffects), [infoMap, motifs, display.motifEffects]);
+  const motifFxRef = useRef(motifFx);
+  useEffect(() => {
+    motifFxRef.current = motifFx;
+  }, [motifFx]);
 
   // mount renderer + resize
   useEffect(() => {
@@ -128,15 +152,20 @@ export function Stage({
         lastMeasure = frame.measure;
         p.onMeasure(frame.measure);
       }
+      const fx = motifFxRef.current;
+      const showMotifs = fx.index.entries.length > 0 && d.showMotifs !== false;
       const scene = buildScene(infoMap, d, frame, {
         showSeating: p.showSeating,
         selectedId: p.selectedId,
         forceLevel: p.previewAll ? 0.55 : undefined,
+        motifFx: showMotifs ? { fx, time: t, reducedMotion: d.reducedMotion } : undefined,
       });
       renderer.render(scene);
       if (now - labelAt > 1000 / LABEL_HZ) {
         labelAt = now;
         if (p.mode !== "none") setLabels(computeLabels(infoMap, d, frame.parts, p.mode, p.previewAll));
+        const key = showMotifs ? motifKeyAt(fx.index, t) : [];
+        setMotifKey((prev) => (sameKey(prev, key) ? prev : key));
         p.onFrame?.(frame.parts);
       }
     };
@@ -266,9 +295,18 @@ export function Stage({
         Conductor
       </span>
 
-      {showLegend && <LadderDots className="absolute left-4 top-4" />}
+      {(showLegend || motifKey.length > 0) && (
+        <div className="pointer-events-none absolute left-4 top-4 flex flex-col items-start gap-2">
+          {showLegend && <LadderDots />}
+          <MotifKey items={motifKey} reducedMotion={display.reducedMotion} />
+        </div>
+      )}
     </div>
   );
+}
+
+function sameKey(a: MotifKeyItem[], b: MotifKeyItem[]) {
+  return a.length === b.length && a.every((x, i) => x.motifId === b[i].motifId && x.active === b[i].active && x.count === b[i].count && x.name === b[i].name && x.color === b[i].color && x.preset === b[i].preset);
 }
 
 function clamp(v: number, a: number, b: number) {

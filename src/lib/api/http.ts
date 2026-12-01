@@ -420,6 +420,7 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
           resolution,
           frameRate,
           title: project.title,
+          motifs: project.motifs,
           onProgress: scaled(ctx.report, options.audio === "uploaded" ? 0.05 : 0.2, 0.85),
           signal: ctx.signal,
         });

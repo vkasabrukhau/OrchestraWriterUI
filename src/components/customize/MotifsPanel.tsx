@@ -11,6 +11,21 @@ import { scoreToRecordingTime, useProjectTiming } from "@/lib/store/useProjectTi
 import { findMotifs, findSimilarToSelection, restoredStatus, useMotifUi, type LaneSelection } from "@/lib/store/motifs";
 import { cx } from "@/lib/utils/format";
 import { Slider } from "@/components/ui/Slider";
+import { Toggle } from "@/components/ui/Toggle";
+import { Segmented } from "@/components/ui/Segmented";
+import { MotifGlyph } from "@/components/visualizer/MotifKey";
+import {
+  DEFAULT_MOTIF_EFFECTS,
+  MOTIF_COLOR_IDS,
+  MOTIF_COLOR_LABELS,
+  MOTIF_COLORS,
+  MOTIF_PARTICLE_PRESETS,
+  MOTIF_PRESET_LABELS,
+  type MotifEffects,
+  type MotifReach,
+  type MotifStyle,
+} from "@/shared/motif-effects";
+import { autoEffect, autoRing, motifCharacter, resolveMotifStyles, startSpeedFor, type ResolvedMotifStyle } from "@/lib/visualizer";
 import { barNumber } from "@/components/music/bars";
 import { EditorButton, FieldBox, PropLabel, PropSection, bareInput } from "@/components/editor/parts";
 
@@ -29,6 +44,8 @@ export function MotifsPanel({ infoMap }: { infoMap: InfoMap }) {
   const ranBefore = motifs?.motifs.some((m) => m.source === "auto") ?? false;
   const threshold = motifs?.params.threshold ?? 0.8;
   const { updateMotifs } = useProject.getState();
+  const effects = useProject((s) => s.display?.motifEffects);
+  const looks = useMemo(() => resolveMotifStyles(motifs, effects ?? DEFAULT_MOTIF_EFFECTS), [motifs, effects]);
 
   return (
     <div role="group" aria-label="Motifs">
@@ -77,12 +94,14 @@ export function MotifsPanel({ infoMap }: { infoMap: InfoMap }) {
         ) : (
           <ul className="-mx-1.5 space-y-1" aria-labelledby="motif-list-title">
             {visible.map((m) => (
-              <MotifItem key={m.id} motif={m} infoMap={infoMap} />
+              <MotifItem key={m.id} motif={m} infoMap={infoMap} look={looks.get(m.id)} />
             ))}
           </ul>
         )}
-        <p className="text-[10.5px] leading-relaxed text-ink-3">Kept motifs are saved with the project. The stage doesn&rsquo;t show motifs yet.</p>
+        <p className="text-[10.5px] leading-relaxed text-ink-3">Kept motifs are saved with the project and shown on the stage.</p>
       </PropSection>
+
+      <StageEffects />
 
       {deleted.length > 0 && <DeletedMotifs motifs={deleted} />}
     </div>
@@ -213,7 +232,7 @@ function partsSummary(names: string[], max = 2): string {
   return unique.length <= max ? unique.join(", ") : `${unique.slice(0, max).join(", ")} +${unique.length - max}`;
 }
 
-function MotifItem({ motif, infoMap }: { motif: Motif; infoMap: InfoMap }) {
+function MotifItem({ motif, infoMap, look }: { motif: Motif; infoMap: InfoMap; look?: ResolvedMotifStyle }) {
   const activeId = useMotifUi((s) => s.activeId);
   const active = activeId === motif.id;
   const names = useMemo(() => new Map(infoMap.instruments.map((i) => [i.id, i.name])), [infoMap]);
@@ -234,6 +253,11 @@ function MotifItem({ motif, infoMap }: { motif: Motif; infoMap: InfoMap }) {
       >
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
+            {kept && look && (
+              <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] bg-stage" aria-hidden>
+                <MotifGlyph preset={look.preset} color={look.color} size={12} />
+              </span>
+            )}
             <span className="truncate text-[12px] font-semibold text-ink">{motif.name}</span>
             <span className={cx("shrink-0 rounded-full px-1.5 text-[10px] font-medium", kept ? "bg-brass-soft text-brass-3" : "border border-line text-ink-3")}>
               {kept ? "Kept" : "Suggested"}
@@ -266,6 +290,7 @@ function MotifItem({ motif, infoMap }: { motif: Motif; infoMap: InfoMap }) {
               Delete
             </EditorButton>
           </div>
+          {kept && look ? <MotifLook motif={motif} look={look} /> : <p className="text-[10.5px] text-ink-3">Keep it to show it on the stage.</p>}
           <StatementList motif={motif} statements={statements} names={names} infoMap={infoMap} />
         </div>
       )}
@@ -369,5 +394,128 @@ function DeletedMotifs({ motifs }: { motifs: Motif[] }) {
         </>
       )}
     </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* How motifs look on the stage                                         */
+/* ------------------------------------------------------------------ */
+
+const REACH_OPTIONS: Array<{ value: MotifReach; label: string }> = [
+  { value: "close", label: "Close" },
+  { value: "medium", label: "Medium" },
+  { value: "broad", label: "Broad" },
+];
+
+/** Settings for every motif on the stage: show or hide, how far particles fly, and motion. */
+function StageEffects() {
+  const display = useProject((s) => s.display);
+  if (!display) return null;
+  const effects: MotifEffects = display.motifEffects ?? DEFAULT_MOTIF_EFFECTS;
+  const { setShowMotifs, setMotifEffects, setReducedMotion } = useProject.getState();
+  const on = display.showMotifs !== false;
+  return (
+    <PropSection title="Motifs on the stage" labelledBy="motif-stage-title">
+      <Toggle size="sm" label="Show motifs" description="A ring fills note by note around each part playing a kept motif, with particles on each note." checked={on} onChange={setShowMotifs} />
+      <div className={cx("space-y-3", !on && "opacity-50")}>
+        <div>
+          <PropLabel id="motif-reach-label">Reach</PropLabel>
+          <Segmented size="sm" value={effects.reach} onChange={(reach) => setMotifEffects((e) => ({ ...e, reach }))} options={REACH_OPTIONS} ariaLabel="How far particles fly" className="w-full [&>*]:flex-1" />
+        </div>
+        <Toggle
+          size="sm"
+          label="Fade over other glows"
+          description="Particles dim when they cross a part that's playing, so no part looks louder than written."
+          checked={effects.fadeOverGlows}
+          onChange={(fadeOverGlows) => setMotifEffects((e) => ({ ...e, fadeOverGlows }))}
+        />
+        <Toggle
+          size="sm"
+          label="Meet on doublings"
+          description="When 3 or more parts play the same passage, the last hits fly to one point between them and burst there."
+          checked={effects.meetOnDoublings}
+          onChange={(meetOnDoublings) => setMotifEffects((e) => ({ ...e, meetOnDoublings }))}
+        />
+        <Toggle
+          size="sm"
+          label="Reduced motion"
+          description="No particles, beam or pulses; segments light on each note. Also makes glow fades instant."
+          checked={display.reducedMotion}
+          onChange={setReducedMotion}
+        />
+      </div>
+    </PropSection>
+  );
+}
+
+const EFFECT_LABEL = { burst: "burst", trail: "trail" } as const;
+const RING_LABEL = { round: "round", corners: "corners" } as const;
+
+/** One kept motif's look: particles, burst or trail, ring shape, beam, color. Every choice starts on Auto. */
+function MotifLook({ motif, look }: { motif: Motif; look: ResolvedMotifStyle }) {
+  const effects = useProject((s) => s.display?.motifEffects ?? DEFAULT_MOTIF_EFFECTS);
+  const style: MotifStyle = effects.styles[motif.id] ?? {};
+  const character = useMemo(() => motifCharacter(motif), [motif]);
+  const setStyle = (patch: Partial<MotifStyle>) =>
+    useProject.getState().setMotifEffects((e) => {
+      const next: MotifStyle = { ...(e.styles[motif.id] ?? {}), ...patch };
+      for (const k of Object.keys(next) as Array<keyof MotifStyle>) if (next[k] === undefined || next[k] === "auto") delete next[k];
+      return { ...e, styles: { ...e.styles, [motif.id]: next } };
+    });
+  const accelerates = startSpeedFor("auto", character) < 0.9;
+  const id = (field: string) => `motif-${field}-${motif.id}`;
+  const select = (field: string, label: string, value: string, options: Array<[string, string]>, onChange: (v: string) => void) => (
+    <div>
+      <PropLabel htmlFor={id(field)}>{label}</PropLabel>
+      <FieldBox className="pr-1.5">
+        <select id={id(field)} value={value} onChange={(e) => onChange(e.target.value)} className={cx(bareInput, "cursor-pointer")}>
+          {options.map(([v, text]) => (
+            <option key={v} value={v}>
+              {text}
+            </option>
+          ))}
+        </select>
+      </FieldBox>
+    </div>
+  );
+
+  return (
+    <div className="space-y-2.5 rounded-[var(--radius-sm)] border border-line px-2 py-2" role="group" aria-label={`How ${motif.name} looks on the stage`}>
+      <p className="tnum text-[10.5px] text-ink-3">
+        {character.notesPerSec.toFixed(1)} notes/s · average leap {character.meanLeap.toFixed(1)} semitones · energy {Math.round(character.energy * 100)}%
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        {select("preset", "Particles", style.preset ?? "auto", [["auto", `Auto (${MOTIF_PRESET_LABELS[look.preset]})`], ...MOTIF_PARTICLE_PRESETS.map((p): [string, string] => [p, MOTIF_PRESET_LABELS[p]])], (v) =>
+          setStyle({ preset: v === "auto" ? undefined : (v as MotifStyle["preset"]) }),
+        )}
+        {select("effect", "Effect", style.effect ?? "auto", [["auto", `Auto (${EFFECT_LABEL[autoEffect(character)]})`], ["burst", "Burst on each note"], ["trail", "Trail behind the beam"]], (v) =>
+          setStyle({ effect: v as MotifStyle["effect"] }),
+        )}
+        {select("ring", "Ring", style.ring ?? "auto", [["auto", `Auto (${RING_LABEL[autoRing(character)]})`], ["round", "Round"], ["corners", "Corner on each note"]], (v) =>
+          setStyle({ ring: v as MotifStyle["ring"] }),
+        )}
+        {select("beam", "Beam", style.beam ?? "auto", [["auto", `Auto (${accelerates ? "accelerates" : "steady"})`], ["steady", "Steady"], ["accelerate", "Accelerate into each note"]], (v) =>
+          setStyle({ beam: v as MotifStyle["beam"] }),
+        )}
+      </div>
+      <div>
+        <PropLabel id={id("color-label")}>Color</PropLabel>
+        <div className="flex gap-1.5" role="radiogroup" aria-labelledby={id("color-label")}>
+          {MOTIF_COLOR_IDS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              role="radio"
+              aria-checked={look.colorId === c}
+              aria-label={MOTIF_COLOR_LABELS[c]}
+              title={MOTIF_COLOR_LABELS[c]}
+              onClick={() => setStyle({ color: c })}
+              className={cx("focus-round h-6 w-6 rounded-full border-2 border-paper-2", look.colorId === c ? "ring-2 ring-ink" : "ring-1 ring-line")}
+              style={{ background: MOTIF_COLORS[c] }}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }

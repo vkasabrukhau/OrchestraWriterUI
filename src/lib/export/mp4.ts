@@ -1,5 +1,6 @@
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
 import type { InfoMap } from "@/shared/info-map";
+import type { MotifMap } from "@/shared/motifs";
 import type { DisplaySettings } from "@/shared/project-file";
 import type { MeasureAlignment } from "@/shared/sync";
 import { recordingToScoreTime } from "@/shared/sync";
@@ -7,8 +8,12 @@ import {
   BRAVURA_SAMPLE,
   Canvas2DGlowRenderer,
   FrameEngine,
+  buildMotifFx,
   buildScene,
   computeLabels,
+  motifKeyAt,
+  drawMotifKey,
+  motifKeyBounds,
   drawCaption,
   drawLabels,
   drawLegend,
@@ -64,6 +69,8 @@ export interface RenderMp4Options {
   caption?: boolean;
   /** draw the pp → fff legend (and a section color key when labels are off) top-left (default true) */
   legend?: boolean;
+  /** kept motifs draw rings, particles and a key (ADR 0027), unless display.showMotifs is off */
+  motifs?: MotifMap | null;
 }
 
 export interface RenderMp4Result {
@@ -168,6 +175,8 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
     videoEncoder.configure(video);
 
     const engine = new FrameEngine(infoMap);
+    const motifFx = display.showMotifs !== false ? buildMotifFx(infoMap, options.motifs, display.motifEffects) : null;
+    const showMotifs = !!motifFx && motifFx.index.entries.length > 0;
     const total = exportFrameCount(options.durationSec, frameRate);
     const dtMs = 1000 / frameRate;
     const mode = display.showLabels ? display.labelMode : null;
@@ -185,9 +194,13 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
             style,
           };
     const legend = legendOptions ? legendBounds(ctx, legendOptions) : null;
+    // the motif key sits under the legend; sized with every statement counted, so it never grows mid-video
+    const motifKeyAt0 = { x: 16, y: legend && legend.height > 0 ? legend.y + legend.height + 8 : 16 };
+    const motifKeyBox = showMotifs && options.legend !== false ? motifKeyBounds(ctx, { ...motifKeyAt0, items: motifKeyAt(motifFx!.index, Infinity), style }) : null;
+    const topLeft = [legend, motifKeyBox].filter((b): b is NonNullable<typeof b> => !!b && b.width > 0);
     const placeOptions = {
       bottomInset: showCaption ? 22 : 0,
-      avoidTopLeft: legend ? { right: legend.x + legend.width, bottom: legend.y + legend.height } : undefined,
+      avoidTopLeft: topLeft.length > 0 ? { right: Math.max(...topLeft.map((b) => b.x + b.width)), bottom: Math.max(...topLeft.map((b) => b.y + b.height)) } : undefined,
     };
     const keyEvery = options.keyframeIntervalSec ?? 2;
 
@@ -199,12 +212,14 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
       const tScore = aligned.length > 0 ? recordingToScoreTime(infoMap, aligned, tRecording) : tRecording;
       // first frame snaps (no fade-in from black); afterwards the envelope runs in video time
       const frame = engine.compute(tScore, i === 0 ? 1000 : dtMs, display.reducedMotion);
-      renderer.render(buildScene(infoMap, display, frame, { showSeating: true, showConductor: true }));
+      const motifFrame = showMotifs ? { fx: motifFx!, time: tScore, reducedMotion: display.reducedMotion } : undefined;
+      renderer.render(buildScene(infoMap, display, frame, { showSeating: true, showConductor: true, motifFx: motifFrame }));
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const layout = mode ? placeLabels(computeLabels(infoMap, display, frame.parts, mode), lw, lh, placeOptions) : [];
       drawLabels(ctx, layout, { width: lw, height: lh, showConductor: true, style });
       if (legendOptions) drawLegend(ctx, legendOptions);
+      if (motifKeyBox) drawMotifKey(ctx, { ...motifKeyAt0, items: motifKeyAt(motifFx!.index, tScore), style });
       if (showCaption) drawCaption(ctx, { title: options.title, detail: captionDetail(frame.measure, totalMeasures) }, { width: lw, height: lh, style });
 
       const vf = new VideoFrame(canvas, { timestamp: frameTimestampUs(i, frameRate), duration: frameDurationUs(frameRate) });
