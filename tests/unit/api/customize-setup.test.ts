@@ -131,6 +131,19 @@ describe("Customize setup history", () => {
     expect(s().canUndo).toBe(false);
   });
 
+  it("Back keeps the redo stack it found", () => {
+    s().setGlowScale(1.2);
+    s().undo();
+    expect(s().canRedo).toBe(true);
+    s().beginGesture();
+    s().applyArrangement("chamber-group", s().display!.positions);
+    expect(s().canRedo).toBe(false);
+    s().cancelGesture();
+    expect(s().canRedo).toBe(true);
+    s().redo();
+    expect(s().display!.glowScale).toBe(1.2);
+  });
+
   it("cancelling with no edits changes nothing", () => {
     const before = s().display;
     s().beginGesture();

@@ -155,7 +155,16 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
 
       {/* Transforms */}
       <TrackRow
-        label={<TrackLabel name="Transforms" add="Add transform" onAdd={() => ui().addTransform(playhead(), Math.min(duration / 8, Math.max(4, span / 6)))} />}
+        label={
+          <TrackLabel
+            name="Transforms"
+            add="Add transform"
+            onAdd={() => {
+              const at = playhead();
+              ui().addTransform(at, Math.min(duration - at, Math.min(duration / 8, Math.max(4, span / 6))));
+            }}
+          />
+        }
         style={{ height: rowCount * ROW + 8 }}
       >
         {transforms.map((c) => (
@@ -237,12 +246,12 @@ function Ruler({ infoMap, view, width, onSeek }: { infoMap: InfoMap; view: View;
       }}
       role="presentation"
     >
-      {infoMap.measures.map((m) => {
-        if (m.startTime < view.t0 || m.startTime > view.t1 || (every > 1 && m.number % every !== 0)) return null;
+      {infoMap.measures.map((m, i) => {
+        if (m.startTime < view.t0 || m.startTime > view.t1 || i % every !== 0) return null;
         const x = ((m.startTime - view.t0) / span) * width;
         return (
           <span key={m.number} title={`Bar ${barNumber(infoMap, m.number)}`} className="tnum absolute top-0 h-full border-l border-line pl-1 leading-6 text-ink-3" style={{ left: x }}>
-            {m.number}
+            {m.label ?? m.number}
           </span>
         );
       })}
@@ -253,7 +262,9 @@ function Ruler({ infoMap, view, width, onSeek }: { infoMap: InfoMap; view: View;
 function PitchMap({ infoMap, display, view }: { infoMap: InfoMap; display: DisplaySettings; view: View }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const index = useMemo(() => buildRollIndex(infoMap, [], display), [infoMap, display]);
+  // only what the roll reads, so dragging a part on the Viewer doesn't rebuild or redraw it
+  const { sections, visibleParts, sectionColors } = display;
+  const index = useMemo(() => buildRollIndex(infoMap, [], { sections } as DisplaySettings), [infoMap, sections]);
 
   useEffect(() => {
     const el = canvasRef.current?.parentElement;
@@ -291,8 +302,8 @@ function PitchMap({ infoMap, display, view }: { infoMap: InfoMap; display: Displ
       ctx.lineTo(x, size.h);
       ctx.stroke();
     }
-    const visible = new Set(display.visibleParts);
-    const colors = display.sectionColors as Record<string, string>;
+    const visible = new Set(visibleParts);
+    const colors = sectionColors as Record<string, string>;
     const h = Math.max(1.5, Math.min(6, size.h / Math.max(1, hi - lo) - 0.5));
     const notes = queryWindow(index, view.t0, view.t1);
     ctx.globalAlpha = notes.length > size.w * 4 ? 0.55 : 0.85;
@@ -303,7 +314,7 @@ function PitchMap({ infoMap, display, view }: { infoMap: InfoMap; display: Displ
       ctx.fillRect(x0, yOf(n.pitch) - h / 2, Math.max(1, xOf(n.end) - x0 - 0.5), h);
     }
     ctx.globalAlpha = 1;
-  }, [size, view, index, infoMap, display]);
+  }, [size, view, index, infoMap, visibleParts, sectionColors]);
 
   return <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-label="Pitch map: the score's notes by pitch over time, colored by section" role="img" />;
 }

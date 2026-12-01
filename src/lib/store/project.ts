@@ -160,7 +160,7 @@ export const HISTORY_LIMIT = 100;
 let past: DisplaySettings[] = [];
 let future: DisplaySettings[] = [];
 /** inside a gesture, only the first edit records a snapshot; `base` is the display it started from */
-let gesture: { recorded: boolean; base: DisplaySettings | null; projectId: string | null } | null = null;
+let gesture: { recorded: boolean; base: DisplaySettings | null; future: DisplaySettings[]; projectId: string | null } | null = null;
 /** Edits with the same merge key closer together than this share one undo step. */
 export const MERGE_WINDOW_MS = 1000;
 /** the merge key and time of the last display edit */
@@ -578,7 +578,7 @@ export const useProject = create<ProjectState>((set, get) => {
     undo: () => restoreDisplay(past, future),
     redo: () => restoreDisplay(future, past),
     beginGesture: () => {
-      gesture = { recorded: false, base: get().display, projectId: get().projectId };
+      gesture = { recorded: false, base: get().display, future: [...future], projectId: get().projectId };
       lastMerge = null;
     },
     endGesture: () => {
@@ -590,8 +590,9 @@ export const useProject = create<ProjectState>((set, get) => {
       lastMerge = null;
       if (!g || g.projectId !== get().projectId || !g.base) return;
       if (g.recorded) past.pop();
+      future = g.future;
       if (get().display === g.base) {
-        set({ canUndo: past.length > 0 });
+        set({ canUndo: past.length > 0, canRedo: future.length > 0 });
         return;
       }
       editVersion++;

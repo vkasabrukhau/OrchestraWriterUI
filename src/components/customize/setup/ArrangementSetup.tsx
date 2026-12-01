@@ -46,7 +46,8 @@ export function ArrangementSetup({
     const store = useProject.getState();
     store.beginGesture();
     // a first visit starts on the active preset's seating, inside the gesture so Back undoes it
-    if (!fromEditor) store.applyArrangement(active, original);
+    // (not when a refresh resumed it: the hash already says #arrangement and the seating is saved)
+    if (!fromEditor && window.location.hash !== "#arrangement") store.applyArrangement(active, original);
     return () => {
       if (!confirmed.current) useProject.getState().cancelGesture();
     };

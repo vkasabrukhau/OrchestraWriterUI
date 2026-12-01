@@ -194,6 +194,9 @@ function Movement() {
       <Row label="Strength">
         <Slider value={0} onChange={() => {}} min={0} max={1} step={0.01} ariaLabel="Pull strength" disabled className="h-5 flex-1 opacity-50" />
       </Row>
+      <Row label="Together">
+        <Slider value={0} onChange={() => {}} min={0} max={1} step={0.01} ariaLabel="Move together" disabled className="h-5 flex-1 opacity-50" />
+      </Row>
     </div>
   );
 }

@@ -35,7 +35,7 @@ export function EditorChrome({ projectId }: { projectId: string }) {
   useEditorShortcuts(commands);
   return (
     <div className="z-30 shrink-0 border-b border-line bg-paper">
-      <ToolRow projectId={projectId} commands={commands} />
+      <ToolRow commands={commands} />
       <EditorDialogs commands={commands} />
     </div>
   );
@@ -232,7 +232,7 @@ function PartsItems({ commands: k }: { commands: Commands }) {
 /* Tool bar                                                             */
 /* ------------------------------------------------------------------ */
 
-function ToolRow({ commands: k }: { projectId: string; commands: Commands }) {
+function ToolRow({ commands: k }: { commands: Commands }) {
   return (
     <div className="relative flex h-11 items-center gap-1 px-2.5" role="toolbar" aria-label="Editing tools">
       <ToolButton label="Undo" shortcut={sc(k["edit.undo"])} onClick={k["edit.undo"].run} disabled={!k["edit.undo"].enabled}>

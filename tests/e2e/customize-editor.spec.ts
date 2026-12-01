@@ -160,6 +160,15 @@ test("Customize: setup, then the Viewer, Editor panel and Timeline", async ({ pa
     await page.getByRole("button", { name: "Back" }).click();
     await expect(page.getByRole("heading", { name: "Customize the display", level: 1 })).toBeAttached();
     await expect(page.getByRole("button", { name: "Redo" })).toBeDisabled();
+
+    // leaving the page from an Arrangement opened in the editor: the next visit opens the editor
+    await page.getByRole("button", { name: "Arrangement" }).click();
+    await expect(presets).toBeVisible();
+    await page.goBack();
+    await expect(page).not.toHaveURL(stepUrl("customize"));
+    await open(page, `/projects/${projectId}/customize`);
+    await expect(page.getByRole("heading", { name: "Customize the display", level: 1 })).toBeAttached();
+    await expect(presets).toHaveCount(0);
   });
 
   await test.step("the ⋯ menu holds every menu, at any width", async () => {

@@ -78,6 +78,16 @@ describe("project file (.ovproj)", () => {
     expect(out.audioFilename).toBe("recording.mp3");
   });
 
+  it("keeps the Customize setup state, and files from before it open without one (ADR 0027)", () => {
+    const withLayout: DisplaySettings = { ...display, layout: { style: "standard", preset: "chamber-group", confirmed: true } };
+    for (const d of [withLayout, display]) {
+      const project = buildProjectFile({ sync: null, display: d, scoreFilename: "mozart.musicxml", audioSource: "generated" });
+      const out = unpackProjectFile(packProjectFile({ project, scoreBytes, scoreFilename: "mozart.musicxml" }));
+      expect(out.project.display).toEqual(d);
+      expect(out.project.display.layout).toEqual(d.layout);
+    }
+  });
+
   it("round-trips a project with generated playback (no audio entry)", () => {
     const project = buildProjectFile({ sync: null, display, scoreFilename: "mozart.musicxml", audioSource: "generated" });
     const zip = packProjectFile({ project, scoreBytes, scoreFilename: "mozart.musicxml" });

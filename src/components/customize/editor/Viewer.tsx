@@ -52,7 +52,7 @@ export function Viewer({ infoMap, display, hasRecording }: { infoMap: InfoMap; d
 
   const select = (id: string | null) => {
     useEditor.getState().select(id);
-    // a part takes the Editor panel; clearing it returns to the clip or Main
+    // a part takes the Editor panel (and drops a selected clip); clearing it returns to Main
     if (id) useCustomizeUi.getState().setContext({ kind: "global" });
   };
 

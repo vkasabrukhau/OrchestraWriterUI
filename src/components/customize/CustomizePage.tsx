@@ -40,6 +40,16 @@ export function CustomizePage({ projectId }: { projectId: string }) {
     if (url !== window.location.pathname + window.location.search + window.location.hash) window.history.replaceState(window.history.state, "", url);
   }, [phase]);
 
+  // leaving Customize while Arrangement is open from the editor drops those
+  // edits (ArrangementSetup cancels its gesture); the next visit opens the editor
+  useEffect(
+    () => () => {
+      const ui = useCustomizeUi.getState();
+      if (ui.phase === "arrangement" && ui.arrangementFrom === "editor") ui.setPhase("editor");
+    },
+    [],
+  );
+
   if (!summary || !infoMap || !display) {
     return (
       <div className="mx-auto w-full max-w-[1440px] px-5 py-8 md:px-8">
