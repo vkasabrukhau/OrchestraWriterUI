@@ -142,6 +142,17 @@ export async function prepareContext(context: BrowserContext, clientIp: string):
   await context.route("**/api/auth/**", async (route) => {
     await route.continue({ headers: { ...(await route.request().allHeaders()), "x-forwarded-for": clientIp } });
   });
+  // The dev server's indicator badge sits over the bottom-left corner, where
+  // Customize's setup puts Back (ADR 0027); `next start` (CI) has no badge.
+  await context.addInitScript(() => {
+    const hide = () => {
+      const style = document.createElement("style");
+      style.textContent = "nextjs-portal { display: none !important; }";
+      document.head.appendChild(style);
+    };
+    if (document.head) hide();
+    else document.addEventListener("DOMContentLoaded", hide, { once: true });
+  });
 }
 
 interface Fixtures {
@@ -266,10 +277,16 @@ export async function buildProject(
   let project = await client.uploadScore(created.id);
   if (options.recording) project = await client.uploadAudio(project.id);
   if (options.recording && options.markers) project = await client.putSync(project.id, fixtureSync(options.markers));
-  if (options.stringsColor) {
+  // a project built past Customize has been through its setup (ADR 0027)
+  const customized = Boolean(options.stringsColor) || options.stage === "preview" || options.stage === "export";
+  if (customized) {
     const display = project.display;
     if (!display) throw new Error("the parse job left no display settings");
-    project = await client.putDisplay(project.id, { ...display, sectionColors: { ...display.sectionColors, Strings: options.stringsColor } });
+    project = await client.putDisplay(project.id, {
+      ...display,
+      sectionColors: { ...display.sectionColors, ...(options.stringsColor ? { Strings: options.stringsColor } : {}) },
+      layout: display.layout ? { ...display.layout, confirmed: true } : display.layout,
+    });
   }
   const patch: Record<string, unknown> = {};
   if (options.title) patch.title = options.title;
@@ -347,4 +364,6 @@ export async function passCustomizeSetup(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Standard" }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect(page.getByRole("heading", { name: "Customize the display", level: 1 })).toBeAttached();
+  // the chosen seating is on the server before a test reads it back
+  await expect(page.getByText("Unsaved changes")).toBeHidden({ timeout: 15_000 });
 }
