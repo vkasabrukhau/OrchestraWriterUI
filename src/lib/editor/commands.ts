@@ -38,14 +38,12 @@ export type CommandId =
   | "file.library"
   | "edit.undo"
   | "edit.redo"
-  | "edit.find"
   | "edit.deselect"
   | "edit.resetPart"
   | "edit.resetPositions"
   | "edit.resetColors"
-  | "view.instruments"
-  | "view.properties"
-  | "view.lanes"
+  | "view.editorPanel"
+  | "view.timeline"
   | "view.labels"
   | "view.labelSections"
   | "view.labelParts"
@@ -86,7 +84,7 @@ export interface CommandContext {
   selectedHasColor: boolean;
   soloed: string | null;
   allVisible: boolean;
-  panels: { instruments: boolean; properties: boolean; lanes: boolean };
+  panels: { editor: boolean; timeline: boolean };
   showLabels: boolean;
   labelMode: "sections" | "parts";
   showSeating: boolean;
@@ -105,12 +103,11 @@ export interface CommandContext {
     openDialog: (d: "rename" | "shortcuts" | "about" | "goto") => void;
     undo: () => void;
     redo: () => void;
-    focusSearch: () => void;
     select: (id: string | null) => void;
     resetPart: (id: string) => void;
     resetPositions: () => void;
     resetColors: () => void;
-    togglePanel: (p: "instruments" | "properties" | "lanes") => void;
+    togglePanel: (p: "editor" | "timeline") => void;
     setShowLabels: (v: boolean) => void;
     setLabelMode: (m: "sections" | "parts") => void;
     setShowSeating: (v: boolean) => void;
@@ -153,15 +150,13 @@ export function buildCommands(c: CommandContext): Commands {
 
     cmd("edit.undo", "Undo", a.undo, { shortcut: { key: "z", mod: true }, enabled: c.canUndo }),
     cmd("edit.redo", "Redo", a.redo, { shortcut: { key: "z", mod: true, shift: true }, enabled: c.canRedo }),
-    cmd("edit.find", "Find instrument", a.focusSearch, { shortcut: { key: "k", mod: true } }),
     cmd("edit.deselect", "Deselect", () => a.select(null), { shortcut: { key: "Escape" }, enabled: sel !== null }),
     cmd("edit.resetPart", "Reset selected part", () => sel && a.resetPart(sel), { enabled: sel !== null }),
     cmd("edit.resetPositions", "Reset all positions", a.resetPositions, { enabled: c.ready }),
     cmd("edit.resetColors", "Reset all colors", a.resetColors, { enabled: c.ready }),
 
-    cmd("view.instruments", "Instruments panel", () => a.togglePanel("instruments"), { checked: c.panels.instruments, shortcut: { key: "1", alt: true } }),
-    cmd("view.properties", "Properties panel", () => a.togglePanel("properties"), { checked: c.panels.properties, shortcut: { key: "2", alt: true } }),
-    cmd("view.lanes", "Part lanes", () => a.togglePanel("lanes"), { checked: c.panels.lanes, shortcut: { key: "3", alt: true } }),
+    cmd("view.editorPanel", "Editor panel", () => a.togglePanel("editor"), { checked: c.panels.editor, shortcut: { key: "1", alt: true } }),
+    cmd("view.timeline", "Timeline", () => a.togglePanel("timeline"), { checked: c.panels.timeline, shortcut: { key: "2", alt: true } }),
     cmd("view.labels", "Part labels", () => a.setShowLabels(!c.showLabels), { checked: c.showLabels, enabled: c.ready }),
     cmd("view.labelSections", "Label by section", () => a.setLabelMode("sections"), { checked: c.labelMode === "sections", enabled: c.ready && c.showLabels }),
     cmd("view.labelParts", "Label every part", () => a.setLabelMode("parts"), { checked: c.labelMode === "parts", enabled: c.ready && c.showLabels }),

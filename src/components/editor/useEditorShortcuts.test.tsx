@@ -46,7 +46,7 @@ function Harness() {
     selectedHasColor: false,
     soloed: null,
     allVisible: true,
-    panels: { instruments: true, properties: true, lanes: true },
+    panels: { editor: true, timeline: true },
     showLabels: true,
     labelMode: "sections",
     showSeating: true,
@@ -208,21 +208,21 @@ describe("editor shortcut details", () => {
 
 describe("useEditorRequest", () => {
   function Listener({ onFocus }: { onFocus: () => void }) {
-    useEditorRequest("searchFocus", onFocus);
+    useEditorRequest("fullscreen", onFocus);
     return null;
   }
 
   it("reacts to requests made while mounted, and does not replay them on remount", () => {
     const first = vi.fn();
     const a = render(<Listener onFocus={first} />);
-    useEditor.getState().focusSearch();
+    useEditor.getState().requestFullscreen();
     expect(first).toHaveBeenCalledTimes(1);
     a.unmount();
 
     const second = vi.fn();
     render(<Listener onFocus={second} />);
     expect(second).not.toHaveBeenCalled();
-    useEditor.getState().focusSearch();
+    useEditor.getState().requestFullscreen();
     expect(second).toHaveBeenCalledTimes(1);
   });
 });

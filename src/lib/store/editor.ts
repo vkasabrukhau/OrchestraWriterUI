@@ -10,7 +10,8 @@ import type { Dynamic } from "@/shared/dynamics";
  * resets when another project opens.
  */
 
-export type EditorPanel = "instruments" | "properties" | "lanes";
+/** the Customize editor's collapsible panels (ADR 0027) */
+export type EditorPanel = "editor" | "timeline";
 export type PartFilter = "all" | "playing" | "hidden";
 export type EditorDialog = "rename" | "shortcuts" | "about" | "goto" | null;
 
@@ -27,12 +28,10 @@ interface EditorState {
   filter: PartFilter;
   dialog: EditorDialog;
   /**
-   * Bumps when "Find instrument" runs so the search box can focus itself.
-   * A request, not state: read it with `useEditorRequest`, which only reacts
-   * to bumps after mount, so a remount does not replay an old request.
+   * Bumps when "Full screen" runs; the Viewer owns the element. A request,
+   * not state: read it with `useEditorRequest`, which only reacts to bumps
+   * after mount, so a remount does not replay an old request.
    */
-  searchFocus: number;
-  /** bumps when "Full screen" runs; the stage area owns the element (see `searchFocus`) */
   fullscreen: number;
   /** forget everything when the editor opens another project */
   bind: (projectId: string) => void;
@@ -44,20 +43,18 @@ interface EditorState {
   setSearch: (v: string) => void;
   setFilter: (v: PartFilter) => void;
   openDialog: (d: EditorDialog) => void;
-  focusSearch: () => void;
   requestFullscreen: () => void;
 }
 
 const initial = {
   selectedId: null,
-  panels: { instruments: true, properties: true, lanes: true },
+  panels: { editor: true, timeline: true },
   locked: false,
   showSeating: true,
   showLegend: true,
   search: "",
   filter: "all" as PartFilter,
   dialog: null as EditorDialog,
-  searchFocus: 0,
   fullscreen: 0,
 };
 
@@ -76,16 +73,15 @@ export const useEditor = create<EditorState>((set, get) => ({
   setSearch: (search) => set({ search }),
   setFilter: (filter) => set({ filter }),
   openDialog: (dialog) => set({ dialog }),
-  focusSearch: () => set((s) => ({ searchFocus: s.searchFocus + 1, panels: { ...s.panels, instruments: true } })),
   requestFullscreen: () => set((s) => ({ fullscreen: s.fullscreen + 1 })),
 }));
 
 /**
- * Runs `fn` each time the `searchFocus` or `fullscreen` counter bumps after
- * this component mounted. The counters outlive the component, so reacting to
- * their value in an effect would replay the last request on every remount.
+ * Runs `fn` each time the `fullscreen` counter bumps after this component
+ * mounted. The counter outlives the component, so reacting to its value in an
+ * effect would replay the last request on every remount.
  */
-export function useEditorRequest(which: "searchFocus" | "fullscreen", fn: () => void) {
+export function useEditorRequest(which: "fullscreen", fn: () => void) {
   const ref = useRef(fn);
   useEffect(() => {
     ref.current = fn;

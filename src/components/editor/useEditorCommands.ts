@@ -72,7 +72,6 @@ export function useEditorCommands(projectId: string): Commands {
         openDialog: editor.openDialog,
         undo: p.undo,
         redo: p.redo,
-        focusSearch: editor.focusSearch,
         select: editor.select,
         resetPart: p.resetPart,
         resetPositions: p.resetPositions,

@@ -4,46 +4,59 @@ import { create } from "zustand";
 import type { EditorPanel } from "./editor";
 
 /**
- * Sizes of the Customize editor's docked panels, in px, remembered per
- * browser (localStorage), like the Sync layout. View state only: never part
- * of the project. Written on user changes only; when the window is too small
- * for the stored sizes, `fitPanels` shrinks what is shown without storing it.
+ * The Customize editor's layout (ADR 0027), remembered per browser
+ * (localStorage), like the Sync layout. View state only: never part of the
+ * project. Written on user changes only; when the window is too small for
+ * the stored sizes, `fitPanels` shrinks what is shown without storing it.
+ *
+ * - `editor`: the Editor panel's width, px
+ * - `timeline`: the Timeline's height, px
+ * - `renderScale`: the Viewer's canvas resolution (1, ½, ¼); export always renders at full scale
  */
 export type EditorPanelSizes = Record<EditorPanel, number>;
+export type RenderScale = 1 | 0.5 | 0.25;
+export const RENDER_SCALES: readonly RenderScale[] = [1, 0.5, 0.25];
 
-export const DEFAULT_PANEL_SIZES: EditorPanelSizes = { instruments: 244, properties: 300, lanes: 260 };
+export const DEFAULT_PANEL_SIZES: EditorPanelSizes = { editor: 300, timeline: 260 };
 
 /** [min, max] per panel, px */
 export const PANEL_LIMITS: Record<EditorPanel, readonly [number, number]> = {
-  instruments: [200, 440],
-  properties: [260, 480],
-  lanes: [120, 640],
+  editor: [260, 480],
+  timeline: [150, 560],
 };
 
-/** the stage column never gets narrower than this when side panels grow */
-export const STAGE_MIN_WIDTH = 420;
-/** the stage area (header, stage, transport) never gets shorter than this when the lanes grow */
-export const STAGE_MIN_HEIGHT = 340;
+/** the Viewer never gets narrower than this when the Editor panel grows */
+export const VIEWER_MIN_WIDTH = 420;
+/** the Viewer (stage and transport) never gets shorter than this when the Timeline grows */
+export const VIEWER_MIN_HEIGHT = 260;
 
-const KEY = "ov:editor-layout:v1";
-const PANELS: EditorPanel[] = ["instruments", "properties", "lanes"];
+const KEY = "ov:editor-layout:v2";
+const PANELS: EditorPanel[] = ["editor", "timeline"];
 
 const clamp = (v: number, [min, max]: readonly [number, number]) => Math.round(Math.max(min, Math.min(max, v)));
 
-/** Stored sizes, or the defaults when they are missing, unreadable or blocked. */
-export function readPanelSizes(): EditorPanelSizes {
+interface StoredLayout {
+  sizes: EditorPanelSizes;
+  renderScale: RenderScale;
+}
+
+const DEFAULTS: StoredLayout = { sizes: DEFAULT_PANEL_SIZES, renderScale: 1 };
+
+/** The stored layout, or the defaults when it is missing, unreadable or blocked. */
+export function readLayout(): StoredLayout {
   try {
     const raw = typeof window === "undefined" ? null : window.localStorage.getItem(KEY);
-    if (!raw) return DEFAULT_PANEL_SIZES;
-    const v = JSON.parse(raw) as Partial<Record<EditorPanel, unknown>>;
+    if (!raw) return DEFAULTS;
+    const v = JSON.parse(raw) as Partial<Record<EditorPanel | "renderScale", unknown>>;
     const sizes = { ...DEFAULT_PANEL_SIZES };
     for (const p of PANELS) {
       const n = v[p];
       if (typeof n === "number" && Number.isFinite(n)) sizes[p] = clamp(n, PANEL_LIMITS[p]);
     }
-    return sizes;
+    const scale = RENDER_SCALES.find((s) => s === v.renderScale) ?? 1;
+    return { sizes, renderScale: scale };
   } catch {
-    return DEFAULT_PANEL_SIZES;
+    return DEFAULTS;
   }
 }
 
@@ -55,65 +68,58 @@ export interface FittedPanels {
 }
 
 /**
- * Fits the stored sizes into the editor's grid (`width` × `height`, 0 when not
- * measured yet). Side panels give up width, properties first, so the stage
- * column keeps `STAGE_MIN_WIDTH`; the lanes give up height so the stage area
- * keeps `STAGE_MIN_HEIGHT`. No panel goes below its minimum.
+ * Fits the stored sizes into the editor (`width` × `height`, 0 when not
+ * measured yet): the Editor panel gives up width so the Viewer keeps
+ * `VIEWER_MIN_WIDTH`, the Timeline gives up height so it keeps
+ * `VIEWER_MIN_HEIGHT`. No panel goes below its minimum.
  */
-export function fitPanels(stored: EditorPanelSizes, box: { width: number; height: number }, shown: Record<EditorPanel, boolean>): FittedPanels {
-  let instruments = clamp(stored.instruments, PANEL_LIMITS.instruments);
-  let properties = clamp(stored.properties, PANEL_LIMITS.properties);
-  const [iMin] = PANEL_LIMITS.instruments;
-  const [pMin] = PANEL_LIMITS.properties;
-
-  if (box.width > 0) {
-    let over = (shown.instruments ? instruments : 0) + (shown.properties ? properties : 0) - (box.width - STAGE_MIN_WIDTH);
-    if (over > 0 && shown.properties) {
-      const d = Math.min(over, properties - pMin);
-      properties -= d;
-      over -= d;
-    }
-    if (over > 0 && shown.instruments) instruments -= Math.min(over, instruments - iMin);
-  }
-
+export function fitPanels(stored: EditorPanelSizes, box: { width: number; height: number }): FittedPanels {
   const max: EditorPanelSizes = {
-    instruments: box.width > 0 ? clamp(box.width - STAGE_MIN_WIDTH - (shown.properties ? properties : 0), PANEL_LIMITS.instruments) : PANEL_LIMITS.instruments[1],
-    properties: box.width > 0 ? clamp(box.width - STAGE_MIN_WIDTH - (shown.instruments ? instruments : 0), PANEL_LIMITS.properties) : PANEL_LIMITS.properties[1],
-    lanes: box.height > 0 ? clamp(box.height - STAGE_MIN_HEIGHT, PANEL_LIMITS.lanes) : PANEL_LIMITS.lanes[1],
+    editor: box.width > 0 ? clamp(box.width - VIEWER_MIN_WIDTH, PANEL_LIMITS.editor) : PANEL_LIMITS.editor[1],
+    timeline: box.height > 0 ? clamp(box.height - VIEWER_MIN_HEIGHT, PANEL_LIMITS.timeline) : PANEL_LIMITS.timeline[1],
   };
-  const lanes = Math.min(clamp(stored.lanes, PANEL_LIMITS.lanes), max.lanes);
-  return { size: { instruments, properties, lanes }, max };
+  return {
+    size: {
+      editor: Math.min(clamp(stored.editor, PANEL_LIMITS.editor), max.editor),
+      timeline: Math.min(clamp(stored.timeline, PANEL_LIMITS.timeline), max.timeline),
+    },
+    max,
+  };
 }
 
-interface EditorLayoutState {
-  sizes: EditorPanelSizes;
+interface EditorLayoutState extends StoredLayout {
   loaded: boolean;
   load: () => void;
   /** a user change: applied and remembered */
   resize: (panel: EditorPanel, px: number) => void;
   /** back to the default size (double-click on a border) */
   reset: (panel: EditorPanel) => void;
+  setRenderScale: (scale: RenderScale) => void;
 }
 
-function write(sizes: EditorPanelSizes) {
+function write(layout: StoredLayout) {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(sizes));
+    window.localStorage.setItem(KEY, JSON.stringify({ ...layout.sizes, renderScale: layout.renderScale }));
   } catch {
-    // storage blocked or full: the sizes just aren't remembered
+    // storage blocked or full: the layout just isn't remembered
   }
 }
 
 export const useEditorLayout = create<EditorLayoutState>((set, get) => ({
-  sizes: DEFAULT_PANEL_SIZES,
+  ...DEFAULTS,
   loaded: false,
   load: () => {
     if (get().loaded) return;
-    set({ sizes: readPanelSizes(), loaded: true });
+    set({ ...readLayout(), loaded: true });
   },
   resize: (panel, px) => {
     const sizes = { ...get().sizes, [panel]: clamp(px, PANEL_LIMITS[panel]) };
     set({ sizes });
-    write(sizes);
+    write({ sizes, renderScale: get().renderScale });
   },
   reset: (panel) => get().resize(panel, DEFAULT_PANEL_SIZES[panel]),
+  setRenderScale: (renderScale) => {
+    set({ renderScale });
+    write({ sizes: get().sizes, renderScale });
+  },
 }));
