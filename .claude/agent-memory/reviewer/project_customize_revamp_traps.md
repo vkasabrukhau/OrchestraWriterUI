@@ -27,3 +27,8 @@ Plan `docs/plan/customize-revamp.md` (branch `customize-revamp`) was reviewed on
 - `customize-ui` phase lives across routes. If [B] is opened from [C] and the user leaves with browser Back, the phase stays "arrangement", so Preview → Customize reopens [B] with no header. Reset to "editor" on unmount when `arrangementFrom === "editor"`.
 - The Timeline `PitchMap` memoizes `buildRollIndex` on the whole `display` object. Every drag frame then rebuilds the index and redraws. Key it on `display.sections`, and the drawing on `visibleParts` and `sectionColors`.
 - "Range" controls were single-thumb sliders. The owner asked to "set a range", so the feature phase needs two thumbs.
+
+**Implementation round 2 (2026-12-01, after 7839be7):** POSITIVE. All round-1 fixes verified. Residual nits for the feature phase:
+- Arrangement edits autosave mid-gesture. A refresh in [B] makes the seated display the new gesture base (so Back keeps the preset seating). A refresh in [B] opened from the editor lands in [C] with the unconfirmed seating saved and nothing to undo.
+- Timeline clips (`customize-ui` transforms/effects) survive route changes but not reloads, and they are not in undo or `.ovproj`. This is accepted scaffold state (plan §7.3).
+- `npx vitest` on local Node 22.14 reports 18 "unhandled errors" from the undici/jsdom worker start, while all 442 tests pass. This is the known local-Node issue, not a regression.

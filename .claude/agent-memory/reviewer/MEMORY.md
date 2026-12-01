@@ -5,4 +5,4 @@
 - [Sync revamp traps](project_sync_revamp_traps.md): marker bounds vs merge floor, chroma DTW pinned ends, range splice leaks, OSMD stamp vs seconds
 - [Owner intent priority](project_owner_intent_priority.md): criterion G (owner words) beats other criteria; watch fixes that trade owner asks away
 - [Integrated aligner traps](project_integrated_aligner_traps.md): slope jump-detect vs anchor warp, per-bar wedge stops, filterbank 190 MB, review in a worktree
-- [Customize revamp traps](project_customize_revamp_traps.md): seeded layout.confirmed; parseDisplay passes unknown fields; e2e fan-out; gesture; undo of Confirm; score secs
+- [Customize revamp traps](project_customize_revamp_traps.md): seeded layout.confirmed; parseDisplay; e2e fan-out; gesture; undo of Confirm; impl round 2 POSITIVE + mid-gesture autosave nit

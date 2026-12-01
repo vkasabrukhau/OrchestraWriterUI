@@ -32,3 +32,22 @@ Append-only. Newest entry at the bottom. Written by `/handoff`.
 - `npx vitest run tests/unit src`: 442 passed. `npm run test:api`: 59 passed.
 - `npx playwright test`: 15/15 passed before the review fixes; after them the 4 Customize-related specs pass.
 - Manual run in a headless browser (desktop and 820 px): setup → Arrangement → Confirm → editor, clips, Arrangement reopen/Back.
+
+## 2026-12-01 — Scaffold review round 2: POSITIVE
+
+**Done**
+- Implementation review round 2 passed (owner intent 9, accuracy 8, effectiveness 8, alignment 9). Round-1 fixes in 7839be7 verified.
+
+**Open questions / blockers**
+- Nits left for the feature phase:
+  - Arrangement's edits autosave while it is open, so a refresh there makes them the new undo base. Hold the display save during the gesture, or note it in ADR 0027.
+  - Transforms and effects are view state: lost on reload, not in undo or `.ovproj`, with no hint in the Timeline.
+  - Effect marks can't be moved with the arrow keys; transform names truncate early on narrow clips.
+  - Range sliders are single-thumb; "set a range" needs two thumbs.
+
+**Next steps**
+1. Owner review of the scaffold in the browser.
+2. Feature phase (plan §7), starting with persisting transforms/effects and the nits above.
+
+**Verified by**
+- Reviewer ran `npx vitest run tests/unit src`: 442 passed. `npx playwright test` after the fixes: 15/15 passed.
