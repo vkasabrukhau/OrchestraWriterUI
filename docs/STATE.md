@@ -3,7 +3,7 @@
 Edited only on `main` (or in the PR that merges). Everything Claude needs to
 know about *where we are* lives here; *what we're building* lives in `docs/spec/`.
 
-Last updated: 2026-11-16 (`feat/sync-revamp`, `feat/customize-redesign` and `feat/redline-sync` merged; deployed to App Runner from `main`)
+Last updated: 2026-12-01 (`feat/marker-guide`: marker guide and walkthrough on Sync; before that `feat/sync-revamp`, `feat/customize-redesign` and `feat/redline-sync` merged and deployed to App Runner from `main`)
 
 ## Status by requirement
 
@@ -28,9 +28,9 @@ Status values: not started · in progress · in review · done · blocked
 | Screen | Status | Notes |
 |---|---|---|
 | Sign in / Sign up | wired | email + password; Google when configured |
-| Library, Programs, Profile, Settings | wired | real data; decluttered; a temporary sample project (Tchaikovsky 6 · Hallé) is added to every library unless `SAMPLE_PROJECT=off` |
+| Library, Programs, Profile, Settings | wired | real data; decluttered; a temporary sample project (Tchaikovsky 6 · Hallé) is added to every library unless `SAMPLE_PROJECT=off`; it opens on Sync |
 | Import | wired | real uploads, parse job, open `.ovproj`; temporary "Use sample files" |
-| Sync | wired | workspace with resizable panes (ADR 0017): engraved score with confidence per bar (ADR 0015), joint playback with piano roll and waveform (ADR 0020), markers and measures sidebar; nudge default, ms advanced |
+| Sync | wired | workspace with resizable panes (ADR 0017): engraved score with confidence per bar (ADR 0015), joint playback with piano roll and waveform (ADR 0020), markers and measures sidebar; nudge default, ms advanced; marker guide with a first-visit walkthrough (ADR 0027) |
 | Customize | wired | Editor chrome (ADR 0022); narrow layouts collapse the menus and steps |
 | Preview | wired | real audio, collapsible panels; engraved score panel (OSMD, ADR 0015), schematic fallback |
 | Export | wired | project file + MP4, history |

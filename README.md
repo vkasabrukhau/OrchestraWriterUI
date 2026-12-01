@@ -32,8 +32,9 @@ production. Sign up with any email and password (8+ characters).
 > `app.sample_projects`.
 
 Every library starts with **Sample · Tchaikovsky 6 (Hallé)**: the first
-movement's score, the Hallé recording and a finished sync (no markers), ready
-at Customize. It is the shared baseline for manual testing. It is created once
+movement's score, the Hallé recording and a finished sync (no markers). It
+opens on Sync, where a new user gets the marker walkthrough (ADR 0027). It is
+the shared baseline for manual testing. It is created once
 per user the first time the library loads (deleting it does not bring it back),
 from `fixtures/sample/`. Set `SAMPLE_PROJECT=off` to disable it. To start a
 fresh project from the same files, use **Use sample files** on the Import page.

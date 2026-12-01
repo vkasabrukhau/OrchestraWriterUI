@@ -10,7 +10,9 @@ import { useSyncLayout, type SyncPaneId } from "@/lib/store/sync-layout";
 import { useProjectTiming } from "@/lib/store/useProjectTiming";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { Panes } from "@/components/ui/Panes";
-import { SyncHelp } from "./SyncHelp";
+import { GuideCoach, MarkerGuideButton, MarkerGuideDialogs } from "../guide/MarkerGuide";
+import { GUIDE_STEPS } from "../guide/content";
+import { useMarkerGuide } from "../guide/useMarkerGuide";
 import { spotText } from "@/components/music/bars";
 import { ConfidencePane } from "../confidence/ConfidencePane";
 import { ScorePane } from "../score/ScorePane";
@@ -56,6 +58,10 @@ export function SyncWorkspace({
   const { measureAt, toTransport } = useProjectTiming();
   const current = usePlayback((s) => measureAt(s.time));
   const announcement = useSyncUi((s) => s.announcement);
+  // the walkthrough lives in the sidebar, so the sidebar stays open while it runs
+  const coaching = useMarkerGuide((s) => s.phase === "coach");
+  const guideTarget = useMarkerGuide((s) => (s.phase === "coach" ? GUIDE_STEPS[s.step]?.target : undefined));
+  const sidebarOpen = layout.sidebarOpen || coaching;
 
   useEffect(() => {
     useSyncUi.getState().reset(projectId);
@@ -118,7 +124,7 @@ export function SyncWorkspace({
 
   return (
     <SyncActionsContext.Provider value={actions}>
-      <div className="flex h-[calc(100vh-5rem)] min-h-[520px] w-full min-w-0 overflow-hidden rounded-[10px] border border-line bg-paper">
+      <div className="flex h-[calc(100vh-5rem)] min-h-[520px] w-full min-w-0 overflow-hidden rounded-[10px] border border-line bg-paper" data-guide-target={guideTarget}>
         <div className="flex min-h-0 min-w-0 flex-1">
           <div className="min-w-0 flex-1 overflow-hidden">
             <Panes<SyncPaneId>
@@ -133,19 +139,23 @@ export function SyncWorkspace({
               ]}
             />
           </div>
-          {layout.sidebarOpen ? (
+          {sidebarOpen ? (
             <aside id="sync-sidebar" aria-label="Sync sidebar" className="scroll-thin w-[320px] shrink-0 overflow-y-auto border-l border-line">
               <div className="sticky top-0 z-10 space-y-1.5 border-b border-line bg-paper px-3 py-2">
                 <div className="flex items-center gap-1.5">
                   {toolbarActions}
                   <span className="ml-auto" />
-                  <SyncHelp />
-                  <button type="button" className="rounded p-1 text-ink-3 hover:bg-paper-3 hover:text-ink" onClick={() => layout.update({ sidebarOpen: false })} aria-label="Hide sidebar (⌘\)" title="Hide sidebar (⌘\)" aria-expanded aria-controls="sync-sidebar">
-                    <PanelRightClose size={15} />
-                  </button>
+                  <MarkerGuideButton />
+                  {!coaching && (
+                    <button type="button" className="rounded p-1 text-ink-3 hover:bg-paper-3 hover:text-ink" onClick={() => layout.update({ sidebarOpen: false })} aria-label="Hide sidebar (⌘\)" title="Hide sidebar (⌘\)" aria-expanded aria-controls="sync-sidebar">
+                      <PanelRightClose size={15} />
+                    </button>
+                  )}
                 </div>
                 {toolbar}
                 <RecomputeSuggestion />
+                {/* in the sticky header, so the step stays in view while the user works in a section below */}
+                <GuideCoach />
               </div>
               <MeasuresSection infoMap={infoMap} current={current} />
               <MarkersSection infoMap={infoMap} />
@@ -156,13 +166,14 @@ export function SyncWorkspace({
               <button type="button" className="rounded p-1 text-ink-3 hover:bg-paper-3 hover:text-ink" onClick={() => layout.update({ sidebarOpen: true })} aria-label="Show sidebar (⌘\)" title="Show sidebar (⌘\)" aria-expanded={false}>
                 <PanelRightOpen size={15} />
               </button>
-              <SyncHelp />
+              <MarkerGuideButton />
             </div>
           )}
         </div>
       </div>
       <MarkerPopover infoMap={infoMap} />
       <NoteMenu infoMap={infoMap} />
+      <MarkerGuideDialogs />
       <p className="sr-only" aria-live="polite" key={announcement.seq}>
         {announcement.text}
       </p>

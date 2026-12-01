@@ -22,6 +22,7 @@ const PREFERENCE_KEYS = [
   "exportResolution",
   "exportFrameRate",
   "emailOnExport",
+  "markerGuideDone",
 ] as const satisfies ReadonlyArray<keyof Preferences>;
 
 function parsePreferences(value: unknown): Partial<Preferences> {
@@ -38,6 +39,7 @@ function parsePreferences(value: unknown): Partial<Preferences> {
     out.exportFrameRate = oneOf(value.exportFrameRate, "preferences.exportFrameRate", [30, 60] as const);
   }
   if (value.emailOnExport !== undefined) out.emailOnExport = bool(value.emailOnExport, "preferences.emailOnExport");
+  if (value.markerGuideDone !== undefined) out.markerGuideDone = bool(value.markerGuideDone, "preferences.markerGuideDone");
   return out;
 }
 

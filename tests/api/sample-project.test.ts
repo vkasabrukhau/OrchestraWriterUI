@@ -25,7 +25,7 @@ describe("sample project", () => {
     expect(summary.measures).toBe(354);
     expect(summary.status).toBe("ready");
     expect(summary.hasRecording).toBe(true);
-    expect(summary.stage).toBe("customize");
+    expect(summary.stage).toBe("sync");
 
     const project = (await client.get<{ project: ProjectDto }>(`/api/projects/${summary.id}`)).body.project;
     expect(project.sync?.auto).toHaveLength(354);

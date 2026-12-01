@@ -17,6 +17,7 @@ import { useDisplayedMarkers } from "../markers/useDisplayedMarkers";
 import { useMarkerCommands } from "../markers/useMarkerCommands";
 import { RUN_LOCK_REASON, useSyncActions } from "../workspace/SyncActions";
 import { SidebarSection } from "./SidebarSection";
+import { useMarkerGuide } from "../guide/useMarkerGuide";
 
 /**
  * Markers in recording order. Click one to see and edit it below the list:
@@ -65,7 +66,12 @@ export function MarkersSection({ infoMap }: { infoMap: InfoMap }) {
         </p>
       )}
       {list.length === 0 ? (
-        <p className="text-[12px] leading-relaxed text-ink-3">No markers yet. Right-click a note in the score, or drag a note&apos;s handle in the roll to where you hear it. Markers apply when you recompute.</p>
+        <p className="text-[12px] leading-relaxed text-ink-3">
+          No markers yet. Right-click a note in the score, or drag a note&apos;s handle in the roll to where you hear it. Markers apply when you recompute.{" "}
+          <button type="button" className="text-brass-3 hover:underline" onClick={() => useMarkerGuide.getState().openReference()}>
+            How to place markers
+          </button>
+        </p>
       ) : (
         <ul className="scroll-thin max-h-56 overflow-y-auto" aria-label="Markers">
           {list.map((d) => {
