@@ -11,6 +11,7 @@ import type { AlignResult, AudioUploadResult, ExportResult, Job, JobKind, OpenPr
 import type { DisplaySettings, ProjectFile } from "@/shared/project-file";
 import { decodeScoreBytes } from "@/shared/score/decode";
 import { appliedOf, mergeAlignment, mergeAlignmentDetailed, parseSyncState, resolveRange, type SyncState } from "@/shared/sync";
+import { reconcileMotifs, type MotifMap } from "@/shared/motifs";
 import { normalizeMarkers } from "@/lib/score/stamps";
 import { runSync } from "@/lib/align/sync-function";
 import { buildPeakPyramid, type PeakPyramid } from "@/lib/audio/peaks";
@@ -159,6 +160,10 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
 
   async function saveDisplay(id: string, display: DisplaySettings, options: { keepalive?: boolean } = {}): Promise<ProjectDto> {
     return (await request<ProjectResponse>(`/projects/${enc(id)}/display`, { method: "PUT", json: display, keepalive: options.keepalive })).project;
+  }
+
+  async function saveMotifs(id: string, motifs: MotifMap, options: { keepalive?: boolean } = {}): Promise<ProjectDto> {
+    return (await request<ProjectResponse>(`/projects/${enc(id)}/motifs`, { method: "PUT", json: motifs, keepalive: options.keepalive })).project;
   }
 
   /** The decoded recording: from the LRU, else downloaded and decoded. */
@@ -333,6 +338,7 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
     fetchScoreXml,
     saveSync,
     saveDisplay,
+    saveMotifs,
 
     // processing
     loadRecordingBuffer: (projectId, signal) => loadAudioBuffer(projectId, signal),
@@ -446,6 +452,7 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
             infoMap,
             sync: project.sync,
             display,
+            motifs: project.motifs,
             scoreFilename: project.scoreName,
             audioFilename: audioBytes ? (project.recordingName ?? "audio.mp3") : null,
             audioSource: audioBytes ? "uploaded" : "generated",
@@ -530,6 +537,14 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
           }
           ctx.report(0.95, "Restoring display settings");
           await saveDisplay(project.id, projectFile.display);
+          if (projectFile.motifs && projectFile.motifs.motifs.length > 0) {
+            // occurrences point at notes: check them against this parse of the score
+            ctx.report(0.97, "Restoring motifs");
+            const infoMap = await fetchInfoMap(project.id);
+            const { map, dropped } = reconcileMotifs(projectFile.motifs, infoMap);
+            if (dropped > 0) warnings.push(`${dropped} motif passage${dropped === 1 ? " no longer matches" : "s no longer match"} the score and ${dropped === 1 ? "was" : "were"} left out.`);
+            if (map.motifs.length > 0) await saveMotifs(project.id, map);
+          }
           invalidate(project.id);
           return warnings.length > 0 ? { projectId: project.id, hasRecording, warnings } : { projectId: project.id, hasRecording };
         } catch (err) {

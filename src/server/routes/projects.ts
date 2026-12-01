@@ -1,11 +1,12 @@
 // /api/projects: the signed-in user's projects, their score/recording
-// registration, sync and display settings, presigned URLs and exports.
+// registration, sync, display settings and motifs, presigned URLs and exports.
 // Every service call passes userId; a project that is not the caller's is a 404.
 import { Hono } from "hono";
 import type { ProjectStage } from "@/shared/domain";
 import type { DisplaySettings } from "@/shared/project-file";
 import { SECTIONS } from "@/shared/sections";
 import { parseSyncState, SyncShapeError, type SyncState } from "@/shared/sync";
+import { MotifShapeError, parseMotifMap, type MotifMap } from "@/shared/motifs";
 import { ValidationError } from "../errors";
 import * as exportsService from "../services/exports";
 import * as projects from "../services/projects";
@@ -165,6 +166,22 @@ projectsRoutes.put("/:id/display", async (c) => {
   const id = projectId(c);
   const display = parseDisplay(await jsonBody(c));
   return c.json({ project: await projects.saveDisplay(c.get("userId"), id, display) });
+});
+
+/** MotifMap from the request, through the shared validator (unknown keys dropped). */
+function parseMotifs(body: Record<string, unknown>): MotifMap {
+  try {
+    return parseMotifMap(body);
+  } catch (e) {
+    if (e instanceof MotifShapeError) throw new ValidationError(e.message);
+    throw e;
+  }
+}
+
+projectsRoutes.put("/:id/motifs", async (c) => {
+  const id = projectId(c);
+  const motifs = parseMotifs(await jsonBody(c));
+  return c.json({ project: await projects.saveMotifs(c.get("userId"), id, motifs) });
 });
 
 projectsRoutes.get("/:id/exports", async (c) => {

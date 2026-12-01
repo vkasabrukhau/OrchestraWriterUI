@@ -10,6 +10,7 @@ import type { InfoMap } from "@/shared/info-map";
 import type { AlignResult, AudioUploadResult, ExportResult, Job, JobKind, OpenProjectResult, ParseScoreResult } from "@/shared/jobs";
 import type { DisplaySettings } from "@/shared/project-file";
 import { appliedOf, parseSyncState, resolveRange, type SyncState } from "@/shared/sync";
+import { parseMotifMap, type MotifMap } from "@/shared/motifs";
 import { normalizeMarkers } from "@/lib/score/stamps";
 import { writeRun } from "./sync-run";
 import { DEFAULT_PREFERENCES, type ExportDto, type ProfileDto, type ProgramDto, type ProjectDto, type ProjectUrls, type UsageDto } from "@/shared/api";
@@ -64,6 +65,7 @@ function toDto(summary: ProjectSummary): ProjectDto {
     parseJobId: null,
     sync,
     display: null,
+    motifs: null,
   };
 }
 
@@ -74,7 +76,8 @@ const activity: ActivityItem[] = clone(ACTIVITY);
 let profile: ProfileDto = { ...DEMO_DIRECTOR, image: null, preferences: { ...DEFAULT_PREFERENCES } };
 
 const summaryOf = (p: ProjectDto): ProjectSummary => {
-  const { scoreKey, audioFileId, audioKey, infoMapKey, audioPeaks, parseJobId, sync, display, ...summary } = p;
+  const { scoreKey, audioFileId, audioKey, infoMapKey, audioPeaks, parseJobId, sync, display, motifs, ...summary } = p;
+  void motifs;
   void scoreKey;
   void audioFileId;
   void audioKey;
@@ -229,6 +232,7 @@ export const mockApi: ApiClient = {
       parseJobId: null,
       sync: null,
       display: null,
+      motifs: null,
     };
     projects.set(id, project);
     return clone(project);
@@ -286,6 +290,7 @@ export const mockApi: ApiClient = {
             status: "ready",
             thumbnail: PROJECTS[0].thumbnail,
             display: null,
+            motifs: null,
           });
           logActivity("import", projectId, `Imported ${file.name}`);
         }
@@ -363,6 +368,12 @@ export const mockApi: ApiClient = {
     return clone(touch(mustProject(id), { display: clone(display) }));
   },
 
+  async saveMotifs(id, motifs: MotifMap) {
+    await wait(LATENCY_MS);
+    // the same validator as the server (unknown keys dropped, bad values rejected)
+    return clone(touch(mustProject(id), { motifs: parseMotifMap(clone(motifs)) }));
+  },
+
   // processing
   async loadRecordingPeaks() {
     // the mock has no decoded recording: the waveform uses the stored overview peaks
@@ -429,7 +440,7 @@ export const mockApi: ApiClient = {
       "export-project",
       [
         { until: 0.4, message: "Packing score, audio and markers" },
-        { until: 0.8, message: "Writing display settings" },
+        { until: 0.8, message: "Writing display settings and motifs" },
         { until: 1, message: "Zipping" },
       ],
       1800,

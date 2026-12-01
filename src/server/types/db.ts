@@ -62,6 +62,7 @@ export type ProjectRow = {
   parse_job_id: number | null;
   sync: unknown;
   display: unknown;
+  motifs: unknown;
   created_at: Date;
   updated_at: Date;
 };

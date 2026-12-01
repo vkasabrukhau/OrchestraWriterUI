@@ -2,6 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import type { InfoMap } from "@/shared/info-map";
 import { PROJECT_FILE_VERSION, type AudioSource, type DisplaySettings, type ProjectFile } from "@/shared/project-file";
 import type { SyncState } from "@/shared/sync";
+import { MotifShapeError, parseMotifMap, type MotifMap } from "@/shared/motifs";
 
 /**
  * The .ovproj container: a zip with project.json plus the original score and
@@ -58,6 +59,7 @@ export interface BuildProjectInput {
   infoMap?: InfoMap | null;
   sync: SyncState | null;
   display: DisplaySettings;
+  motifs?: MotifMap | null;
   scoreFilename: string;
   audioFilename?: string | null;
   audioSource: AudioSource;
@@ -97,6 +99,7 @@ export function buildProjectFile(input: BuildProjectInput): ProjectFile {
     },
     sync: input.sync,
     display: input.display,
+    motifs: input.motifs ?? null,
   };
   if (input.infoMap) project.infoMap = input.infoMap;
   return project;
@@ -188,7 +191,10 @@ type Json = Record<string, unknown>;
  * changes: bump PROJECT_FILE_VERSION in src/shared/project-file.ts, add
  * MIGRATIONS[old] here, and add a fixture test that opens an old file.
  */
-export const MIGRATIONS: Record<number, (json: Json) => Json> = {};
+export const MIGRATIONS: Record<number, (json: Json) => Json> = {
+  // version 2 adds motifs (ADR 0027); a version 1 file has none
+  1: (json) => ({ ...json, motifs: null }),
+};
 
 /** Validate and bring any supported version up to the current one. */
 export function migrateProjectFile(input: unknown): ProjectFile {
@@ -233,6 +239,15 @@ function assertProjectShape(json: Json): ProjectFile {
   const sync = json.sync;
   if (sync !== null && sync !== undefined && (!isObject(sync) || !Array.isArray(sync.auto) || !Array.isArray(sync.manual))) fail("sync markers are invalid");
   if (json.infoMap !== undefined && (!isObject(json.infoMap) || !Array.isArray((json.infoMap as Json).instruments))) fail("the cached information map is invalid");
+  let motifs: MotifMap | null = null;
+  if (json.motifs !== null && json.motifs !== undefined) {
+    try {
+      motifs = parseMotifMap(json.motifs);
+    } catch (err) {
+      if (err instanceof MotifShapeError) fail(`the motifs are invalid (${err.message})`);
+      throw err;
+    }
+  }
 
   return {
     version: PROJECT_FILE_VERSION,
@@ -242,6 +257,7 @@ function assertProjectShape(json: Json): ProjectFile {
     ...(json.infoMap !== undefined ? { infoMap: json.infoMap as InfoMap } : {}),
     sync: (sync as SyncState | null | undefined) ?? null,
     display: display as unknown as DisplaySettings,
+    motifs,
   };
 }
 

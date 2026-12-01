@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings, PartPosition } from "@/shared/project-file";
+import { emptyMotifMap, type MotifMap } from "@/shared/motifs";
 import { DEFAULT_SECTION_COLORS, type Section } from "@/shared/sections";
 import { appliedOf, markerBounds, markerPosition, normalizeMarkerLabel, sameMarkerSpot, type ManualMarker, type SyncState } from "@/shared/sync";
 import { canonicalPosition, normalizeMarkers } from "@/lib/score/stamps";
@@ -48,6 +49,7 @@ export interface EditOptions {
 export const DISPLAY_SAVE_DEBOUNCE_MS = 800;
 export const SYNC_SAVE_DEBOUNCE_MS = 400;
 export const STAGE_SAVE_DEBOUNCE_MS = 300;
+export const MOTIFS_SAVE_DEBOUNCE_MS = 500;
 
 const STAGE_ORDER: ProjectStage[] = ["import", "sync", "customize", "preview", "export"];
 
@@ -65,11 +67,13 @@ interface ProjectState {
   infoMap: InfoMap | null;
   display: DisplaySettings | null;
   sync: SyncState | null;
+  /** motif detection results and the user's decisions (ADR 0027); null until first run */
+  motifs: MotifMap | null;
   /** 0–1 waveform bars: the recording's peaks, or a score-derived envelope */
   peaks: number[] | null;
   /** presigned GET URL of the recording (10 min cache), null when none */
   audioUrl: string | null;
-  /** unsaved display or sync edits exist */
+  /** unsaved display, sync or motif edits exist */
   dirty: boolean;
   savedAt: string | null;
   load: (id: string) => Promise<void>;
@@ -103,6 +107,9 @@ interface ProjectState {
   /** group the edits until `endGesture` into one undo step (a drag) */
   beginGesture: () => void;
   endGesture: () => void;
+  // motifs (not part of display undo; deleted motifs stay in the map and can be restored)
+  /** replace the motif map with `fn(current)` (an empty map when there is none yet) and autosave */
+  updateMotifs: (fn: (map: MotifMap) => MotifMap) => void;
   // project metadata
   rename: (title: string) => Promise<void>;
   // sync (ADR 0018: edits change `manual` only; timing reads `applied` until a recompute)
@@ -132,9 +139,9 @@ interface ProjectState {
 /* Autosave plumbing (module scope: one project is open at a time)     */
 /* ------------------------------------------------------------------ */
 
-type SaveKind = "display" | "sync" | "stage";
+type SaveKind = "display" | "sync" | "stage" | "motifs";
 
-const timers: Record<SaveKind, ReturnType<typeof setTimeout> | null> = { display: null, sync: null, stage: null };
+const timers: Record<SaveKind, ReturnType<typeof setTimeout> | null> = { display: null, sync: null, stage: null, motifs: null };
 const pendingKinds = new Set<SaveKind>();
 const inflight = new Set<Promise<void>>();
 /** kinds with a save request on the wire right now */
@@ -177,7 +184,8 @@ export function hasPendingSave(kind?: SaveKind): boolean {
 }
 
 function summaryOf(project: ProjectDto): ProjectSummary {
-  const { scoreKey, audioFileId, audioKey, infoMapKey, audioPeaks, parseJobId, sync, display, ...summary } = project;
+  const { scoreKey, audioFileId, audioKey, infoMapKey, audioPeaks, parseJobId, sync, display, motifs, ...summary } = project;
+  void motifs;
   void scoreKey;
   void audioFileId;
   void audioKey;
@@ -198,13 +206,16 @@ export const useProject = create<ProjectState>((set, get) => {
     }
     if (!pendingKinds.has(kind)) return Promise.resolve();
     pendingKinds.delete(kind);
-    const { projectId, display, sync, summary } = get();
+    const { projectId, display, sync, summary, motifs } = get();
     if (!projectId) return Promise.resolve();
     const version = editVersion;
     let p: Promise<ProjectDto | null>;
     if (kind === "display") {
       if (!display) return Promise.resolve();
       p = api.saveDisplay(projectId, display);
+    } else if (kind === "motifs") {
+      if (!motifs) return Promise.resolve();
+      p = api.saveMotifs(projectId, motifs);
     } else if (kind === "sync") {
       if (!sync) return Promise.resolve();
       p = api.saveSync(projectId, sync);
@@ -331,7 +342,7 @@ export const useProject = create<ProjectState>((set, get) => {
   };
 
   const saveNow = async () => {
-    await Promise.all([flush("display"), flush("sync"), flush("stage")]);
+    await Promise.all([flush("display"), flush("sync"), flush("stage"), flush("motifs")]);
     await Promise.all([...inflight]);
   };
 
@@ -346,6 +357,7 @@ export const useProject = create<ProjectState>((set, get) => {
     infoMap: null,
     display: null,
     sync: null,
+    motifs: null,
     peaks: null,
     audioUrl: null,
     dirty: false,
@@ -374,6 +386,7 @@ export const useProject = create<ProjectState>((set, get) => {
         infoMap: null,
         display: null,
         sync: null,
+        motifs: null,
         peaks: null,
         audioUrl: null,
         dirty: false,
@@ -415,6 +428,7 @@ export const useProject = create<ProjectState>((set, get) => {
           infoMap,
           display,
           sync,
+          motifs: project.motifs ?? null,
           peaks: project.audioPeaks ?? (infoMap ? peaksFromInfoMap(infoMap) : null),
           audioUrl,
           dirty: false,
@@ -457,6 +471,11 @@ export const useProject = create<ProjectState>((set, get) => {
         const editedMeanwhile = editVersion !== versionAtStart;
         const keepLocal = (kind: SaveKind) => editedMeanwhile || pendingKinds.has(kind) || inflightKinds.has(kind);
         if (!keepLocal("sync")) patch.sync = project.sync && infoMap ? normalizeMarkers(project.sync, infoMap) : project.sync;
+        if (!keepLocal("motifs")) {
+          const server = project.motifs ?? null;
+          // keep the local object when nothing changed, so selectors don't re-render
+          patch.motifs = server && s.motifs && jsonEqual(server, s.motifs) ? s.motifs : server;
+        }
         if (!keepLocal("display")) {
           const server = project.display ?? s.display ?? (infoMap ? defaultDisplay(infoMap) : null);
           // keep the local object when nothing changed, so selectors don't re-render
@@ -571,6 +590,18 @@ export const useProject = create<ProjectState>((set, get) => {
       gesture = null;
     },
 
+    updateMotifs: (fn) => {
+      const { projectId, infoMap } = get();
+      if (!projectId || !infoMap) return;
+      set((s) => {
+        const next = fn(s.motifs ?? emptyMotifMap());
+        if (next === s.motifs) return s;
+        editVersion++;
+        return { motifs: next, dirty: true };
+      });
+      if (get().dirty) schedule("motifs", MOTIFS_SAVE_DEBOUNCE_MS);
+    },
+
     rename: async (title) => {
       const { projectId, summary } = get();
       const next = title.trim();
@@ -674,11 +705,14 @@ export const useProject = create<ProjectState>((set, get) => {
  */
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", () => {
-    const { projectId, display, sync } = useProject.getState();
+    const { projectId, display, sync, motifs } = useProject.getState();
     if (!projectId) return;
     if (pendingKinds.has("display") && display) void api.saveDisplay(projectId, display, { keepalive: true }).catch(() => {});
     if (pendingKinds.has("sync") && sync) void api.saveSync(projectId, sync, { keepalive: true }).catch(() => {});
+    // browsers cap keepalive bodies at about 64 KB; a bigger map is sent without it (best effort)
+    if (pendingKinds.has("motifs") && motifs) void api.saveMotifs(projectId, motifs, { keepalive: JSON.stringify(motifs).length < 60_000 }).catch(() => {});
     pendingKinds.delete("display");
     pendingKinds.delete("sync");
+    pendingKinds.delete("motifs");
   });
 }

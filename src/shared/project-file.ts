@@ -1,4 +1,5 @@
 import type { InfoMap } from "./info-map";
+import type { MotifMap } from "./motifs";
 import type { Section } from "./sections";
 import type { SyncState } from "./sync";
 
@@ -29,7 +30,7 @@ export interface DisplaySettings {
 export type AudioSource = "uploaded" | "generated";
 
 export interface ProjectFile {
-  version: 1;
+  version: 2;
   createdWith: string;
   /** display names, so a renamed project survives a round trip (the score's own title is the fallback) */
   meta?: { title?: string; subtitle?: string | null; composer?: string; movement?: string };
@@ -39,7 +40,9 @@ export interface ProjectFile {
   infoMap?: InfoMap;
   sync: SyncState | null;
   display: DisplaySettings;
+  /** motifs and the user's decisions about them (ADR 0027); null when detection never ran (added in version 2) */
+  motifs: MotifMap | null;
 }
 
-export const PROJECT_FILE_VERSION = 1 as const;
+export const PROJECT_FILE_VERSION = 2 as const;
 export const PROJECT_FILE_EXTENSION = ".ovproj";

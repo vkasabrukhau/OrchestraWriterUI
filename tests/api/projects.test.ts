@@ -5,6 +5,7 @@ import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { DEFAULT_SECTION_COLORS } from "@/shared/sections";
 import type { SyncState } from "@/shared/sync";
+import type { MotifMap } from "@/shared/motifs";
 import { Client, putToS3, setupDatabase, signUp, teardown, TINY_MUSICXML, upload, waitForJob } from "./helpers";
 
 beforeAll(setupDatabase);
@@ -38,6 +39,41 @@ const SYNC: SyncState = {
   averageConfidence: 83,
 };
 
+const MOTIFS: MotifMap = {
+  version: 1,
+  params: { threshold: 0.8, minNotes: 5, maxNotes: 17, minStatements: 3, maxSuggestions: 8 },
+  motifs: [
+    {
+      id: "user-1",
+      name: "Opening",
+      source: "user",
+      signature: "2,2|0",
+      tokens: [
+        { interval: 2, rhythm: 0 },
+        { interval: 2, rhythm: 0 },
+      ],
+      referencePitch: 60,
+      status: "accepted",
+      occurrences: [
+        {
+          id: "P1.1:0",
+          partId: "P1",
+          staff: 1,
+          noteIndices: [0, 1, 2],
+          startTime: 0,
+          endTime: 1.5,
+          startMeasure: 1,
+          endMeasure: 1,
+          transposition: 0,
+          similarity: 1,
+          statementId: "s1",
+          status: "accepted",
+        },
+      ],
+    },
+  ],
+};
+
 describe("projects CRUD", () => {
   it("creates, lists, reads, patches and deletes", async () => {
     const { client } = await signUp();
@@ -57,6 +93,7 @@ describe("projects CRUD", () => {
       scoreKey: null,
       sync: null,
       display: null,
+      motifs: null,
     });
     expect(untitled.id).toMatch(/^\d+$/);
 
@@ -297,6 +334,42 @@ describe("audio, sync and display", () => {
   });
 });
 
+describe("motifs", () => {
+  it("round-trips the motif map, rejects bad shapes, and clears it when the score is replaced", async () => {
+    const { client } = await signUp();
+    const project = await newProject(client, "Motifs");
+
+    const saved = await client.put<{ project: ProjectDto }>(`/api/projects/${project.id}/motifs`, { ...MOTIFS, extra: "dropped" });
+    expect(saved.status).toBe(200);
+    expect(saved.body.project.motifs).toEqual(MOTIFS);
+    expect((await client.get<{ project: ProjectDto }>(`/api/projects/${project.id}`)).body.project.motifs).toEqual(MOTIFS);
+
+    const motif = MOTIFS.motifs[0];
+    for (const bad of [
+      { ...MOTIFS, version: 2 },
+      { ...MOTIFS, motifs: "x" },
+      { ...MOTIFS, params: { ...MOTIFS.params, threshold: 3 } },
+      { ...MOTIFS, motifs: [{ ...motif, status: "maybe" }] },
+      { ...MOTIFS, motifs: [{ ...motif, occurrences: [{ ...motif.occurrences[0], similarity: 2 }] }] },
+      [MOTIFS],
+    ]) {
+      expect((await client.put(`/api/projects/${project.id}/motifs`, bad)).status, JSON.stringify(bad).slice(0, 80)).toBe(400);
+    }
+
+    // The first score keeps the motifs (nothing to replace) ...
+    const first = await upload(client, { kind: "score", filename: "a.musicxml", contentType: "text/xml", projectId: project.id }, TINY_MUSICXML);
+    const reg1 = await client.post<RegisterScoreResponse>(`/api/projects/${project.id}/score`, { key: first, filename: "a.musicxml" });
+    await waitForJob(client, reg1.body.job.id);
+    expect((await client.get<{ project: ProjectDto }>(`/api/projects/${project.id}`)).body.project.motifs).toEqual(MOTIFS);
+
+    // ... a replacement score clears them: occurrences point at the old notes.
+    const second = await upload(client, { kind: "score", filename: "b.musicxml", contentType: "text/xml", projectId: project.id }, TINY_MUSICXML);
+    const reg2 = await client.post<RegisterScoreResponse>(`/api/projects/${project.id}/score`, { key: second, filename: "b.musicxml" });
+    expect(reg2.body.project.motifs).toBeNull();
+    await waitForJob(client, reg2.body.job.id);
+  });
+});
+
 describe("exports", () => {
   it("registers exports, lists them newest first, and signs downloads", async () => {
     const { client } = await signUp();
@@ -375,6 +448,7 @@ describe("isolation between users", () => {
       ["GET", `/api/projects/${id}/urls`],
       ["PUT", `/api/projects/${id}/sync`, SYNC],
       ["PUT", `/api/projects/${id}/display`, DISPLAY],
+      ["PUT", `/api/projects/${id}/motifs`, MOTIFS],
       ["DELETE", `/api/projects/${id}/audio`],
       ["POST", `/api/projects/${id}/score`, { key: scoreKey, filename: "a.xml" }],
       ["POST", `/api/projects/${id}/audio`, { key: audioKey, filename: "a.mp3", durationSec: 1 }],

@@ -7,7 +7,8 @@ import {
   packProjectFile,
   unpackProjectFile,
 } from "@/lib/export/project-file";
-import type { DisplaySettings } from "@/shared/project-file";
+import { PROJECT_FILE_VERSION, type DisplaySettings } from "@/shared/project-file";
+import { emptyMotifMap, type MotifMap } from "@/shared/motifs";
 import type { InfoMap } from "@/shared/info-map";
 import type { SyncState } from "@/shared/sync";
 
@@ -65,7 +66,8 @@ describe("project file (.ovproj)", () => {
     const zip = packProjectFile({ project, scoreBytes, scoreFilename: "Beethoven 5.musicxml", audioBytes, audioFilename: "recording.mp3" });
     const out = unpackProjectFile(zip);
 
-    expect(out.project.version).toBe(1);
+    expect(out.project.version).toBe(PROJECT_FILE_VERSION);
+    expect(out.project.motifs).toBeNull();
     expect(out.project.createdWith).toBe("orchestra-visualizer@test");
     expect(out.project.score).toEqual({ filename: "Beethoven 5.musicxml", musicxml: "score/Beethoven 5.musicxml" });
     expect(out.project.audio).toEqual({ source: "uploaded", filename: "recording.mp3", mp3: "audio/recording.mp3" });
@@ -125,9 +127,10 @@ describe("project file (.ovproj)", () => {
   });
 
   it("explains a file from a newer app version", () => {
-    const project = { ...buildProjectFile({ sync: null, display, scoreFilename: "a.musicxml", audioSource: "generated" }), version: 2 };
+    const newer = PROJECT_FILE_VERSION + 1;
+    const project = { ...buildProjectFile({ sync: null, display, scoreFilename: "a.musicxml", audioSource: "generated" }), version: newer };
     const zip = zipSync({ "project.json": strToU8(JSON.stringify(project)), "score/a.musicxml": scoreBytes });
-    expect(() => unpackProjectFile(zip)).toThrow(/newer version of Orchestra Visualizer \(file version 2/);
+    expect(() => unpackProjectFile(zip)).toThrow(new RegExp(`newer version of Orchestra Visualizer \\(file version ${newer}`));
   });
 
   it("explains a missing version and an unsupported old version", () => {
@@ -157,5 +160,59 @@ describe("project file (.ovproj)", () => {
       "__MACOSX/._project.json": strToU8("junk"),
     });
     expect(unpackProjectFile(zip).scoreBytes).toEqual(scoreBytes);
+  });
+
+  it("round-trips motifs", () => {
+    const motifs: MotifMap = {
+      ...emptyMotifMap({ threshold: 0.85 }),
+      motifs: [
+        {
+          id: "user-abc",
+          name: "Fate",
+          source: "user",
+          signature: "0,0,-4|0,1",
+          tokens: [
+            { interval: 0, rhythm: 0 },
+            { interval: 0, rhythm: 0 },
+            { interval: -4, rhythm: 1 },
+          ],
+          referencePitch: 67,
+          status: "accepted",
+          occurrences: [
+            {
+              id: "P1.1:0",
+              partId: "P1",
+              staff: 1,
+              noteIndices: [0, 1, 2, 3],
+              startTime: 0,
+              endTime: 2,
+              startMeasure: 1,
+              endMeasure: 1,
+              transposition: 0,
+              similarity: 1,
+              statementId: "s1",
+              status: "accepted",
+            },
+          ],
+        },
+      ],
+    };
+    const project = buildProjectFile({ infoMap, sync: null, display, motifs, scoreFilename: "a.musicxml", audioSource: "generated" });
+    const out = unpackProjectFile(packProjectFile({ project, scoreBytes, scoreFilename: "a.musicxml" }));
+    expect(out.project.motifs).toEqual(motifs);
+  });
+
+  it("opens a version 1 file (before motifs) with no motifs", () => {
+    const v1 = { ...buildProjectFile({ sync, display, scoreFilename: "a.musicxml", audioSource: "generated" }), version: 1 } as Record<string, unknown>;
+    delete v1.motifs;
+    const out = migrateProjectFile(v1);
+    expect(out.version).toBe(PROJECT_FILE_VERSION);
+    expect(out.motifs).toBeNull();
+    expect(out.display).toEqual(display);
+  });
+
+  it("explains damaged motifs", () => {
+    const project = { ...buildProjectFile({ sync: null, display, scoreFilename: "a.musicxml", audioSource: "generated" }), motifs: { version: 1, motifs: [{ id: "x" }] } };
+    expect(() => migrateProjectFile(project)).toThrow(/the motifs are invalid \(motifs\[0\]\.name/);
   });
 });

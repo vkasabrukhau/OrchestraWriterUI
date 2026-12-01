@@ -7,16 +7,21 @@ description: Schema, versioning, and packaging rules for the importable Orchestr
 ## What it must contain
 ```
 {
-  "version": 1,
+  "version": 2,
   "createdWith": "<app version>",
   "score":   { "filename": "...", "musicxml": "<inline or path in container>" },
   "audio":   { "source": "uploaded" | "generated", "filename": "...", "mp3": "<path>" | null },
   "infoMap": { ... },                    // optional cache; must be rebuildable from score
   "sync":    { "method": "...", "auto": [...], "manual": [...] },
   "display": { "visibleParts": [...], "positions": {...}, "colors": {...},
-               "sections": {...}, "showLabels": true, "reducedMotion": false }
+               "sections": {...}, "showLabels": true, "reducedMotion": false },
+  "motifs":  { "version": 1, "params": {...}, "motifs": [...] } | null
 }
 ```
+Version history: 1 → 2 added `motifs` (ADR 0027; a v1 file migrates to
+`motifs: null`). On open, motif occurrences are checked against the freshly
+parsed info map (`reconcileMotifs`); passages that no longer match are
+dropped with a warning.
 
 ## Packaging
 - Use a zip container (`.ovproj`) with `project.json` plus the original

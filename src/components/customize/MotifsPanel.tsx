@@ -1,0 +1,373 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Check, LoaderCircle, Play, RotateCcw, Sparkles, SquareDashedMousePointer, Trash2, X } from "lucide-react";
+import type { InfoMap } from "@/shared/info-map";
+import { setMotifStatus, setOccurrenceStatus, renameMotif, MAX_NAME_LENGTH, type Motif, type MotifMap, type MotifOccurrence } from "@/shared/motifs";
+import { useProject } from "@/lib/store/project";
+import { useEditor } from "@/lib/store/editor";
+import { usePlayback } from "@/lib/store/playback";
+import { scoreToRecordingTime, useProjectTiming } from "@/lib/store/useProjectTiming";
+import { findMotifs, findSimilarToSelection, restoredStatus, useMotifUi, type LaneSelection } from "@/lib/store/motifs";
+import { cx } from "@/lib/utils/format";
+import { Slider } from "@/components/ui/Slider";
+import { barNumber } from "@/components/music/bars";
+import { EditorButton, FieldBox, PropLabel, PropSection, bareInput } from "@/components/editor/parts";
+
+/**
+ * The Motifs tab of the properties panel (ADR 0027): find recurring motifs in
+ * the score, search for passages like a picked bar range, and keep, rename or
+ * delete what was found. The active motif is outlined on the part lanes.
+ * Everything here reads the score only, never the recording.
+ */
+export function MotifsPanel({ infoMap }: { infoMap: InfoMap }) {
+  const motifs = useProject((s) => s.motifs);
+  const busy = useMotifUi((s) => s.busy);
+  const error = useMotifUi((s) => s.error);
+  const visible = motifs?.motifs.filter((m) => m.status !== "rejected") ?? [];
+  const deleted = motifs?.motifs.filter((m) => m.status === "rejected") ?? [];
+  const ranBefore = motifs?.motifs.some((m) => m.source === "auto") ?? false;
+  const threshold = motifs?.params.threshold ?? 0.8;
+  const { updateMotifs } = useProject.getState();
+
+  return (
+    <div role="group" aria-label="Motifs">
+      <p className="border-b border-line px-4 py-3 text-[11.5px] leading-relaxed text-ink-3">
+        A motif is a short melody that comes back, often in other parts. They are found in the score&rsquo;s notes; the recording isn&rsquo;t used.
+      </p>
+
+      <PropSection title="Find motifs" detail={busy ? "Searching…" : undefined} labelledBy="motif-find-title">
+        <EditorButton variant="primary" className="w-full" onClick={() => void findMotifs()} disabled={busy} aria-busy={busy}>
+          {busy ? <LoaderCircle size={13} className="animate-spin" aria-hidden /> : <Sparkles size={13} aria-hidden />}
+          {ranBefore ? "Find motifs again" : "Find motifs"}
+        </EditorButton>
+        <div>
+          <PropLabel id="motif-match-label" detail={`${Math.round(threshold * 100)}%`}>
+            Match closeness
+          </PropLabel>
+          <Slider
+            value={threshold}
+            onChange={(v) => updateMotifs((m) => ({ ...m, params: { ...m.params, threshold: Math.round(v * 100) / 100 } }))}
+            min={0.6}
+            max={1}
+            step={0.05}
+            ariaLabel="Match closeness"
+            formatValue={(v) => `${Math.round(v * 100)}%`}
+            className="h-5"
+          />
+          <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-3">Lower finds looser variations; 100% finds only exact returns (at any pitch or speed). Applies to the next search.</p>
+        </div>
+        {ranBefore && <p className="text-[10.5px] leading-relaxed text-ink-3">Searching again replaces suggestions you haven&rsquo;t reviewed. Kept and deleted motifs stay as they are.</p>}
+      </PropSection>
+
+      <FindSimilar infoMap={infoMap} />
+
+      {error && (
+        <p role="alert" className="flex items-start gap-2 border-b border-line bg-paper-3 px-4 py-2.5 text-[11.5px] text-ink">
+          <span className="flex-1">{error}</span>
+          <button type="button" className="text-ink-3 hover:text-ink" onClick={() => useMotifUi.getState().clearError()} aria-label="Dismiss">
+            <X size={12} aria-hidden />
+          </button>
+        </p>
+      )}
+
+      <PropSection title="Motifs" detail={visible.length > 0 ? `${visible.filter((m) => m.status === "accepted").length} kept · ${visible.length} shown` : undefined} labelledBy="motif-list-title">
+        {visible.length === 0 ? (
+          <p className="text-[11.5px] leading-relaxed text-ink-3">No motifs yet. Use Find motifs, or pick bars and Find similar.</p>
+        ) : (
+          <ul className="-mx-1.5 space-y-1" aria-labelledby="motif-list-title">
+            {visible.map((m) => (
+              <MotifItem key={m.id} motif={m} infoMap={infoMap} />
+            ))}
+          </ul>
+        )}
+        <p className="text-[10.5px] leading-relaxed text-ink-3">Kept motifs are saved with the project. The stage doesn&rsquo;t show motifs yet.</p>
+      </PropSection>
+
+      {deleted.length > 0 && <DeletedMotifs motifs={deleted} />}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Find similar                                                         */
+/* ------------------------------------------------------------------ */
+
+function FindSimilar({ infoMap }: { infoMap: InfoMap }) {
+  const selection = useMotifUi((s) => s.selection);
+  const selecting = useMotifUi((s) => s.selecting);
+  const selectedPart = useEditor((s) => s.selectedId);
+  const lanesOpen = useEditor((s) => s.panels.lanes);
+  const bars = infoMap.measures.length;
+  const fallbackPart = selectedPart ?? infoMap.instruments[0]?.id ?? "";
+  const sel: LaneSelection = selection ?? { partId: fallbackPart, fromBar: 1, toBar: Math.min(2, bars) };
+  const edit = (patch: Partial<LaneSelection>) => {
+    const next = { ...sel, ...patch };
+    useMotifUi.setState({ selection: next, error: null });
+  };
+  const valid = sel.partId !== "" && sel.fromBar >= 1 && sel.toBar >= sel.fromBar && sel.toBar <= bars;
+
+  return (
+    <PropSection title="Find similar" labelledBy="motif-similar-title">
+      <p className="text-[10.5px] leading-relaxed text-ink-3">
+        Pick a passage in one part and find every place in the score that plays something like it.
+        {lanesOpen && " Or use the select tool on the part lanes and drag across a lane."}
+      </p>
+      <div>
+        <PropLabel htmlFor="motif-part">Part</PropLabel>
+        <FieldBox className="pr-1.5">
+          <select id="motif-part" value={sel.partId} onChange={(e) => edit({ partId: e.target.value })} className={cx(bareInput, "cursor-pointer")}>
+            {infoMap.instruments.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.name}
+              </option>
+            ))}
+          </select>
+        </FieldBox>
+      </div>
+      <div className="grid grid-cols-2 gap-2.5">
+        <BarField id="motif-from" label="From bar" value={sel.fromBar} max={bars} onCommit={(fromBar) => edit({ fromBar, toBar: Math.max(fromBar, sel.toBar) })} />
+        <BarField id="motif-to" label="To bar" value={sel.toBar} max={bars} onCommit={(toBar) => edit({ toBar, fromBar: Math.min(toBar, sel.fromBar) })} />
+      </div>
+      <div className="flex gap-2">
+        <EditorButton className="flex-1" variant="primary" disabled={!valid} onClick={() => findSimilarToSelection(sel)}>
+          Find similar
+        </EditorButton>
+        {lanesOpen && (
+          <EditorButton
+            aria-pressed={selecting}
+            className={cx(selecting && "border-brass bg-brass-soft text-brass-3")}
+            onClick={() => useMotifUi.getState().setSelecting(!selecting)}
+            title="Drag across a part lane to pick bars"
+          >
+            <SquareDashedMousePointer size={13} aria-hidden />
+            {selecting ? "Selecting…" : "Select on lanes"}
+          </EditorButton>
+        )}
+      </div>
+    </PropSection>
+  );
+}
+
+/** A bar number; commits on Enter or blur, clamped to 1…max. */
+function BarField({ id, label, value, max, onCommit }: { id: string; label: string; value: number; max: number; onCommit: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? String(value);
+  const commit = () => {
+    const n = Math.round(Number(shown));
+    if (shown.trim() !== "" && Number.isFinite(n)) onCommit(Math.max(1, Math.min(max, n)));
+    setDraft(null);
+  };
+  return (
+    <div>
+      <PropLabel htmlFor={id}>{label}</PropLabel>
+      <FieldBox>
+        <input
+          id={id}
+          inputMode="numeric"
+          value={shown}
+          onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, ""))}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit();
+            if (e.key === "Escape") setDraft(null);
+          }}
+          className={cx(bareInput, "tnum")}
+        />
+      </FieldBox>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* One motif                                                            */
+/* ------------------------------------------------------------------ */
+
+interface Statement {
+  id: string;
+  occurrences: MotifOccurrence[];
+  startTime: number;
+  startMeasure: number;
+  rejected: boolean;
+}
+
+function statementsOf(motif: Motif): Statement[] {
+  const byId = new Map<string, MotifOccurrence[]>();
+  for (const o of motif.occurrences) {
+    const list = byId.get(o.statementId);
+    if (list) list.push(o);
+    else byId.set(o.statementId, [o]);
+  }
+  return [...byId.entries()].map(([id, occurrences]) => ({
+    id,
+    occurrences,
+    startTime: Math.min(...occurrences.map((o) => o.startTime)),
+    startMeasure: Math.min(...occurrences.map((o) => o.startMeasure)),
+    rejected: occurrences.every((o) => o.status === "rejected"),
+  }));
+}
+
+/** "Viola, Violoncello +2" */
+function partsSummary(names: string[], max = 2): string {
+  const unique = [...new Set(names)];
+  return unique.length <= max ? unique.join(", ") : `${unique.slice(0, max).join(", ")} +${unique.length - max}`;
+}
+
+function MotifItem({ motif, infoMap }: { motif: Motif; infoMap: InfoMap }) {
+  const activeId = useMotifUi((s) => s.activeId);
+  const active = activeId === motif.id;
+  const names = useMemo(() => new Map(infoMap.instruments.map((i) => [i.id, i.name])), [infoMap]);
+  const statements = useMemo(() => statementsOf(motif), [motif]);
+  const live = statements.filter((s) => !s.rejected);
+  const parts = live.flatMap((s) => s.occurrences.filter((o) => o.status !== "rejected").map((o) => names.get(o.partId) ?? o.partId));
+  const { updateMotifs } = useProject.getState();
+  const notes = motif.tokens.length + 1;
+  const kept = motif.status === "accepted";
+
+  return (
+    <li className={cx("rounded-[var(--radius-sm)] border", active ? "border-line-strong bg-paper-2" : "border-transparent")}>
+      <button
+        type="button"
+        onClick={() => useMotifUi.getState().setActive(active ? null : motif.id)}
+        aria-expanded={active}
+        className="flex w-full items-start gap-2 rounded-[var(--radius-sm)] px-1.5 py-1.5 text-left hover:bg-paper-3"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5">
+            <span className="truncate text-[12px] font-semibold text-ink">{motif.name}</span>
+            <span className={cx("shrink-0 rounded-full px-1.5 text-[10px] font-medium", kept ? "bg-brass-soft text-brass-3" : "border border-line text-ink-3")}>
+              {kept ? "Kept" : "Suggested"}
+            </span>
+          </span>
+          <span className="tnum mt-0.5 block truncate text-[10.5px] text-ink-3">
+            {notes} notes · {live.length} {live.length === 1 ? "time" : "times"} · {partsSummary(parts)}
+          </span>
+        </span>
+      </button>
+
+      {active && (
+        <div className="space-y-2.5 px-1.5 pb-2 pt-1">
+          <RenameField motif={motif} />
+          <div className="flex gap-2">
+            {!kept && (
+              <EditorButton className="flex-1" onClick={() => updateMotifs((m) => setMotifStatus(m, motif.id, "accepted"))}>
+                <Check size={13} aria-hidden />
+                Keep
+              </EditorButton>
+            )}
+            <EditorButton
+              className="flex-1"
+              onClick={() => {
+                updateMotifs((m) => setMotifStatus(m, motif.id, "rejected"));
+                useMotifUi.getState().setActive(null);
+              }}
+            >
+              <Trash2 size={13} aria-hidden />
+              Delete
+            </EditorButton>
+          </div>
+          <StatementList motif={motif} statements={statements} names={names} infoMap={infoMap} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+function RenameField({ motif }: { motif: Motif }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft !== null && draft.trim() && draft.trim() !== motif.name) {
+      useProject.getState().updateMotifs((m) => renameMotif(m, motif.id, draft));
+    }
+    setDraft(null);
+  };
+  const id = `motif-name-${motif.id}`;
+  return (
+    <div>
+      <PropLabel htmlFor={id}>Name</PropLabel>
+      <FieldBox>
+        <input
+          id={id}
+          value={draft ?? motif.name}
+          maxLength={MAX_NAME_LENGTH}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit();
+            if (e.key === "Escape") setDraft(null);
+          }}
+          className={bareInput}
+        />
+      </FieldBox>
+    </div>
+  );
+}
+
+function StatementList({ motif, statements, names, infoMap }: { motif: Motif; statements: Statement[]; names: Map<string, string>; infoMap: InfoMap }) {
+  const { aligned } = useProjectTiming();
+  const seek = (scoreT: number) => usePlayback.getState().seek(aligned.length > 0 ? scoreToRecordingTime(infoMap, aligned, scoreT) : scoreT);
+  const setAll = (map: MotifMap, s: Statement, status: MotifOccurrence["status"]) =>
+    s.occurrences.reduce((acc, o) => setOccurrenceStatus(acc, motif.id, o.id, status), map);
+  const { updateMotifs } = useProject.getState();
+
+  return (
+    <div>
+      <p className="mb-1 text-[10.5px] text-ink-3">Where it plays · click to listen</p>
+      <ul className="max-h-64 space-y-px overflow-y-auto scroll-thin" aria-label={`Where ${motif.name} plays`}>
+        {statements.map((s) => {
+          const sim = Math.round(Math.min(...s.occurrences.map((o) => o.similarity)) * 100);
+          const parts = partsSummary(s.occurrences.map((o) => names.get(o.partId) ?? o.partId), 3);
+          return (
+            <li key={s.id} className={cx("group flex items-center gap-1 rounded-[var(--radius-sm)] hover:bg-paper-3", s.rejected && "opacity-50")}>
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 px-1 py-1 text-left text-[11px]" onClick={() => seek(s.startTime)} disabled={s.rejected}>
+                <Play size={10} className="shrink-0 text-ink-3" aria-hidden />
+                <span className="tnum w-12 shrink-0 text-ink-2">Bar {barNumber(infoMap, s.startMeasure)}</span>
+                <span className={cx("min-w-0 flex-1 truncate text-ink", s.rejected && "line-through")}>{parts}</span>
+                <span className="tnum shrink-0 text-[10px] text-ink-3" title="How closely it matches">
+                  {sim}%
+                </span>
+              </button>
+              <button
+                type="button"
+                className="grid h-5 w-5 shrink-0 place-items-center rounded-[var(--radius-sm)] text-ink-3 hover:bg-paper-2 hover:text-ink"
+                onClick={() => updateMotifs((m) => setAll(m, s, s.rejected ? "suggested" : "rejected"))}
+                aria-label={s.rejected ? `Put back bar ${barNumber(infoMap, s.startMeasure)}` : `Not this one: bar ${barNumber(infoMap, s.startMeasure)}`}
+                title={s.rejected ? "Put back" : "Not this one"}
+              >
+                {s.rejected ? <RotateCcw size={11} aria-hidden /> : <X size={11} aria-hidden />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function DeletedMotifs({ motifs }: { motifs: Motif[] }) {
+  const [open, setOpen] = useState(false);
+  const { updateMotifs } = useProject.getState();
+  return (
+    <section className="border-b border-line px-4 py-3 last:border-b-0" aria-label="Deleted motifs">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="text-[11.5px] font-semibold text-ink-2 hover:text-ink">
+        Deleted ({motifs.length})
+      </button>
+      {open && (
+        <>
+          <p className="mt-1.5 text-[10.5px] leading-relaxed text-ink-3">Deleted motifs aren&rsquo;t suggested again.</p>
+          <ul className="mt-2 space-y-1">
+            {motifs.map((m) => (
+              <li key={m.id} className="flex items-center justify-between gap-2 text-[11.5px]">
+                <span className="truncate text-ink-2">{m.name}</span>
+                <button type="button" className="inline-flex shrink-0 items-center gap-1 text-[11px] text-brass-3 hover:underline" onClick={() => updateMotifs((map) => setMotifStatus(map, m.id, restoredStatus(m)))}>
+                  <RotateCcw size={10} aria-hidden />
+                  Restore
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}

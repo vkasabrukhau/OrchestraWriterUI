@@ -5,6 +5,7 @@ import { Maximize2 } from "lucide-react";
 import type { DisplaySettings } from "@/shared/project-file";
 import type { InfoMap } from "@/shared/info-map";
 import { useProject } from "@/lib/store/project";
+import { useMotifUi } from "@/lib/store/motifs";
 import { usePlayback } from "@/lib/store/playback";
 import { useEditor, useEditorRequest, usePartActivity, type EditorPanel } from "@/lib/store/editor";
 import { PANEL_LIMITS, fitPanels, useEditorLayout } from "@/lib/store/editor-layout";
@@ -28,6 +29,8 @@ export function CustomizePage({ projectId }: { projectId: string }) {
   const summary = useProject((s) => s.summary);
   const infoMap = useProject((s) => s.infoMap);
   const display = useProject((s) => s.display);
+  // motif tab, outline and lane selection belong to one project
+  useEffect(() => useMotifUi.getState().reset(), [projectId]);
   if (!summary || !infoMap || !display) {
     return (
       <div className="mx-auto w-full max-w-[1440px] px-5 py-8 md:px-8">

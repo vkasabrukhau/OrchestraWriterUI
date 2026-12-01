@@ -24,6 +24,7 @@ const METHODS: Record<keyof ApiClient, true> = {
   fetchScoreXml: true,
   saveSync: true,
   saveDisplay: true,
+  saveMotifs: true,
   startAlignment: true,
   loadRecordingPeaks: true,
   loadRecordingBuffer: true,

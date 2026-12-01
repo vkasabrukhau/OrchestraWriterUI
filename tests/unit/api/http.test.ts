@@ -123,6 +123,7 @@ const project: ProjectDto = {
   parseJobId: null,
   sync: null,
   display: null,
+  motifs: null,
 };
 
 beforeEach(() => {

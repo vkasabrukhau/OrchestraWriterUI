@@ -8,6 +8,7 @@ import type {
 import type { ProjectStage, ProjectStatus, ProjectSummary } from "@/shared/domain";
 import type { DisplaySettings } from "@/shared/project-file";
 import type { SyncState } from "@/shared/sync";
+import type { MotifMap } from "@/shared/motifs";
 import { query, withTransaction } from "../db/client";
 import { ConflictError, ForbiddenKeyError, NotFoundError, TooLargeError, ValidationError } from "../errors";
 import {
@@ -28,7 +29,7 @@ export const DEFAULT_TITLE = "Untitled project";
 export const SCORE_MAX_BYTES = 50 * 1024 * 1024;
 export const AUDIO_MAX_BYTES = 500 * 1024 * 1024;
 
-type SummaryRow = Omit<ProjectRow, "audio_peaks" | "sync" | "display"> & {
+type SummaryRow = Omit<ProjectRow, "audio_peaks" | "sync" | "display" | "motifs"> & {
   recording_name: string | null;
   audio_key: string | null;
   has_sync: boolean;
@@ -38,7 +39,7 @@ type SummaryRow = Omit<ProjectRow, "audio_peaks" | "sync" | "display"> & {
   program_ids: number[];
 };
 
-type FullRow = SummaryRow & Pick<ProjectRow, "audio_peaks" | "sync" | "display">;
+type FullRow = SummaryRow & Pick<ProjectRow, "audio_peaks" | "sync" | "display" | "motifs">;
 
 const SUMMARY_COLUMNS = `
   p.id, p.user_id, p.title, p.subtitle, p.composer, p.movement, p.score_filename, p.score_key, p.score_bytes,
@@ -106,6 +107,7 @@ function toDto(row: FullRow): ProjectDto {
     parseJobId: row.parse_job_id === null ? null : String(row.parse_job_id),
     sync: (row.sync ?? null) as SyncState | null,
     display: (row.display ?? null) as DisplaySettings | null,
+    motifs: (row.motifs ?? null) as MotifMap | null,
   };
 }
 
@@ -133,7 +135,7 @@ export async function listProjectsByIds(userId: number, ids: number[]): Promise<
 
 export async function getProject(userId: number, projectId: number): Promise<ProjectDto> {
   const [row] = await query<FullRow>(
-    `SELECT ${SUMMARY_COLUMNS}, p.audio_peaks, p.sync, p.display ${FROM} WHERE p.id = $1 AND p.user_id = $2`,
+    `SELECT ${SUMMARY_COLUMNS}, p.audio_peaks, p.sync, p.display, p.motifs ${FROM} WHERE p.id = $1 AND p.user_id = $2`,
     [projectId, userId],
   );
   if (!row) throw new NotFoundError("Project");
@@ -259,8 +261,8 @@ async function uploadedSize(key: string, maxBytes: number, what: string): Promis
 
 /**
  * Record an uploaded score and start the parse-score job. Replacing a score
- * deletes the old score object and information map, and clears sync and
- * display (they describe the old parts and measures).
+ * deletes the old score object and information map, and clears sync,
+ * display and motifs (they describe the old parts, measures and notes).
  */
 export async function registerScore(
   userId: number,
@@ -289,6 +291,7 @@ export async function registerScore(
                 parse_status = 'running', parse_error = NULL, parse_job_id = $6,
                 sync = CASE WHEN $7 THEN NULL ELSE sync END,
                 display = CASE WHEN $7 THEN NULL ELSE display END,
+                motifs = CASE WHEN $7 THEN NULL ELSE motifs END,
                 updated_at = now()
           WHERE id = $1 AND user_id = $2`,
         [projectId, userId, input.key, input.filename, bytes, jobId, replacing],
@@ -416,6 +419,16 @@ export async function saveSync(userId: number, projectId: number, sync: SyncStat
   );
   if (updated.length === 0) throw new NotFoundError("Project");
   await logThrottled(userId, projectId, "sync", `Saved sync · ${Math.round(sync.averageConfidence)}% average confidence`);
+  return getProject(userId, projectId);
+}
+
+export async function saveMotifs(userId: number, projectId: number, motifs: MotifMap): Promise<ProjectDto> {
+  const updated = await query(
+    "UPDATE app.projects SET motifs = $3::jsonb, updated_at = now() WHERE id = $1 AND user_id = $2 RETURNING id",
+    [projectId, userId, JSON.stringify(motifs)],
+  );
+  if (updated.length === 0) throw new NotFoundError("Project");
+  await logThrottled(userId, projectId, "edit", "Edited the motifs");
   return getProject(userId, projectId);
 }
 

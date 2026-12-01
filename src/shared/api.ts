@@ -8,6 +8,7 @@ import type { ActivityItem, Director, Program, ProjectStage, ProjectSummary } fr
 import type { InfoMap } from "./info-map";
 import type { Job } from "./jobs";
 import type { DisplaySettings } from "./project-file";
+import type { MotifMap } from "./motifs";
 import type { SyncState } from "./sync";
 
 /** Error body for every non-2xx response from our routes. */
@@ -103,6 +104,8 @@ export interface ProjectDto extends ProjectSummary {
   parseJobId: string | null;
   sync: SyncState | null;
   display: DisplaySettings | null;
+  /** motif detection results and the user's decisions (ADR 0027); null until first run */
+  motifs: MotifMap | null;
 }
 
 export interface ProjectCreate {

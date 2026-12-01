@@ -8,7 +8,9 @@
 > (`src/lib/api/types.ts`, `http.ts`, `mock.ts`), the "Use the sample files" card in
 > `src/components/import/ImportPage.tsx`, `env.sampleProject` and `SAMPLE_PROJECT`,
 > `tests/api/sample-project.test.ts`, and add a migration that drops
-> `app.sample_projects`.
+> `app.sample_projects`. The motif evaluation (`tests/unit/motifs/tchaikovsky.test.ts`,
+> `fixtures/motifs/tchaikovsky-6-mvt1.json`) skips itself once the score is gone;
+> replace it with an evaluation on a score we may keep.
 
 Put in each user's library once by `src/server/services/sample-project.ts`
 (disable with `SAMPLE_PROJECT=off`), as the shared baseline for manual testing.

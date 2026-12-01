@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Tabs as RadixTabs } from "radix-ui";
 import { Eye, EyeOff, RotateCcw } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
@@ -8,6 +9,7 @@ import { SECTIONS, SECTION_ORDER, type Section } from "@/shared/sections";
 import { partColor } from "@/lib/visualizer";
 import { useEditor } from "@/lib/store/editor";
 import { useProject } from "@/lib/store/project";
+import { useMotifUi, type InspectorTab } from "@/lib/store/motifs";
 import { clampPosition } from "@/lib/editor/commands";
 import { cx } from "@/lib/utils/format";
 import { Toggle } from "@/components/ui/Toggle";
@@ -15,23 +17,46 @@ import { Segmented } from "@/components/ui/Segmented";
 import { Slider } from "@/components/ui/Slider";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { DynamicLegend } from "@/components/music/DynamicLegend";
-import { EditorButton, FieldBox, PanelHeader, PropLabel, PropSection, bareInput } from "@/components/editor/parts";
+import { EditorButton, FieldBox, PropLabel, PropSection, bareInput } from "@/components/editor/parts";
 import { ColorSwatch } from "./ColorSwatch";
 import { normalizeHex, sectionTints } from "./color";
 import { PALETTES } from "./palettes";
+import { MotifsPanel } from "./MotifsPanel";
 
 /**
- * Right panel. With a part selected it edits that part (color, section,
- * position, visibility); with nothing selected it edits the stage (section
- * colors, glow size, labels, motion) and explains the brightness ladder.
+ * Right panel, two tabs. Properties: with a part selected it edits that part
+ * (color, section, position, visibility); with nothing selected it edits the
+ * stage (section colors, glow size, labels, motion) and explains the
+ * brightness ladder. Motifs: find and review recurring motifs (ADR 0027).
  */
 export function Inspector({ infoMap, display }: { infoMap: InfoMap; display: DisplaySettings }) {
   const selectedId = useEditor((s) => s.selectedId);
   const sel = selectedId ? (infoMap.instruments.find((i) => i.id === selectedId) ?? null) : null;
+  const tab = useMotifUi((s) => s.tab);
+  const kept = useProject((s) => s.motifs?.motifs.filter((m) => m.status === "accepted").length ?? 0);
+  const trigger =
+    "-mb-px flex h-10 items-center border-b-2 border-transparent text-[12px] font-semibold uppercase tracking-wide text-ink-3 hover:text-ink data-[state=active]:border-brass data-[state=active]:text-ink-2";
   return (
-    <aside className="flex min-h-0 flex-col bg-paper" aria-labelledby="properties-title">
-      <PanelHeader id="properties-title" title="Properties" meta={sel ? "Part" : "Stage"} />
-      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">{sel ? <PartProperties infoMap={infoMap} display={display} id={sel.id} /> : <StageProperties infoMap={infoMap} display={display} />}</div>
+    <aside className="flex min-h-0 flex-col bg-paper" aria-label="Properties panel">
+      <RadixTabs.Root value={tab} onValueChange={(v) => useMotifUi.getState().setTab(v as InspectorTab)} className="flex min-h-0 flex-1 flex-col">
+        <div className="flex h-10 shrink-0 items-center gap-4 border-b border-line px-4">
+          <RadixTabs.List aria-label="Properties panel" className="flex gap-4">
+            <RadixTabs.Trigger value="properties" id="properties-title" className={trigger}>
+              Properties
+            </RadixTabs.Trigger>
+            <RadixTabs.Trigger value="motifs" className={trigger}>
+              Motifs
+            </RadixTabs.Trigger>
+          </RadixTabs.List>
+          <span className="tnum ml-auto truncate text-[11px] text-ink-3">{tab === "properties" ? (sel ? "Part" : "Stage") : kept > 0 ? `${kept} kept` : "From the score"}</span>
+        </div>
+        <RadixTabs.Content value="properties" className="scroll-thin min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">
+          {sel ? <PartProperties infoMap={infoMap} display={display} id={sel.id} /> : <StageProperties infoMap={infoMap} display={display} />}
+        </RadixTabs.Content>
+        <RadixTabs.Content value="motifs" className="scroll-thin min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">
+          <MotifsPanel infoMap={infoMap} />
+        </RadixTabs.Content>
+      </RadixTabs.Root>
     </aside>
   );
 }

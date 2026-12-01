@@ -1,0 +1,35 @@
+{
+  "score": "fixtures/sample/tchaikovsky-6-mvt1.mxl",
+  "provenance": "Bar numbers come from the movement's form, cross-checked against the parsed score: the tempo changes at bar 19 (Allegro non troppo, 116), 89 (Andante, 62), 161 (Allegro vivo) and 305 (Andante come prima, 62), and bar 305's first violin line is bar 89's a major sixth higher. Not yet checked bar by bar against a printed score by someone who reads it; extend this list when someone does.",
+  "themes": [
+    {
+      "name": "Allegro main theme",
+      "about": "Violas (with cellos) at the Allegro non troppo; fugato entries every four bars in the development.",
+      "statements": [
+        { "part": "P15", "bar": 19 },
+        { "bar": 170 },
+        { "bar": 174 },
+        { "bar": 178 },
+        { "bar": 182 }
+      ]
+    },
+    {
+      "name": "Second theme",
+      "about": "D major Andante in the first violins; returns in B major in the recapitulation.",
+      "statements": [
+        { "part": "P13", "bar": 89 },
+        { "part": "P13", "bar": 305 }
+      ]
+    }
+  ],
+  "query": {
+    "about": "The bassoon's opening cell (E–F♯–G–F♯), which the Allegro theme is built from.",
+    "selection": { "partId": "P5", "startTime": 3.3, "endTime": 7.7 },
+    "threshold": 0.9,
+    "statements": [
+      { "part": "P5", "bar": 1 },
+      { "part": "P5", "bar": 7 },
+      { "part": "P15", "bar": 19 }
+    ]
+  }
+}
