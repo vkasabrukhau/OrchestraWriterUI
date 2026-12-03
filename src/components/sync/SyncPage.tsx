@@ -149,6 +149,7 @@ export function SyncPage({ projectId }: { projectId: string }) {
           ) : (
             <>
               <p className="mt-2 text-sm text-ink-3">Every bar gets a start time in the recording and a confidence. This runs in your browser and takes a few seconds.</p>
+              <p className="mt-2 text-sm text-ink-3">Next you check the result by ear and place markers where it is off. A short walkthrough shows you how.</p>
               <div className="mt-5">
                 {align.job ? (
                   <JobLine job={align.job} />

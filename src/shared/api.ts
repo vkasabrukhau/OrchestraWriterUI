@@ -49,6 +49,8 @@ export interface Preferences {
   exportResolution: "720p" | "1080p" | "4k";
   exportFrameRate: 30 | 60;
   emailOnExport: boolean;
+  /** the user finished (or dismissed for good) the Sync marker walkthrough (ADR 0027) */
+  markerGuideDone: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -58,6 +60,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   exportResolution: "1080p",
   exportFrameRate: 60,
   emailOnExport: false,
+  markerGuideDone: false,
 };
 
 export interface ProfileDto extends Director {
