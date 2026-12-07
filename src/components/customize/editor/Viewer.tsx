@@ -14,6 +14,7 @@ import { formatShortcut } from "@/lib/editor/commands";
 import { cx } from "@/lib/utils/format";
 import { Stage } from "@/components/visualizer/Stage";
 import { useWaveform } from "@/components/visualizer/useWaveform";
+import { useGlowSources } from "@/lib/visualizer/glow/useGlowSources";
 import { EditorTransport } from "@/components/music/Transport";
 import { barNumber } from "@/components/music/bars";
 import { ToolButton } from "@/components/editor/parts";
@@ -34,6 +35,7 @@ export function Viewer({ infoMap, display, hasRecording }: { infoMap: InfoMap; d
   // re-render on bar changes only, not every frame
   const bar = usePlayback((s) => measureAt(s.time));
   const peaks = useWaveform({ peaks: storePeaks, infoMap });
+  const sources = useGlowSources(infoMap);
   const selectedId = useEditor((s) => s.selectedId);
   const locked = useEditor((s) => s.locked);
   const showSeating = useEditor((s) => s.showSeating);
@@ -89,6 +91,7 @@ export function Viewer({ infoMap, display, hasRecording }: { infoMap: InfoMap; d
               infoMap={infoMap}
               display={display}
               clock={clock}
+              sources={sources}
               interactive
               locked={locked}
               selectedId={selectedId}

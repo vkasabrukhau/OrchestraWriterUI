@@ -5,7 +5,20 @@ import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import type { Dynamic } from "@/shared/dynamics";
 import { usePlayback } from "@/lib/store/playback";
-import { Canvas2DGlowRenderer, FrameEngine, buildScene, computeLabels, placeLabels, type GlowRenderer, type StageLabel } from "@/lib/visualizer";
+import { computeLabels, drawGuides, measureAtScoreTime, placeLabels, resolveStagePalette, retargetLeaders, type StageLabel, type StagePalette } from "@/lib/visualizer";
+import {
+  composeFrame,
+  displayLayer,
+  GlowRendererError,
+  GlowTrack,
+  NEUTRAL_DRIVE,
+  prepareEvents,
+  WebGLGlowRenderer,
+  type DisplayLayer,
+  type RenderedPart,
+  type TrackSample,
+} from "@/lib/visualizer/glow";
+import type { GlowSources } from "@/lib/visualizer/glow/useGlowSources";
 import { cx } from "@/lib/utils/format";
 import { Dyn } from "@/components/music/Dyn";
 import { LadderDots } from "@/components/music/DynamicLegend";
@@ -15,8 +28,14 @@ export type { StageLabel } from "@/lib/visualizer";
 export interface StageProps {
   infoMap: InfoMap;
   display: DisplaySettings;
-  /** seconds; default reads the playback store */
+  /** score-time clock (bar counter, captions); default: the transport time */
   clock?: () => number;
+  /**
+   * Note events on the transport clock and the recording's features
+   * (useGlowSources). Without them the stage plays the score on `clock` with
+   * neutral recording intensity (the sign-in demo).
+   */
+  sources?: GlowSources;
   className?: string;
   /** customize mode: drag glows, click to select */
   interactive?: boolean;
@@ -30,7 +49,7 @@ export interface StageProps {
   locked?: boolean;
   /** accessible name; with `interactive` the stage is focusable so the editor can scope arrow-key nudging to it */
   ariaLabel?: string;
-  /** show a constant mid level for every visible part (Customize when paused) */
+  /** steady arrangement view: every visible part lit at 0.55 at its base position (Customize when paused) */
   previewAll?: boolean;
   showLegend?: boolean;
   showSeating?: boolean;
@@ -39,16 +58,20 @@ export interface StageProps {
   onFrame?: (parts: Array<{ id: string; playing: boolean; dynamic: Dynamic; level: number }>) => void;
   /** force label mode */
   labelMode?: DisplaySettings["labelMode"] | "none";
-  /** canvas resolution as a fraction of the device's (the Viewer's ½ and ¼ for speed); default 1 */
+  /** canvas resolution as a fraction of the device's (the Viewer's ½ and ¼ for speed); default 1. Pixels only. */
   renderScale?: number;
+  /** false: keep the clock, bar counter and part activity running without drawing (a collapsed panel) */
+  draw?: boolean;
 }
 
 const LABEL_HZ = 10;
+const MAX_DPR = 2;
 
 export function Stage({
   infoMap,
   display,
   clock,
+  sources,
   className,
   interactive,
   selectedId,
@@ -65,16 +88,23 @@ export function Stage({
   onFrame,
   labelMode,
   renderScale = 1,
+  draw = true,
 }: StageProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const rendererRef = useRef<GlowRenderer | null>(null);
-  const engineRef = useRef<FrameEngine | null>(null);
+  const overlayRef = useRef<HTMLCanvasElement>(null);
+  const rendererRef = useRef<WebGLGlowRenderer | null>(null);
+  const paletteRef = useRef<StagePalette | null>(null);
   const displayRef = useRef(display);
-  const [labels, setLabels] = useState<StageLabel[]>([]);
+  // labels with the rendered centers they were computed against (leader lines end at the drawn glow)
+  const [labels, setLabels] = useState<{ list: StageLabel[]; rendered: ReadonlyMap<string, RenderedPart> }>({ list: [], rendered: new Map() });
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const [error, setError] = useState<string | null>(null);
   const scaleRef = useRef(renderScale);
   const fitRef = useRef<(() => void) | null>(null);
+  const renderedRef = useRef<Map<string, RenderedPart>>(new Map());
+  const offsetsRef = useRef<Map<string, { dx: number; dy: number }>>(new Map());
+  const heldRef = useRef<Map<string, { dx: number; dy: number }>>(new Map());
   const mode = labelMode ?? (display.showLabels ? display.labelMode : "none");
   const propsRef = useRef({ clock, interactive, selectedId, previewAll, showSeating, onMeasure, onFrame, mode });
   useEffect(() => {
@@ -82,27 +112,57 @@ export function Stage({
     propsRef.current = { clock, interactive, selectedId, previewAll, showSeating, onMeasure, onFrame, mode };
   });
 
+  // score-only fallback (no project sources): events on the score clock, neutral recording intensity
+  const fallback = useMemo(() => {
+    if (sources) return null;
+    const events = prepareEvents(infoMap, null);
+    return { events, drive: NEUTRAL_DRIVE, track: new GlowTrack(events, NEUTRAL_DRIVE) };
+  }, [infoMap, sources]);
+  const scene = sources ?? fallback!;
+  const sceneRef = useRef(scene);
+  const hasSourcesRef = useRef(!!sources);
   useEffect(() => {
-    engineRef.current = new FrameEngine(infoMap);
-  }, [infoMap]);
+    sceneRef.current = scene;
+    hasSourcesRef.current = !!sources;
+  }, [scene, sources]);
 
-  // mount renderer + resize
+  // mount renderer + resize (only while drawing)
   useEffect(() => {
+    if (!draw) return;
     const canvas = canvasRef.current;
+    const overlay = overlayRef.current;
     const wrap = wrapRef.current;
-    if (!canvas || !wrap) return;
-    const renderer = new Canvas2DGlowRenderer();
-    renderer.mount(canvas);
+    if (!canvas || !overlay || !wrap) return;
+    const renderer = new WebGLGlowRenderer({ onError: setError, onRestored: () => setError(null) });
+    try {
+      renderer.mount(canvas);
+    } catch (err) {
+      const message = err instanceof GlowRendererError ? err.message : `The visualizer could not start: ${String(err)}`;
+      renderer.destroy();
+      queueMicrotask(() => setError(message));
+      return;
+    }
     rendererRef.current = renderer;
+    paletteRef.current = resolveStagePalette();
     const fit = () => {
       const r = wrap.getBoundingClientRect();
-      renderer.resize(r.width, r.height, (window.devicePixelRatio || 1) * scaleRef.current);
+      const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1) * scaleRef.current;
+      try {
+        renderer.resize(r.width * dpr, r.height * dpr);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+      const odpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
+      overlay.width = Math.max(1, Math.round(r.width * odpr));
+      overlay.height = Math.max(1, Math.round(r.height * odpr));
+      // the guides read the stage tokens; re-read them when ThemeSync switches Direction A/B
+      paletteRef.current = resolveStagePalette();
       setSize({ w: r.width, h: r.height });
     };
     fitRef.current = fit;
+    fit();
     const ro = new ResizeObserver(fit);
     ro.observe(wrap);
-    // the renderer reads the stage tokens on resize; re-read them when ThemeSync switches Direction A/B
     const themeObserver = new MutationObserver(fit);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => {
@@ -112,83 +172,114 @@ export function Stage({
       rendererRef.current = null;
       fitRef.current = null;
     };
-  }, []);
+  }, [draw]);
 
   useEffect(() => {
     scaleRef.current = renderScale;
     fitRef.current?.();
   }, [renderScale]);
 
-  // render loop
+  // frame loop: evaluate on the transport clock, draw, publish activity
   useEffect(() => {
     let raf = 0;
-    let last = performance.now();
     let labelAt = 0;
     let lastMeasure = -1;
+    let layer: DisplayLayer | null = null;
+    let layerFor: DisplaySettings | null = null;
+    let scratch: TrackSample | undefined;
+    let scratchFor: GlowTrack | null = null;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      const renderer = rendererRef.current;
-      const engine = engineRef.current;
-      if (!renderer || !engine) return;
       const p = propsRef.current;
       const d = displayRef.current;
-      const t = p.clock ? p.clock() : usePlayback.getState().time;
-      const dt = now - last;
-      last = now;
-      const frame = engine.compute(t, dt, d.reducedMotion);
-      if (p.onMeasure && frame.measure !== lastMeasure) {
-        lastMeasure = frame.measure;
-        p.onMeasure(frame.measure);
+      const sc = sceneRef.current;
+      // actual transport time; the score clock is separate (bars, captions)
+      const transport = hasSourcesRef.current ? usePlayback.getState().time : p.clock ? p.clock() : usePlayback.getState().time;
+      const scoreTime = p.clock ? p.clock() : transport;
+      const measure = measureAtScoreTime(infoMap, scoreTime);
+      if (p.onMeasure && measure !== lastMeasure) {
+        lastMeasure = measure;
+        p.onMeasure(measure);
       }
-      const scene = buildScene(infoMap, d, frame, {
-        showSeating: p.showSeating,
-        selectedId: p.selectedId,
-        forceLevel: p.previewAll ? 0.55 : undefined,
-      });
-      renderer.render(scene);
+      if (layerFor !== d) {
+        layer = displayLayer(infoMap, d);
+        layerFor = d;
+      }
+      if (scratchFor !== sc.track) {
+        scratch = undefined;
+        scratchFor = sc.track;
+      }
+      const composed = composeFrame(sc.events, sc.drive, sc.track, layer!, { time: transport, reducedMotion: d.reducedMotion, previewAll: p.previewAll, held: heldRef.current }, scratch);
+      renderedRef.current = new Map(composed.rendered.map((r) => [r.id, r]));
+      offsetsRef.current = composed.offsets;
+
+      const renderer = rendererRef.current;
+      if (draw && renderer?.ready) {
+        renderer.render(composed.frame);
+        const overlay = overlayRef.current;
+        const ctx = overlay?.getContext("2d");
+        if (overlay && ctx && paletteRef.current) {
+          const w = overlay.clientWidth || 1;
+          const h = overlay.clientHeight || 1;
+          ctx.setTransform(overlay.width / w, 0, 0, overlay.height / h, 0, 0);
+          ctx.clearRect(0, 0, w, h);
+          const sel = p.selectedId ? renderedRef.current.get(p.selectedId) : undefined;
+          drawGuides(ctx, {
+            width: w,
+            height: h,
+            palette: paletteRef.current,
+            seating: !!p.showSeating,
+            conductor: true,
+            selection: sel ? [{ x: sel.x, y: sel.y, r: Math.max(0.018, sel.r * 1.35) }] : [],
+          });
+        }
+      }
       if (now - labelAt > 1000 / LABEL_HZ) {
         labelAt = now;
-        if (p.mode !== "none") setLabels(computeLabels(infoMap, d, frame.parts, p.mode, p.previewAll));
-        p.onFrame?.(frame.parts);
+        if (p.mode !== "none") setLabels({ list: computeLabels(infoMap, d, composed.activity, p.mode, p.previewAll), rendered: renderedRef.current });
+        p.onFrame?.(composed.activity);
+        // compute the next block ahead of the playhead while the browser is idle
+        const ahead = transport + 2;
+        const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
+        if (idle) idle(() => sc.track.prefetch(ahead));
       }
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [infoMap]);
+  }, [infoMap, draw]);
 
-  // dragging
+  // dragging: hits use the rendered centers; the grabbed part's animation offset is held until release
   const dragRef = useRef<{ id: string; ox: number; oy: number } | null>(null);
-  const hit = useCallback(
-    (nx: number, ny: number) => {
-      const d = displayRef.current;
-      let best: string | null = null;
-      let bestD = 0.09;
-      for (const inst of infoMap.instruments) {
-        if (!d.visibleParts.includes(inst.id)) continue;
-        const pos = d.positions[inst.id];
-        if (!pos) continue;
-        const dist = Math.hypot((pos.x - nx) * 1.6, pos.y - ny);
-        if (dist < bestD) {
-          bestD = dist;
-          best = inst.id;
-        }
+  const hit = useCallback((nx: number, ny: number) => {
+    let best: string | null = null;
+    let bestD = 0.09;
+    for (const r of renderedRef.current.values()) {
+      const dist = Math.hypot((r.x - nx) * 1.6, r.y - ny);
+      if (dist < bestD) {
+        bestD = dist;
+        best = r.id;
       }
-      return best;
-    },
-    [infoMap],
-  );
+    }
+    return best;
+  }, []);
 
   const toNorm = (e: React.PointerEvent) => {
     const r = wrapRef.current!.getBoundingClientRect();
     return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
   };
 
-  const layout = useMemo(() => placeLabels(labels, size.w, size.h), [labels, size]);
+  const layout = useMemo(() => {
+    const placed = placeLabels(labels.list, size.w, size.h);
+    return retargetLeaders(placed, labels.rendered, size.w, size.h);
+  }, [labels, size]);
 
   const endDrag = () => {
     const drag = dragRef.current;
     dragRef.current = null;
-    if (drag) onMoveEnd?.(drag.id);
+    if (drag) {
+      heldRef.current.delete(drag.id);
+      onMoveEnd?.(drag.id);
+    }
   };
 
   return (
@@ -199,6 +290,7 @@ export function Stage({
       role={interactive ? "group" : undefined}
       aria-label={interactive ? ariaLabel : undefined}
       data-editor-stage={interactive ? "" : undefined}
+      data-glow-audio={sources?.audio ?? "neutral"}
       onPointerDown={
         interactive
           ? (e) => {
@@ -206,8 +298,9 @@ export function Stage({
               const id = hit(x, y);
               onSelect?.(id);
               if (id && !locked) {
-                const pos = displayRef.current.positions[id];
+                const pos = displayRef.current.positions[id] ?? { x: 0.5, y: 0.5 };
                 dragRef.current = { id, ox: pos.x - x, oy: pos.y - y };
+                heldRef.current.set(id, offsetsRef.current.get(id) ?? { dx: 0, dy: 0 });
                 onMoveStart?.(id);
                 (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
               }
@@ -227,10 +320,21 @@ export function Stage({
       onPointerUp={interactive ? endDrag : undefined}
       onPointerCancel={interactive ? endDrag : undefined}
     >
-      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%" }} aria-hidden />
+      {draw && (
+        <>
+          <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%" }} aria-hidden />
+          <canvas ref={overlayRef} className="pointer-events-none absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%" }} aria-hidden />
+        </>
+      )}
+
+      {error && (
+        <div role="alert" className="absolute inset-0 grid place-items-center p-6 text-center text-[12px] text-stage-text-2">
+          {error}
+        </div>
+      )}
 
       {/* leader lines */}
-      {mode !== "none" && size.w > 0 && (
+      {draw && mode !== "none" && size.w > 0 && (
         <svg className="pointer-events-none absolute inset-0 h-full w-full" width={size.w} height={size.h} aria-hidden>
           {layout.map((l) => (
             <polyline
@@ -246,7 +350,8 @@ export function Stage({
       )}
 
       {/* labels */}
-      {mode !== "none" &&
+      {draw &&
+        mode !== "none" &&
         layout.map((l) => (
           <div
             key={l.key}
@@ -274,11 +379,13 @@ export function Stage({
         ))}
 
       {/* conductor caption */}
-      <span className="pointer-events-none absolute bottom-[2.5%] left-1/2 -translate-x-1/2 text-[9px] font-semibold uppercase tracking-[0.2em] text-stage-text-3">
-        Conductor
-      </span>
+      {draw && (
+        <span className="pointer-events-none absolute bottom-[2.5%] left-1/2 -translate-x-1/2 text-[9px] font-semibold uppercase tracking-[0.2em] text-stage-text-3">
+          Conductor
+        </span>
+      )}
 
-      {showLegend && <LadderDots className="absolute left-4 top-4" />}
+      {draw && showLegend && <LadderDots className="absolute left-4 top-4" />}
     </div>
   );
 }

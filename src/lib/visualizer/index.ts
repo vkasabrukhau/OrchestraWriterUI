@@ -1,5 +1,5 @@
 export * from "./renderer";
-export * from "./canvas2d";
+export * from "./guides";
 export * from "./frame-state";
 export * from "./scene";
 export * from "./seating";

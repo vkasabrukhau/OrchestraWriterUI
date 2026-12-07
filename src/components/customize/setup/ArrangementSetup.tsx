@@ -1,5 +1,6 @@
 "use client";
 
+import { useGlowSources } from "@/lib/visualizer/glow/useGlowSources";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings, PartPosition } from "@/shared/project-file";
@@ -38,6 +39,7 @@ export function ArrangementSetup({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // the positions Arrangement opened with, for "Original seating"
   const [original] = useState<Record<string, PartPosition>>(() => display.positions);
+  const sources = useGlowSources(infoMap);
   const suggested = useMemo(() => detectArrangement(infoMap.instruments, display.sections), [infoMap, display.sections]);
   const [active, setActive] = useState<ArrangementPresetId>(() => (fromEditor ? "original" : (display.layout?.preset ?? suggested)));
   const confirmed = useRef(false);
@@ -142,6 +144,7 @@ export function ArrangementSetup({
               <Stage
                 infoMap={infoMap}
                 display={display}
+                sources={sources}
                 interactive
                 selectedId={selectedId}
                 onSelect={setSelectedId}

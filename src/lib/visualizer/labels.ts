@@ -630,3 +630,31 @@ function withTracking(ctx: LabelCtx, px: number, draw: () => void) {
 function clamp01(v: number) {
   return Math.max(0, Math.min(1, v));
 }
+
+/**
+ * Point each leader line at where its glow is drawn now. Label columns stay
+ * where `placeLabels` put them (laid out from the saved base positions, so
+ * they don't wander with the animation); only the line's last point follows
+ * the rendered centers of the label's shown parts.
+ */
+export function retargetLeaders(layout: PlacedLabel[], rendered: ReadonlyMap<string, { x: number; y: number }>, w: number, h: number): PlacedLabel[] {
+  return layout.map((l) => {
+    let sx = 0;
+    let sy = 0;
+    let n = 0;
+    for (const id of l.partIds) {
+      const r = rendered.get(id);
+      if (!r) continue;
+      sx += r.x;
+      sy += r.y;
+      n++;
+    }
+    if (n === 0 || l.line.length === 0) return l;
+    const dx = (sx / n - l.x) * w;
+    const dy = (sy / n - l.y) * h;
+    const line = l.line.slice();
+    const last = line[line.length - 1];
+    line[line.length - 1] = [last[0] + dx, last[1] + dy];
+    return { ...l, line };
+  });
+}

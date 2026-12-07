@@ -15,6 +15,7 @@ import { partColor } from "@/lib/visualizer";
 import { cx } from "@/lib/utils/format";
 import { Stage } from "@/components/visualizer/Stage";
 import { useWaveform } from "@/components/visualizer/useWaveform";
+import { useGlowSources } from "@/lib/visualizer/glow/useGlowSources";
 import { Transport } from "@/components/music/Transport";
 import { ScoreView } from "@/components/music/ScoreView";
 import { Dyn } from "@/components/music/Dyn";
@@ -47,6 +48,7 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
   const setReducedMotion = useProject((s) => s.setReducedMotion);
   const { clock, measureAt, seekMeasure, toScore, hasRecording, aligned } = useProjectTiming();
   const peaks = useWaveform({ peaks: storePeaks, infoMap });
+  const sources = useGlowSources(infoMap);
 
   const [measure, setMeasure] = useState(() => measureAt(usePlayback.getState().time));
   const [frame, setFrame] = useState<PartFrame[]>([]);
@@ -170,13 +172,13 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
             }
           >
             <div ref={stageRef} className="relative [&:fullscreen]:flex [&:fullscreen]:items-center [&:fullscreen]:bg-stage">
-              <Stage infoMap={infoMap} display={display} clock={clock} onFrame={onFrame} onMeasure={onMeasure} />
+              <Stage infoMap={infoMap} display={display} clock={clock} sources={sources} onFrame={onFrame} onMeasure={onMeasure} />
             </div>
           </Panel>
           {!panels.stage && (
-            // keeps the frame clock (bar counter, What's playing) running while the panel is collapsed
+            // keeps the frame clock (bar counter, What's playing) running while the panel is collapsed, without drawing
             <div className="hidden" aria-hidden>
-              <Stage infoMap={infoMap} display={display} clock={clock} onFrame={onFrame} onMeasure={onMeasure} labelMode="none" showSeating={false} />
+              <Stage infoMap={infoMap} display={display} clock={clock} sources={sources} onFrame={onFrame} onMeasure={onMeasure} labelMode="none" draw={false} />
             </div>
           )}
 
