@@ -32,3 +32,25 @@ Plan `docs/plan/customize-revamp.md` (branch `customize-revamp`) was reviewed on
 - Arrangement edits autosave mid-gesture. A refresh in [B] makes the seated display the new gesture base (so Back keeps the preset seating). A refresh in [B] opened from the editor lands in [C] with the unconfirmed seating saved and nothing to undo.
 - Timeline clips (`customize-ui` transforms/effects) survive route changes but not reloads, and they are not in undo or `.ovproj`. This is accepted scaffold state (plan §7.3).
 - `npx vitest` on local Node 22.14 reports 18 "unhandled errors" from the undici/jsdom worker start, while all 442 tests pass. This is the known local-Node issue, not a regression.
+
+**UX review (2026-12-07, feat/orchestra-glow, editor as built):** traps to re-check when the fixes land:
+- `resetPositions` / `resetPart` use `defaultPositions` (the Symphony template) and ignore `display.layout.preset`, so Reset undoes the user's chosen arrangement.
+- `soloPart` writes `visibleParts` (saved, exported) and un-solo shows *every* part. Nothing on screen says solo is on, and earlier hides are lost.
+- The editor has no keyboard path to select a part: the stage is click-only, and the parts list and ⌘K were retired by ADR 0027 on purpose. A list returning is an owner call (see [[owner-intent-priority]]).
+- The stage nudge Shift factor is ×5 (`NUDGE_STEP.bigFactor`), not ×10. The map doc got this wrong.
+- The editor Stage draws no section color key with labels off, while the MP4 export does (`sectionsPresent` in `mp4.ts`). The setup parts list has colored dots with no visible section names.
+- "Seating guide", "Dynamics legend" and "Lock layout" are view-only `useEditor` state that sits next to the saved "Part labels" in View.
+
+**Interaction/a11y review (2026-12-07, feat/orchestra-glow):** traps to re-check in later Customize reviews:
+- Stage `hit()` uses a fixed 0.09 radius and strict nearest. Stacked or clamped parts become unreachable, and with 64 parts there is no empty space left to deselect. There is no drag threshold and no `e.button` check, and the stage frame has no `touch-action: none`.
+- Arrow nudge lives in `useEditorShortcuts`, which EditorChrome mounts. So the Arrangement setup has no keyboard way to move parts, and there is no keyboard way to *select* a part anywhere.
+- `edit.resetPositions` and `resetPart` reseat via `defaultPositions` and ignore `display.layout.preset`. Unsoloing shows every part and drops the earlier hiding.
+- The Transform context's section swatches are `pointer-events-none` but stay keyboard-operable. ColorSwatch has no visible focus ring.
+- Three places disagree on the arrow shortcuts: the Transport tooltip, the shortcuts dialog ("Skip 30 seconds") and the menu (⇧← = 5 s).
+- Contrast: ink-3 #847d72 on paper is 3.65:1 (3.34:1 on paper-3) and is used for 11 px text, so it fails AA.
+
+**Fix review (2026-12-07, f4a70dd..a382c4e):** the earlier UX traps are mostly fixed. Traps that remain or are new:
+- `ArrangementSetup.confirm` writes `preset: "original"` when it was opened from the editor and the user didn't pick a preset. `resetSeats` then treats `"original"` as "no preset" and resets to the Symphony default, so the String-orchestra choice is lost.
+- `soloRestore` is a module-level variable that is cleared when a solo ends, and replaced when the user solos a second part straight from a first solo. Solo A, then solo B, then un-solo shows every part. Undo of an un-solo followed by "Show the others" also shows every part.
+- Narrow layout: `CustomizeEditor` calls `scrollIntoView` on every `selectedId` change, and the Stage selects on pointerdown. So on a narrow screen a drag scrolls the page out from under the finger, and so do the [ and ] keys.
+- The editor's capture-phase nudge calls `stopPropagation`, so the Stage's own `onKeyDown` nudge only runs in setup. There is no double nudge.
