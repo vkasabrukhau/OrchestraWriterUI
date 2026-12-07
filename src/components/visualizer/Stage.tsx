@@ -147,7 +147,9 @@ export function Stage({
     let resizeFailed = false;
     const fit = () => {
       const r = wrap.getBoundingClientRect();
-      const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1) * scaleRef.current;
+      // a reduced editing resolution never applies in full screen, where it would show as blocky
+      const full = !!document.fullscreenElement?.contains(wrap);
+      const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1) * (full ? 1 : scaleRef.current);
       try {
         renderer.resize(r.width * dpr, r.height * dpr);
         // a smaller size can succeed where a larger one could not allocate
@@ -182,7 +184,9 @@ export function Stage({
       watchDpr();
     };
     watchDpr();
+    document.addEventListener("fullscreenchange", fit);
     return () => {
+      document.removeEventListener("fullscreenchange", fit);
       dprQuery?.removeEventListener("change", onDpr);
       ro.disconnect();
       themeObserver.disconnect();
