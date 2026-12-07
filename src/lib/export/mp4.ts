@@ -128,31 +128,12 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
   const lw = EXPORT_LOGICAL.width;
   const lh = EXPORT_LOGICAL.height;
 
-  // The glow renders in WebGL at the output size; each frame is copied into the
-  // 2D canvas the encoder reads, under the guides, labels, legend and caption.
-  const glCanvas = document.createElement("canvas");
-  const renderer = new WebGLGlowRenderer({ preserveDrawingBuffer: true, releaseContext: true });
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d", { alpha: false });
-  if (!ctx) throw new Error("Could not create a canvas for the export.");
-  try {
-    renderer.mount(glCanvas);
-    renderer.resize(width, height);
-  } catch (err) {
-    renderer.destroy();
-    throw err;
-  }
-  let lost: string | null = null;
-  glCanvas.addEventListener("webglcontextlost", () => (lost = "The graphics context was lost during the export. Try again."));
   // the guides use the same --stage* tokens (Direction A or B) as Preview
   const palette = resolveStagePalette();
 
   const bitrate = options.videoBitrate ?? defaultVideoBitrate(resolution, frameRate);
   const video = await pickVideoConfig(resolution, width, height, frameRate, bitrate);
   if (!video) {
-    renderer.destroy();
     throw new Error(`This browser cannot encode ${RESOLUTIONS[resolution].label} video. Try a lower resolution.`);
   }
   if (muxCodecFor(video.codec) !== "avc") {
@@ -184,7 +165,23 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
     if (encodeError) throw new Error(`Encoding failed: ${encodeError.message}`);
   };
 
+  // The glow renders in WebGL at the output size; each frame is copied into the
+  // 2D canvas the encoder reads, under the guides, labels, legend and caption.
+  // Created after the encoder probes, so nothing can throw between here and
+  // the finally that releases the context.
+  const glCanvas = document.createElement("canvas");
+  const renderer = new WebGLGlowRenderer({ preserveDrawingBuffer: true, releaseContext: true });
+  const canvas = document.createElement("canvas");
+  let lost: string | null = null;
   try {
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) throw new Error("Could not create a canvas for the export.");
+    renderer.mount(glCanvas);
+    renderer.resize(width, height);
+    if (!renderer.ready) throw new Error("The graphics context is unavailable, so the visualizer cannot render. Try again.");
+    glCanvas.addEventListener("webglcontextlost", () => (lost = "The graphics context was lost during the export. Try again."));
     videoEncoder.configure(video);
 
     // the same events Preview builds: note endpoints through the applied alignment, or score timing

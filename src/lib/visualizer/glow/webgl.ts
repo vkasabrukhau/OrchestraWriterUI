@@ -81,9 +81,10 @@ export class WebGLGlowRenderer implements GlowRenderer {
     canvas.addEventListener("webglcontextlost", this.onLost as EventListener);
     canvas.addEventListener("webglcontextrestored", this.onRestoredEvent as EventListener);
     if (gl.isContextLost()) {
-      // initialized when the browser restores it
-      this.lost = true;
-      return;
+      // lost before these listeners existed, so nothing asked the browser to
+      // restore it and no restore event will come: report it instead of
+      // drawing nothing
+      throw new GlowRendererError("The graphics context is unavailable. Reload the page to restart the visualizer.");
     }
     this.init();
   }
