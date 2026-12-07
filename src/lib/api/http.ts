@@ -42,9 +42,10 @@ import type {
 } from "@/shared/api";
 import { decodeAudioFile, peaksFromAudioBuffer, renderScoreToAudioBuffer } from "@/lib/audio";
 import { buildProjectFile, packProjectFile, renderMp4, unpackProjectFile } from "@/lib/export";
+import { featuresFor, NEUTRAL_DRIVE, type AudioDrive } from "@/lib/visualizer/glow/features";
 import { getJob, mirrorRemoteJob, runLocalJob, subscribeJob, type LocalJobHandle } from "@/lib/jobs/registry";
 import { defaultDisplay } from "@/lib/store/display-defaults";
-import { cacheAudio, evictAudio, getCachedAudio } from "./audio-cache";
+import { audioGeneration, cacheAudio, cacheAudioIfCurrent, evictAudio, getCachedAudio } from "./audio-cache";
 import { AuthRequiredError, isNotFound, errorMessage } from "./errors";
 import { ensureExtension, fetchBytes, fetchJson, putWithProgress, request, scoreContentType, toArrayBuffer } from "./transport";
 import type { ApiClient, ExportMp4Options } from "./types";
@@ -165,12 +166,14 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
   async function loadAudioBuffer(projectId: string, signal?: AbortSignal): Promise<AudioBuffer> {
     const cached = getCachedAudio(projectId);
     if (cached) return cached;
+    const generation = audioGeneration(projectId);
     let urls = await getProjectUrls(projectId);
     if (!urls.audio) urls = await getProjectUrls(projectId, true);
     if (!urls.audio) throw new Error("This project has no recording");
     const bytes = await fetchBytes(urls.audio, signal);
     const buffer = await decodeAudioFile(bytes);
-    cacheAudio(projectId, buffer);
+    // a replacement or removal while this downloaded must not be shadowed by the old decode
+    cacheAudioIfCurrent(projectId, buffer, generation);
     return buffer;
   }
 
@@ -217,8 +220,9 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
   async function uploadAndRegisterAudio(projectId: string, blob: Blob, filename: string, contentType: string, ctx: JobContext, from: number, to: number): Promise<AudioUploadResult> {
     const span = to - from;
     ctx.report(from, "Decoding");
+    // kept private until the server has registered the recording: if the upload fails,
+    // the project's recording (and every decode of it) stays the previous one
     const buffer = await decodeAudioFile(blob instanceof File ? blob : await blob.arrayBuffer());
-    cacheAudio(projectId, buffer);
     const peaks = peaksFromAudioBuffer(buffer);
     if (buffer.duration > MAX_AUDIO_SECONDS) {
       throw new Error(`Recordings longer than ${Math.round(MAX_AUDIO_SECONDS / 3600)} hours are not supported.`);
@@ -233,6 +237,8 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
       json: { key: target.key, filename, durationSec, peaks } satisfies RegisterAudioRequest,
     });
     invalidate(projectId);
+    evictAudio(projectId);
+    cacheAudio(projectId, buffer);
     return { filename, durationSec, peaks };
   }
 
@@ -311,6 +317,8 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
         invalidate(projectId);
         const final = await pollRemoteJob<ParseScoreResult>(ctx.id, remote.id, 0.3, 1, ctx.signal);
         invalidate(projectId);
+        // the sample recording is in place now: outdate anything decoded while it was being copied
+        evictAudio(projectId);
         if (final.status === "failed") throw new Error(final.error ?? "The sample score could not be parsed");
         if (!final.result) throw new Error("The parse job finished without a result");
         return final.result;
@@ -388,10 +396,14 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
         const display = project.display ?? defaultDisplay(infoMap);
         let audio: AudioBuffer;
         let aligned = mergeAlignment([], []);
+        // generated playback uses neutral recording intensity and score timing: never analyze the synthesized audio
+        let drive: AudioDrive = NEUTRAL_DRIVE;
         if (options.audio === "uploaded") {
           if (!project.hasRecording) throw new Error("This project has no uploaded recording");
           ctx.report(0.02, "Loading recording");
           audio = await loadAudioBuffer(projectId, ctx.signal);
+          ctx.report(0.03, "Analyzing recording intensity");
+          drive = await featuresFor(audio, ctx.signal);
           if (project.sync) {
             // export plays what the user hears: only applied markers (ADR 0018)
             const sync = normalizeMarkers(project.sync, infoMap);
@@ -410,6 +422,7 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
           display,
           aligned,
           audio,
+          drive,
           durationSec,
           resolution,
           frameRate,
