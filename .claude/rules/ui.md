@@ -10,7 +10,9 @@ paths:
   Back-navigation: Preview → Customize, and Preview → Sync when a recording exists.
 - Customize (ADR 0027): first visit runs setup (style chooser, then
   Arrangement) with no header or tool bar; then the editor: Viewer with the
-  Timeline under it on the left, the Editor panel on the right.
+  Timeline under it on the left, the Editor panel on the right. The panel's
+  whole-piece view is Display: Parts (every part, show/hide, select), Colors,
+  Stage (ADR 0029). Later-phase controls are hidden, not shown disabled.
 - Preview: large visualization plus collapsible score, orchestra viewer, and
   visualizer panels; playback controls, score page navigation independent of
   the playing measure, current-measure highlight, click a measure to start.
