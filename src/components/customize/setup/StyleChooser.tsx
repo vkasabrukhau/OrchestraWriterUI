@@ -60,7 +60,10 @@ function StyleCard({
       )}
     >
       <span className="setup-sample relative block aspect-video w-full overflow-hidden bg-stage">{sample}</span>
-      <span className="block px-3 py-2.5 text-center text-[13px] font-medium text-ink">{label}</span>
+      <span className="block px-3 py-2.5 text-center text-[13px] font-medium text-ink">
+        {label}
+        {disabled && <span className="ml-1.5 text-[12px] font-normal text-ink-2">· Coming later</span>}
+      </span>
     </button>
   );
 }

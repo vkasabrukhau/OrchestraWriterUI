@@ -89,13 +89,28 @@ export function ArrangementSetup({
       <h1 className="sr-only">Choose an arrangement</h1>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[20px] bg-card shadow-lg">
         {/* top: presets only */}
-        <div role="radiogroup" aria-label="Arrangement" className="scroll-thin flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line px-2.5 py-2">
+        <div
+          role="radiogroup"
+          aria-label="Arrangement"
+          className="scroll-thin flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line px-2.5 py-2"
+          onKeyDown={(e) => {
+            // one Tab stop; arrows move between presets, as in any radio group
+            const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+            if (!step) return;
+            e.preventDefault();
+            const i = ordered.findIndex((p) => p.id === active);
+            const next = ordered[(i + step + ordered.length) % ordered.length];
+            pick(next.id);
+            e.currentTarget.querySelector<HTMLElement>(`[data-preset="${next.id}"]`)?.focus();
+          }}
+        >
           {ordered.map((p) => (
             <button
               key={p.id}
               type="button"
               role="radio"
               aria-checked={active === p.id}
+              tabIndex={active === p.id ? 0 : -1}
               onClick={() => pick(p.id)}
               data-preset={p.id}
               className={cx(
@@ -104,18 +119,18 @@ export function ArrangementSetup({
               )}
             >
               {p.name}
-              {p.id === suggested && (
-                <span aria-label="(suggested)" className={cx("absolute right-1 top-1 h-1.5 w-1.5 rounded-full", active === p.id ? "bg-paper" : "bg-brass")} />
-              )}
+              {p.id === suggested && <span className={cx("ml-1.5 text-[11.5px] font-normal", active === p.id ? "text-paper/75" : "text-brass-3")}>Suggested</span>}
             </button>
           ))}
         </div>
+        <p className="shrink-0 border-b border-line px-3.5 py-1.5 text-[12px] text-ink-2">Pick a seating, then drag any glow to move it. Colors and everything else can be changed after Confirm.</p>
 
         <div className="flex min-h-0 flex-1 flex-col-reverse lg:flex-row">
           {/* left: parts with a temporary color key */}
           <ul aria-label="Parts" className="scroll-thin max-h-[30vh] shrink-0 overflow-y-auto border-t border-line py-1.5 lg:max-h-none lg:w-[220px] lg:border-r lg:border-t-0">
             {groups.map((g, gi) => (
               <li key={g.section} className={cx(gi > 0 && "mt-1.5 border-t border-line pt-1.5")}>
+                <h3 className="px-3 pb-0.5 pt-1 text-[11.5px] font-semibold text-ink-2">{g.section}</h3>
                 <ul aria-label={g.section}>
                   {g.parts.map((p) => (
                     <li key={p.id}>
