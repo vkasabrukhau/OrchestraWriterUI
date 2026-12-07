@@ -144,12 +144,17 @@ export function Stage({
     }
     rendererRef.current = renderer;
     paletteRef.current = resolveStagePalette();
+    let resizeFailed = false;
     const fit = () => {
       const r = wrap.getBoundingClientRect();
       const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1) * scaleRef.current;
       try {
         renderer.resize(r.width * dpr, r.height * dpr);
+        // a smaller size can succeed where a larger one could not allocate
+        if (resizeFailed) setError(null);
+        resizeFailed = false;
       } catch (err) {
+        resizeFailed = true;
         setError(err instanceof Error ? err.message : String(err));
       }
       const odpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
@@ -165,7 +170,20 @@ export function Stage({
     ro.observe(wrap);
     const themeObserver = new MutationObserver(fit);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    // moving to a screen with another pixel ratio changes no element size
+    let dprQuery: MediaQueryList | null = null;
+    const watchDpr = () => {
+      dprQuery?.removeEventListener("change", onDpr);
+      dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+      dprQuery.addEventListener("change", onDpr);
+    };
+    const onDpr = () => {
+      fit();
+      watchDpr();
+    };
+    watchDpr();
     return () => {
+      dprQuery?.removeEventListener("change", onDpr);
       ro.disconnect();
       themeObserver.disconnect();
       renderer.destroy();
@@ -210,6 +228,7 @@ export function Stage({
         scratchFor = sc.track;
       }
       const composed = composeFrame(sc.events, sc.drive, sc.track, layer!, { time: transport, reducedMotion: d.reducedMotion, previewAll: p.previewAll, held: heldRef.current }, scratch);
+      scratch = composed.sample;
       renderedRef.current = new Map(composed.rendered.map((r) => [r.id, r]));
       offsetsRef.current = composed.offsets;
 
@@ -242,6 +261,7 @@ export function Stage({
         const ahead = transport + 2;
         const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
         if (idle) idle(() => sc.track.prefetch(ahead));
+        else setTimeout(() => sc.track.prefetch(ahead), 0); // Safari has no requestIdleCallback
       }
     };
     raf = requestAnimationFrame(loop);
