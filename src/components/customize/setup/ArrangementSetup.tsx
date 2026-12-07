@@ -71,7 +71,8 @@ export function ArrangementSetup({
     confirmed.current = true;
     const store = useProject.getState();
     store.endGesture();
-    store.finishSetup({ style: "standard", preset: active });
+    // "Original seating" keeps the preset that seated the parts, so Reset still goes back to it
+    store.finishSetup(active === "original" ? {} : { style: "standard", preset: active });
     onConfirm();
   };
 

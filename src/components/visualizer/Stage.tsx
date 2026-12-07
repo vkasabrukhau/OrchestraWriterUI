@@ -329,17 +329,21 @@ export function Stage({
    * places without it, such as setup's Arrangement.
    */
   const onStageKey = (e: React.KeyboardEvent) => {
-    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === "[" || e.key === "]") {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey) return;
+    // by key position too, for layouts that type brackets with AltGr
+    const bracket = e.key === "[" || e.code === "BracketLeft" ? "[" : e.key === "]" || e.code === "BracketRight" ? "]" : null;
+    if (bracket) {
       const order = [...renderedRef.current.values()].sort((a, b) => a.x - b.x || a.y - b.y).map((r) => r.id);
       if (order.length === 0) return;
       const i = selectedId ? order.indexOf(selectedId) : -1;
-      const next = i < 0 ? (e.key === "]" ? 0 : order.length - 1) : (i + (e.key === "]" ? 1 : order.length - 1)) % order.length;
+      const next = i < 0 ? (bracket === "]" ? 0 : order.length - 1) : (i + (bracket === "]" ? 1 : order.length - 1)) % order.length;
       onSelect?.(order[next]);
       e.preventDefault();
       return;
     }
-    if (e.key.startsWith("Arrow") && selectedId && !locked && onMove) {
+    if (e.altKey) return;
+    // a hidden part isn't drawn: don't move it unseen
+    if (e.key.startsWith("Arrow") && selectedId && !locked && onMove && displayRef.current.visibleParts.includes(selectedId)) {
       const p = displayRef.current.positions[selectedId] ?? { x: 0.5, y: 0.5 };
       const f = e.shiftKey ? NUDGE_STEP.bigFactor : 1;
       const dx = e.key === "ArrowLeft" ? -NUDGE_STEP.x : e.key === "ArrowRight" ? NUDGE_STEP.x : 0;
@@ -477,7 +481,7 @@ export function Stage({
 
       {interactive && (
         <span className="sr-only" aria-live="polite">
-          {selectedName ? `${selectedName} selected` : ""}
+          {selectedName ? `${selectedName} selected${display.visibleParts.includes(selectedId!) ? "" : " (hidden)"}` : ""}
         </span>
       )}
 

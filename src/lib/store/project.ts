@@ -177,7 +177,7 @@ export const MERGE_WINDOW_MS = 1000;
 /** the merge key and time of the last display edit */
 let lastMerge: { key: string; at: number } | null = null;
 /** the parts that were shown before a solo, so ending it brings back that set rather than every part */
-let soloRestore: { projectId: string | null; id: string; parts: string[] } | null = null;
+let soloRestore: { projectId: string | null; id: string; parts: string[]; list: string[] } | null = null;
 
 function clearHistory() {
   past = [];
@@ -550,12 +550,16 @@ export const useProject = create<ProjectState>((set, get) => {
       editDisplay((s) => {
         if (!s.display || !s.infoMap) return null;
         const only = s.display.visibleParts.length === 1 && s.display.visibleParts[0] === id;
+        // valid only while the shown set is the very list a solo made (undo brings that list back;
+        // hiding parts by hand makes a new one), so a stale set is never restored
+        const mine = soloRestore && soloRestore.projectId === s.projectId && soloRestore.list === s.display.visibleParts ? soloRestore : null;
         if (!only) {
-          soloRestore = { projectId: s.projectId, id, parts: s.display.visibleParts };
-          return { ...s.display, visibleParts: [id] };
+          const list = [id];
+          // soloing B straight from a solo of A keeps the set from before A
+          soloRestore = { projectId: s.projectId, id, parts: mine ? mine.parts : s.display.visibleParts, list };
+          return { ...s.display, visibleParts: list };
         }
-        const saved = soloRestore && soloRestore.projectId === s.projectId && soloRestore.id === id ? soloRestore.parts : null;
-        soloRestore = null;
+        const saved = mine && mine.id === id ? mine.parts : null;
         const ids = new Set(s.infoMap.instruments.map((i) => i.id));
         const back = saved?.filter((p) => ids.has(p));
         return { ...s.display, visibleParts: back && back.length > 1 ? back : [...ids] };

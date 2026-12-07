@@ -63,8 +63,8 @@ export function Viewer({ infoMap, display, hasRecording }: { infoMap: InfoMap; d
   return (
     <section className="flex min-h-0 flex-1 flex-col" aria-label="Viewer">
       <div ref={frameRef} className="relative flex min-h-0 flex-1 flex-col bg-paper-3 [&:fullscreen]:bg-stage">
-        {/* states that change what the stage does, always in sight */}
-        <div className="absolute left-2 top-2 z-10 flex items-center gap-1.5">
+        {/* states that change what the stage does, always in sight (top right: the stage's legend is top left) */}
+        <div className="absolute right-2 top-11 z-10 flex flex-col items-end gap-1.5">
           {locked && (
             <button
               type="button"

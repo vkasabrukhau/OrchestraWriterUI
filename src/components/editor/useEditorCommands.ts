@@ -143,7 +143,7 @@ export function useEditorShortcuts(commands: Commands) {
       if (!typing && !withMod && !e.altKey && active?.hasAttribute("data-editor-stage") && e.key.startsWith("Arrow")) {
         const { selectedId, locked } = useEditor.getState();
         const display = useProject.getState().display;
-        if (selectedId && !locked && display) {
+        if (selectedId && !locked && display && display.visibleParts.includes(selectedId)) {
           const f = e.shiftKey ? NUDGE_STEP.bigFactor : 1;
           const dx = e.key === "ArrowLeft" ? -NUDGE_STEP.x : e.key === "ArrowRight" ? NUDGE_STEP.x : 0;
           const dy = e.key === "ArrowUp" ? -NUDGE_STEP.y : e.key === "ArrowDown" ? NUDGE_STEP.y : 0;

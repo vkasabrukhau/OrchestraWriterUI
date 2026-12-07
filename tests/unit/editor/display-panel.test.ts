@@ -146,6 +146,25 @@ describe("solo", () => {
     expect(visible()).toEqual(["P1", "P2", "P3", "P4"]);
   });
 
+  it("soloing another part from a solo still ends on the set from before the first", () => {
+    s().setVisible("P4", false);
+    s().soloPart("P1");
+    s().soloPart("P3");
+    expect(visible()).toEqual(["P3"]);
+    s().soloPart("P3");
+    expect(visible()).toEqual(["P1", "P2", "P3"]);
+  });
+
+  it("after undoing back into a solo, ending it again gives the same set back", () => {
+    s().setVisible("P4", false);
+    s().soloPart("P1");
+    s().soloPart("P1");
+    s().undo();
+    expect(visible()).toEqual(["P1"]);
+    s().soloPart("P1");
+    expect(visible()).toEqual(["P1", "P2", "P3"]);
+  });
+
   it("is one undo step each way", () => {
     s().setVisible("P4", false);
     s().soloPart("P3");
@@ -167,6 +186,18 @@ describe("reset", () => {
     // the preset really differs from the default seating, or this test proves nothing
     expect(chosen.P1).not.toEqual(base.P1);
     expect(s().display!.positions).toEqual(arrangementPositions("string-orchestra", infoMap.instruments, s().display!.sections, base));
+    expect(s().display!.positions.P1).toEqual(chosen.P1);
+  });
+
+  it("still resets to the chosen arrangement after setup is confirmed again on Original seating", () => {
+    s().applyArrangement("string-orchestra", s().display!.positions);
+    s().finishSetup({ style: "standard", preset: "string-orchestra" });
+    const chosen = s().display!.positions;
+    // what ArrangementSetup's Confirm sends when it was reopened and left on "Original seating"
+    s().finishSetup({});
+    expect(s().display!.layout?.preset).toBe("string-orchestra");
+    s().setPosition("P1", { x: 0.9, y: 0.2 });
+    s().resetPositions();
     expect(s().display!.positions.P1).toEqual(chosen.P1);
   });
 

@@ -37,6 +37,8 @@ export function CustomizeEditor({ infoMap, display, hasRecording }: { infoMap: I
   // stacked (narrow) layout: the panel is below the Viewer and Timeline, so bring a new selection's settings into view
   useEffect(() => {
     if (!selectedId || window.matchMedia("(min-width: 1024px)").matches) return;
+    // not while the stage has focus: a drag or [ ] there would have the stage scroll away under it
+    if (document.activeElement?.hasAttribute("data-editor-stage")) return;
     document.getElementById("panel-editor")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [selectedId]);
 

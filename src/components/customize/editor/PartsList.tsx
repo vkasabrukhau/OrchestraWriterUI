@@ -23,7 +23,6 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
   const [query, setQuery] = useState("");
   const groups = useMemo(() => partsListModel(infoMap, display, query), [infoMap, display, query]);
   const selectedId = useEditor((s) => s.selectedId);
-  const activity = usePartActivity((s) => s.activity);
   const { setVisible, setSectionVisible } = useProject.getState();
   const searchable = infoMap.instruments.length > PARTS_SEARCH_THRESHOLD;
   const total = infoMap.instruments.length;
@@ -92,7 +91,6 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
             <ul aria-label={g.section}>
               {g.parts.map((p) => {
                 const selected = selectedId === p.id;
-                const dyn = p.visible ? activity[p.id] : null;
                 return (
                   <li key={p.id} className={cx("flex h-7 items-center gap-1 rounded-[var(--radius-sm)] pr-1.5", selected ? "bg-paper-3" : "hover:bg-paper-2")}>
                     <button
@@ -103,7 +101,7 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
                     >
                       <span aria-hidden className={cx("h-2 w-2 shrink-0 rounded-full", !p.visible && "opacity-30")} style={{ background: partColor(infoMap, display, p.id) }} />
                       <span className={cx("min-w-0 flex-1 truncate text-[12px]", p.visible ? "text-ink" : "text-ink-3 line-through decoration-ink-4")}>{p.name}</span>
-                      {dyn && <Dyn value={dyn} size="sm" className="shrink-0 text-ink-2" />}
+                      {p.visible && <LiveDynamic id={p.id} />}
                       {!p.visible && <span className="sr-only">(hidden)</span>}
                     </button>
                     <EyeButton visible={p.visible} label={`${p.visible ? "Hide" : "Show"} ${p.name}`} onClick={() => setVisible(p.id, !p.visible)} />
@@ -116,6 +114,12 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
       </ul>
     </div>
   );
+}
+
+/** The part's written dynamic now; its own subscription, so playback re-renders one row, not the list. */
+function LiveDynamic({ id }: { id: string }) {
+  const dyn = usePartActivity((s) => s.activity[id] ?? null);
+  return dyn ? <Dyn value={dyn} size="sm" className="shrink-0 text-ink-2" /> : null;
 }
 
 function EyeButton({ visible, label, onClick }: { visible: boolean; label: string; onClick: () => void }) {
