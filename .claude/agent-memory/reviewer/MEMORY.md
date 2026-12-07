@@ -6,3 +6,4 @@
 - [Owner intent priority](project_owner_intent_priority.md): criterion G (owner words) beats other criteria; watch fixes that trade owner asks away
 - [Integrated aligner traps](project_integrated_aligner_traps.md): slope jump-detect vs anchor warp, per-bar wedge stops, filterbank 190 MB, review in a worktree
 - [Customize revamp traps](project_customize_revamp_traps.md): seeded layout.confirmed; parseDisplay; e2e fan-out; gesture; undo of Confirm; impl round 2 POSITIVE + mid-gesture autosave nit
+- [Orchestra Glow traps](project_orchestra_glow_traps.md): export GL leak, lost-context mount, drag drift, sticky error, URL-keyed features, evict in finally; ADR 0028
