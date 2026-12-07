@@ -299,7 +299,7 @@ export function EditorTransport({
     <div className={cx("flex flex-wrap items-center gap-x-1.5 gap-y-1 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:py-0", className)}>
       <PlaybackClock />
       <PlaybackShortcuts />
-      <Tooltip label="Back 5 s (←)">
+      <Tooltip label="Back 5 s (⇧←) · previous note (←)">
         <button type="button" className={icon} aria-label="Back 5 seconds" onClick={() => skip(-5)}>
           <SkipBack size={14} />
         </button>
@@ -316,7 +316,7 @@ export function EditorTransport({
           {playing ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" className="translate-x-[1px]" />}
         </button>
       </Tooltip>
-      <Tooltip label="Forward 5 s (→)">
+      <Tooltip label="Forward 5 s (⇧→) · next note (→)">
         <button type="button" className={icon} aria-label="Forward 5 seconds" onClick={() => skip(5)}>
           <SkipForward size={14} />
         </button>

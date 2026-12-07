@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { Maximize2 } from "lucide-react";
+import { Lock, Maximize2 } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { useProject } from "@/lib/store/project";
@@ -44,6 +44,8 @@ export function Viewer({ infoMap, display, hasRecording }: { infoMap: InfoMap; d
   const renderScale = useEditorLayout((s) => s.renderScale);
   const setRenderScale = useEditorLayout((s) => s.setRenderScale);
   const frameRef = useRef<HTMLDivElement>(null);
+  const soloId = display.visibleParts.length === 1 && infoMap.instruments.length > 1 ? display.visibleParts[0] : null;
+  const soloName = soloId ? infoMap.instruments.find((i) => i.id === soloId)?.name : undefined;
 
   useEditorRequest("fullscreen", () => {
     const el = frameRef.current;
@@ -61,8 +63,30 @@ export function Viewer({ infoMap, display, hasRecording }: { infoMap: InfoMap; d
   return (
     <section className="flex min-h-0 flex-1 flex-col" aria-label="Viewer">
       <div ref={frameRef} className="relative flex min-h-0 flex-1 flex-col bg-paper-3 [&:fullscreen]:bg-stage">
+        {/* states that change what the stage does, always in sight */}
+        <div className="absolute left-2 top-2 z-10 flex items-center gap-1.5">
+          {locked && (
+            <button
+              type="button"
+              onClick={() => useEditor.getState().setLocked(false)}
+              title="Positions are locked: click a glow to select it; dragging is off. Click to unlock (L)."
+              className="flex h-7 items-center gap-1.5 rounded-[var(--radius-sm)] bg-paper-2/90 px-2 text-[12px] text-ink shadow-xs hover:bg-paper-3"
+            >
+              <Lock size={12} aria-hidden />
+              Locked · Unlock
+            </button>
+          )}
+          {soloName && (
+            <span className="flex h-7 items-center gap-1.5 rounded-[var(--radius-sm)] bg-paper-2/90 px-2 text-[12px] text-ink shadow-xs">
+              Only {soloName} is shown
+              <button type="button" onClick={() => useProject.getState().soloPart(soloId!)} className="font-medium text-brass-3 hover:underline">
+                Show the others
+              </button>
+            </span>
+          )}
+        </div>
         <div className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-[var(--radius-sm)] bg-paper-2/90 p-0.5 shadow-xs">
-          <div role="radiogroup" aria-label="Render scale" className="flex">
+          <div role="radiogroup" aria-label="Editing resolution" title="Lower the editing resolution if playback stutters. Preview and the video always use full resolution." className="flex">
             {RENDER_SCALES.map((s) => (
               <button
                 key={s}
@@ -104,7 +128,7 @@ export function Viewer({ infoMap, display, hasRecording }: { infoMap: InfoMap; d
               showSeating={showSeating}
               onFrame={onFrame}
               renderScale={renderScale}
-              ariaLabel="Orchestra stage. Click a glow to select it, drag to move it; with the stage focused, arrow keys nudge the selected part."
+              ariaLabel="Orchestra stage. Click a glow to select it and drag to move it. With the stage focused, [ and ] pick the previous or next part and the arrow keys move it."
               className="shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
             />
           </div>

@@ -151,9 +151,10 @@ function ShortcutsDialog({ open, onClose, commands }: { open: boolean; onClose: 
         <section aria-label="Stage">
           <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">Stage (when focused)</h3>
           <dl className="space-y-1">
-            <Row label="Nudge selected part" keys="← → ↑ ↓" />
-            <Row label="Nudge further" keys={isMacPlatform() ? "⇧ + arrows" : "Shift + arrows"} />
-            <Row label="Skip 30 seconds" keys={isMacPlatform() ? "⇧← ⇧→" : "Shift+← Shift+→"} />
+            <Row label="Previous / next part" keys="[ ]" />
+            <Row label="Move selected part" keys="← → ↑ ↓" />
+            <Row label="Move further" keys={isMacPlatform() ? "⇧ + arrows" : "Shift + arrows"} />
+            <Row label="Click again where glows overlap" keys="next part" />
           </dl>
         </section>
       </div>

@@ -20,6 +20,7 @@ import {
 } from "@/lib/visualizer/glow";
 import type { GlowSources } from "@/lib/visualizer/glow/useGlowSources";
 import { cx } from "@/lib/utils/format";
+import { NUDGE_STEP, clampPosition } from "@/lib/editor/commands";
 import { Dyn } from "@/components/music/Dyn";
 import { LadderDots } from "@/components/music/DynamicLegend";
 
@@ -275,19 +276,17 @@ export function Stage({
     return () => cancelAnimationFrame(raf);
   }, [infoMap, draw]);
 
-  // dragging: hits use the rendered centers; the grabbed part's animation offset is held until release
-  const dragRef = useRef<{ id: string; ox: number; oy: number } | null>(null);
-  const hit = useCallback((nx: number, ny: number) => {
-    let best: string | null = null;
-    let bestD = 0.09;
+  // dragging: hits use the rendered centers; the grabbed part's animation offset is held until release.
+  // A press only becomes a drag after DRAG_SLOP px, so a click never moves a part (or adds an undo step).
+  const dragRef = useRef<{ id: string; ox: number; oy: number; sx: number; sy: number; started: boolean; wasSelected: boolean; hits: string[] } | null>(null);
+  /** parts within HIT_RADIUS of the point, nearest first (x weighted 1.6 for 16:9) */
+  const hits = useCallback((nx: number, ny: number) => {
+    const found: Array<{ id: string; d: number }> = [];
     for (const r of renderedRef.current.values()) {
-      const dist = Math.hypot((r.x - nx) * 1.6, r.y - ny);
-      if (dist < bestD) {
-        bestD = dist;
-        best = r.id;
-      }
+      const d = Math.hypot((r.x - nx) * 1.6, r.y - ny);
+      if (d < HIT_RADIUS) found.push({ id: r.id, d });
     }
-    return best;
+    return found.sort((a, b) => a.d - b.d).map((f) => f.id);
   }, []);
 
   const toNorm = (e: React.PointerEvent) => {
@@ -317,16 +316,45 @@ export function Stage({
   const endDrag = () => {
     const drag = dragRef.current;
     dragRef.current = null;
-    if (drag) {
+    if (drag?.started) {
       heldRef.current.delete(drag.id);
       onMoveEnd?.(drag.id);
     }
   };
 
+  /**
+   * Keyboard on the focused stage: Tab-free part picking with [ and ] (seating
+   * order, left to right), and arrow-key nudging of the selected part. The
+   * editor's own shortcut handler nudges first (with undo merging); this covers
+   * places without it, such as setup's Arrangement.
+   */
+  const onStageKey = (e: React.KeyboardEvent) => {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "[" || e.key === "]") {
+      const order = [...renderedRef.current.values()].sort((a, b) => a.x - b.x || a.y - b.y).map((r) => r.id);
+      if (order.length === 0) return;
+      const i = selectedId ? order.indexOf(selectedId) : -1;
+      const next = i < 0 ? (e.key === "]" ? 0 : order.length - 1) : (i + (e.key === "]" ? 1 : order.length - 1)) % order.length;
+      onSelect?.(order[next]);
+      e.preventDefault();
+      return;
+    }
+    if (e.key.startsWith("Arrow") && selectedId && !locked && onMove) {
+      const p = displayRef.current.positions[selectedId] ?? { x: 0.5, y: 0.5 };
+      const f = e.shiftKey ? NUDGE_STEP.bigFactor : 1;
+      const dx = e.key === "ArrowLeft" ? -NUDGE_STEP.x : e.key === "ArrowRight" ? NUDGE_STEP.x : 0;
+      const dy = e.key === "ArrowUp" ? -NUDGE_STEP.y : e.key === "ArrowDown" ? NUDGE_STEP.y : 0;
+      onMove(selectedId, clampPosition({ x: p.x + dx * f, y: p.y + dy * f }));
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+  const selectedName = selectedId ? infoMap.instruments.find((i) => i.id === selectedId)?.name : undefined;
+
   return (
     <div
       ref={wrapRef}
-      className={cx("stage-frame aspect-video w-full", interactive && (locked ? "cursor-default" : "cursor-grab"), className)}
+      className={cx("stage-frame aspect-video w-full", interactive && (locked ? "cursor-default" : "cursor-grab touch-none"), className)}
       tabIndex={interactive ? 0 : undefined}
       role={interactive ? "group" : undefined}
       aria-label={interactive ? ariaLabel : undefined}
@@ -335,14 +363,16 @@ export function Stage({
       onPointerDown={
         interactive
           ? (e) => {
+              if (e.button !== 0) return;
               const { x, y } = toNorm(e);
-              const id = hit(x, y);
-              onSelect?.(id);
-              if (id && !locked) {
+              const under = hits(x, y);
+              // a press on the part that is already selected keeps it (it may be dragged);
+              // a click without dragging then moves on to the next part under the pointer
+              const id = under.includes(selectedId ?? "") ? selectedId! : (under[0] ?? null);
+              if (id !== selectedId) onSelect?.(id);
+              if (id) {
                 const pos = displayRef.current.positions[id] ?? { x: 0.5, y: 0.5 };
-                dragRef.current = { id, ox: pos.x - x, oy: pos.y - y };
-                heldRef.current.set(id, offsetsRef.current.get(id) ?? { dx: 0, dy: 0 });
-                onMoveStart?.(id);
+                dragRef.current = { id, ox: pos.x - x, oy: pos.y - y, sx: e.clientX, sy: e.clientY, started: false, wasSelected: id === selectedId, hits: under };
                 (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
               }
             }
@@ -352,14 +382,33 @@ export function Stage({
         interactive
           ? (e) => {
               const drag = dragRef.current;
-              if (!drag) return;
+              if (!drag || locked) return;
+              if (!drag.started) {
+                if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < DRAG_SLOP) return;
+                drag.started = true;
+                heldRef.current.set(drag.id, offsetsRef.current.get(drag.id) ?? { dx: 0, dy: 0 });
+                onMoveStart?.(drag.id);
+              }
               const { x, y } = toNorm(e);
               onMove?.(drag.id, { x: clamp(x + drag.ox, 0.03, 0.97), y: clamp(y + drag.oy, 0.05, 0.9) });
             }
           : undefined
       }
-      onPointerUp={interactive ? endDrag : undefined}
+      onPointerUp={
+        interactive
+          ? () => {
+              const drag = dragRef.current;
+              // clicking again on a selected part that overlaps others steps to the next one
+              if (drag && !drag.started && drag.wasSelected && drag.hits.length > 1) {
+                const i = drag.hits.indexOf(drag.id);
+                onSelect?.(drag.hits[(i + 1) % drag.hits.length]);
+              }
+              endDrag();
+            }
+          : undefined
+      }
       onPointerCancel={interactive ? endDrag : undefined}
+      onKeyDown={interactive ? onStageKey : undefined}
     >
       {draw && (
         <>
@@ -426,6 +475,12 @@ export function Stage({
         </span>
       )}
 
+      {interactive && (
+        <span className="sr-only" aria-live="polite">
+          {selectedName ? `${selectedName} selected` : ""}
+        </span>
+      )}
+
       {legendShown && (
         <div ref={legendRef} className="pointer-events-none absolute left-4 top-4">
           <LadderDots />
@@ -434,6 +489,11 @@ export function Stage({
     </div>
   );
 }
+
+/** hit radius in the stage's height units (see `hits`) */
+const HIT_RADIUS = 0.09;
+/** px a press must travel before it drags */
+const DRAG_SLOP = 4;
 
 function clamp(v: number, a: number, b: number) {
   return Math.max(a, Math.min(b, v));
