@@ -99,6 +99,9 @@ export function Stage({
   // labels with the rendered centers they were computed against (leader lines end at the drawn glow)
   const [labels, setLabels] = useState<{ list: StageLabel[]; rendered: ReadonlyMap<string, RenderedPart> }>({ list: [], rendered: new Map() });
   const [size, setSize] = useState({ w: 0, h: 0 });
+  // the on-stage legend's corner box, so the left label column starts below it (as in export)
+  const legendRef = useRef<HTMLDivElement>(null);
+  const [legendBox, setLegendBox] = useState<{ right: number; bottom: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const scaleRef = useRef(renderScale);
   const fitRef = useRef<(() => void) | null>(null);
@@ -292,10 +295,24 @@ export function Stage({
     return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
   };
 
+  const legendShown = draw && !!showLegend;
+  useEffect(() => {
+    const el = legendRef.current;
+    if (!legendShown || !el) {
+      setLegendBox(null);
+      return;
+    }
+    const measure = () => setLegendBox({ right: el.offsetLeft + el.offsetWidth, bottom: el.offsetTop + el.offsetHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [legendShown]);
+
   const layout = useMemo(() => {
-    const placed = placeLabels(labels.list, size.w, size.h);
+    const placed = placeLabels(labels.list, size.w, size.h, { avoidTopLeft: legendBox ?? undefined });
     return retargetLeaders(placed, labels.rendered, size.w, size.h);
-  }, [labels, size]);
+  }, [labels, size, legendBox]);
 
   const endDrag = () => {
     const drag = dragRef.current;
@@ -409,7 +426,11 @@ export function Stage({
         </span>
       )}
 
-      {draw && showLegend && <LadderDots className="absolute left-4 top-4" />}
+      {legendShown && (
+        <div ref={legendRef} className="pointer-events-none absolute left-4 top-4">
+          <LadderDots />
+        </div>
+      )}
     </div>
   );
 }
