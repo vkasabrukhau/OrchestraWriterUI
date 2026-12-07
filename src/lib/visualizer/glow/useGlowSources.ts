@@ -42,7 +42,10 @@ export function useGlowSources(infoMap: InfoMap): GlowSources {
   );
 
   const [state, setState] = useState<{ key: string; drive: AudioDrive; audio: GlowSources["audio"] }>({ key: "", drive: NEUTRAL_DRIVE, audio: "neutral" });
-  const key = hasRecording && projectId ? `${projectId}|${audioUrl ?? ""}` : "";
+  // the object path names the recording (a new upload gets a new path); the
+  // query string is a presigned signature that is renewed when it expires
+  const recording = audioUrl?.split("?")[0] ?? "";
+  const key = hasRecording && projectId ? `${projectId}|${recording}` : "";
 
   useEffect(() => {
     if (!key || !projectId) return;

@@ -315,10 +315,15 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
         evictAudio(projectId);
         const { job: remote } = await request<RegisterScoreResponse>(`/projects/${enc(projectId)}/sample-files`, { method: "POST" });
         invalidate(projectId);
-        const final = await pollRemoteJob<ParseScoreResult>(ctx.id, remote.id, 0.3, 1, ctx.signal);
-        invalidate(projectId);
-        // the sample recording is in place now: outdate anything decoded while it was being copied
-        evictAudio(projectId);
+        let final: Awaited<ReturnType<typeof pollRemoteJob<ParseScoreResult>>>;
+        try {
+          final = await pollRemoteJob<ParseScoreResult>(ctx.id, remote.id, 0.3, 1, ctx.signal);
+        } finally {
+          // the server has the sample recording now, even if polling failed or was
+          // aborted: outdate anything decoded while it was being copied
+          invalidate(projectId);
+          evictAudio(projectId);
+        }
         if (final.status === "failed") throw new Error(final.error ?? "The sample score could not be parsed");
         if (!final.result) throw new Error("The parse job finished without a result");
         return final.result;
