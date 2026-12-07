@@ -39,7 +39,7 @@ export function HexInput({ id, value, onCommit }: { id: string; value: string; o
 }
 
 /** A 0–1 value edited as a percentage with one decimal; commits on Enter or blur, arrows step 1 %. */
-export function PercentField({ id, label, value, onCommit }: { id: string; label: string; value: number; onCommit: (v: number) => void }) {
+export function PercentField({ id, label, hint, value, onCommit }: { id: string; label: string; hint?: string; value: number; onCommit: (v: number) => void }) {
   const fmt = (v: number) => (v * 100).toFixed(1);
   // null while not editing, so drags on the stage show up here live
   const [draft, setDraft] = useState<string | null>(null);
@@ -51,7 +51,9 @@ export function PercentField({ id, label, value, onCommit }: { id: string; label
   };
   return (
     <div>
-      <PropLabel htmlFor={id}>{label}</PropLabel>
+      <PropLabel htmlFor={id} detail={hint}>
+        {label}
+      </PropLabel>
       <FieldBox>
         <input
           id={id}

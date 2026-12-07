@@ -81,29 +81,67 @@ test("Customize: setup, then the Viewer, Editor panel and Timeline", async ({ pa
     await expect.poll(async () => Number(await posX.inputValue())).toBeCloseTo(startX + 2, 1);
     await page.keyboard.press(`${mod}+Shift+z`);
     await expect.poll(async () => Number(await posX.inputValue())).toBeCloseTo(startX + 3, 1);
-    // Esc returns the panel to Main
+    // Esc returns the panel to the whole display
     await page.keyboard.press("Escape");
-    await expect(panelTitle).toHaveText("Main");
+    await expect(panelTitle).toHaveText("Display");
   });
 
-  await test.step("transforms and effects on the timeline switch the Editor panel", async () => {
+  await test.step("the parts list finds, hides, shows and selects parts, also hidden ones", async () => {
+    const parts = page.locator("#panel-editor").getByRole("list", { name: "Parts" });
+    const visibleCount = async () => (await api(page.request).getProject(projectId)).display!.visibleParts.length;
+    await expect(parts.getByRole("button", { name: /^Hide / })).toHaveCount(DEMO.parts + 5); // parts + one per section
+
+    // hide one part, then a whole section; the list says what is hidden
+    await parts.getByRole("button", { name: "Hide Harp" }).click();
+    await parts.getByRole("button", { name: "Hide all Brass" }).click();
+    await expect(page.getByText(/^4 of 14 hidden$/)).toBeVisible();
+    await expect(page.getByText("Unsaved changes")).toBeHidden({ timeout: 15_000 });
+    expect(await visibleCount()).toBe(DEMO.parts - 4);
+
+    // a hidden part is not on the stage, but the list still selects it and shows it again
+    await parts.getByRole("button", { name: /^Harp/ }).click();
+    await expect(panelTitle).toHaveText("Harp");
+    await expect(page.getByText("Hidden: not on the stage, in Preview or in the video.")).toBeVisible();
+    await page.getByRole("switch", { name: "Show Harp" }).click();
+    await expect(page.getByRole("switch", { name: "Show Harp" })).toBeChecked();
+
+    // show only this part, then the earlier set comes back (Brass stays hidden)
+    await page.getByRole("button", { name: "Show only this part" }).click();
+    await expect(page.getByText("Only Harp is shown")).toBeVisible();
+    await page.getByRole("button", { name: "Show the others" }).click();
+    await expect(page.getByText("Only Harp is shown")).toHaveCount(0);
+    await page.getByRole("button", { name: "Display", exact: true }).click();
+    await expect(panelTitle).toHaveText("Display");
+    await expect(page.getByText(/^3 of 14 hidden$/)).toBeVisible();
+
+    // search by name, then Show all is one undo step
+    await page.getByLabel("Find a part").fill("trum");
+    await expect(parts.getByRole("button", { name: /^Trumpet/ })).toBeVisible();
+    await expect(parts.getByRole("button", { name: /^Flute/ })).toHaveCount(0);
+    await page.getByLabel("Find a part").fill("");
+    await page.getByRole("button", { name: "Show all", exact: true }).click();
+    await expect(page.getByText(/^All 14 parts shown$/)).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(page.getByText(/^3 of 14 hidden$/)).toBeVisible();
+    await page.getByRole("button", { name: "Show all", exact: true }).click();
+  });
+
+  await test.step("labels are one control, and one undo step", async () => {
+    const labels = page.getByRole("radiogroup", { name: "Labels" });
+    await labels.getByRole("radio", { name: "Every part" }).click();
+    await expect(labels.getByRole("radio", { name: "Every part" })).toBeChecked();
+    await labels.getByRole("radio", { name: "Off" }).click();
+    await expect(page.locator(".stage-frame").getByText("Violin I", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(labels.getByRole("radio", { name: "Every part" })).toBeChecked();
+    await labels.getByRole("radio", { name: "Sections" }).click();
+  });
+
+  await test.step("the later-phase clip tracks are not offered", async () => {
     const timeline = page.getByRole("region", { name: "Timeline" });
-    await timeline.getByRole("button", { name: "Add transform" }).click();
-    await expect(panelTitle).toHaveText("Transform 1");
-    await page.getByRole("radiogroup", { name: "Mode" }).getByRole("radio", { name: "Override" }).click();
-    await expect(timeline.getByRole("button", { name: "Transform 1 (override)" })).toBeVisible();
-    await timeline.getByRole("button", { name: "Add transform" }).click();
-    await expect(panelTitle).toHaveText("Transform 2");
-    await timeline.getByRole("button", { name: "Add effect" }).click();
-    await expect(panelTitle).toHaveText("Effect 1");
-    await timeline.getByRole("button", { name: "Transform 1 (override)" }).click();
-    await expect(panelTitle).toHaveText("Transform 1");
-    await page.getByRole("button", { name: "Back to Main" }).click();
-    await expect(panelTitle).toHaveText("Main");
-    await timeline.getByRole("button", { name: "Effect 1" }).click();
-    await page.getByRole("button", { name: "Delete effect" }).click();
-    await expect(timeline.getByRole("button", { name: "Effect 1" })).toHaveCount(0);
-    await expect(panelTitle).toHaveText("Main");
+    await expect(timeline.getByRole("button", { name: "Add transform" })).toHaveCount(0);
+    await expect(timeline.getByRole("button", { name: "Add effect" })).toHaveCount(0);
+    await expect(page.getByText("Movement", { exact: true })).toHaveCount(0);
   });
 
   await test.step("render scale lowers the Viewer's canvas resolution", async () => {

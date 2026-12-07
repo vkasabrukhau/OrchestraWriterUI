@@ -34,6 +34,12 @@ export function CustomizeEditor({ infoMap, display, hasRecording }: { infoMap: I
     if (selectedId && !infoMap.instruments.some((i) => i.id === selectedId)) select(null);
   }, [infoMap, selectedId, select]);
 
+  // stacked (narrow) layout: the panel is below the Viewer and Timeline, so bring a new selection's settings into view
+  useEffect(() => {
+    if (!selectedId || window.matchMedia("(min-width: 1024px)").matches) return;
+    document.getElementById("panel-editor")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [selectedId]);
+
   const style = {
     gridTemplateColumns: panels.editor ? "minmax(0,1fr) var(--panel-editor)" : "minmax(0,1fr)",
     "--panel-editor": `${size.editor}px`,

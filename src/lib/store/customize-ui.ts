@@ -18,7 +18,8 @@ export type EditorContext =
   | { kind: "transform"; id: string }
   | { kind: "effect"; id: string };
 
-export type EditorSectionId = "basic" | "movement" | "effects";
+/** the Editor panel's sections: Parts, Colors, Stage; the rest are later phase and not shown (ADR 0029) */
+export type EditorSectionId = "parts" | "colors" | "stage" | "basic" | "movement" | "effects";
 
 /** a transform clip on the timeline, in score seconds */
 export interface TransformClip {
@@ -61,14 +62,14 @@ interface CustomizeUiState {
   removeEffect: (id: string) => void;
 }
 
-const ALL_SECTIONS: EditorSectionId[] = ["basic", "movement", "effects"];
+const ALL_SECTIONS: EditorSectionId[] = ["parts", "colors", "stage", "basic", "movement", "effects"];
 
 const initial = {
   phase: "loading" as CustomizePhase,
   latchedFor: null as object | null,
   arrangementFrom: "style" as const,
   context: { kind: "global" } as EditorContext,
-  openSections: ["basic"] as EditorSectionId[],
+  openSections: ["parts", "colors", "stage"] as EditorSectionId[],
   transforms: [] as TransformClip[],
   effects: [] as EffectClip[],
 };

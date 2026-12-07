@@ -9,6 +9,7 @@ import { useEditor } from "@/lib/store/editor";
 import { useCustomizeUi, stackRows, type EffectClip, type TransformClip } from "@/lib/store/customize-ui";
 import { useProjectTiming } from "@/lib/store/useProjectTiming";
 import { cx } from "@/lib/utils/format";
+import { SHOW_LATER_PHASE } from "@/lib/editor/later-phase";
 import { ToolButton } from "@/components/editor/parts";
 import { barNumber } from "@/components/music/bars";
 
@@ -133,6 +134,9 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
         </div>
       </div>
 
+      {/* the clip tracks are later phase (ADR 0029): hidden, kept for when they are built */}
+      {SHOW_LATER_PHASE && (
+        <>
       {/* Main */}
       <TrackRow label="Main" className="h-7">
         <button
@@ -196,6 +200,9 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
           />
         ))}
       </TrackRow>
+
+        </>
+      )}
 
       {/* one playhead across every row, over the plot column */}
       <div className="pointer-events-none absolute inset-y-0 right-0 overflow-hidden" style={{ left: LABEL + 1 }} aria-hidden>
