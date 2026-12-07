@@ -226,6 +226,20 @@ describe("scene track", () => {
     expect(base.frame.links.length).toBe(1);
   });
 
+  it("a held (dragged) part stays exactly at base + the offset it was grabbed with, link drift included", () => {
+    const track = new GlowTrack(events, drive);
+    const layer = displayLayer(infoMap, defaultDisplay(infoMap));
+    expect(events.links.length).toBeGreaterThan(0);
+    const grab = composeFrame(events, drive, track, layer, { time: 1.5, reducedMotion: false });
+    const off = grab.offsets.get("V1")!;
+    const held = new Map([["V1", off]]);
+    for (const time of [1.5, 2.7, 4.2]) {
+      const c = composeFrame(events, drive, track, layer, { time, reducedMotion: false, held });
+      expect(c.frame.orbs[0].center[0]).toBeCloseTo(layer.base[0][0] + off.dx, 6);
+      expect(c.frame.orbs[0].center[1]).toBeCloseTo(layer.base[0][1] + off.dy, 6);
+    }
+  });
+
   it("reduced motion stops decorative motion but keeps note and recording intensity", () => {
     const track = new GlowTrack(events, drive);
     const layer = displayLayer(infoMap, defaultDisplay(infoMap));

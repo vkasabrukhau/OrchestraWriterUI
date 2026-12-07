@@ -64,6 +64,8 @@ export interface ComposedFrame {
   activity: PartActivity[];
   /** current animation offset per visible part (design px), for drag holds */
   offsets: Map<string, { dx: number; dy: number }>;
+  /** the track sample this frame read; pass it back as `scratch` to reuse its arrays */
+  sample?: TrackSample;
 }
 
 const NEUTRAL_TINT: Vec3 = [0.62, 0.66, 0.77];
@@ -246,14 +248,19 @@ export function composeFrame(
       const sLag = s.links[j * 3 + 1];
       const ddx = layer.base[b][0] - layer.base[a][0];
       const ddy = layer.base[b][1] - layer.base[a][1];
-      cx[a] += ddx * sNow;
-      cy[a] += ddy * sNow;
-      cx[b] -= ddx * sNow;
-      cy[b] -= ddy * sNow;
-      hx[a] += ddx * sLag;
-      hy[a] += ddy * sLag;
-      hx[b] -= ddx * sLag;
-      hy[b] -= ddy * sLag;
+      // a held part's offset was captured with its drift already in it
+      if (!options.held?.has(events.parts[a].id)) {
+        cx[a] += ddx * sNow;
+        cy[a] += ddy * sNow;
+        hx[a] += ddx * sLag;
+        hy[a] += ddy * sLag;
+      }
+      if (!options.held?.has(events.parts[b].id)) {
+        cx[b] -= ddx * sNow;
+        cy[b] -= ddy * sNow;
+        hx[b] -= ddx * sLag;
+        hy[b] -= ddy * sLag;
+      }
     }
   }
 
@@ -325,5 +332,5 @@ export function composeFrame(
     links,
     orbs,
   };
-  return { frame, rendered, activity: activityAt(events, t, s), offsets };
+  return { frame, rendered, activity: activityAt(events, t, s), offsets, sample: s };
 }
