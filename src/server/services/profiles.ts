@@ -1,6 +1,7 @@
 // Profile (app.profiles + auth.users), storage usage, and account deletion.
 import { DEFAULT_PREFERENCES, type Preferences, type ProfileDto, type UsageDto } from "@/shared/api";
 import type { Director } from "@/shared/domain";
+import { cleanRecentEffects } from "@/shared/effect-clips";
 import { query, withTransaction } from "../db/client";
 import { ConflictError, NotFoundError } from "../errors";
 import { deletePrefix, userPrefix } from "../storage/keys";
@@ -40,6 +41,7 @@ export function mergePreferences(stored: unknown): Preferences {
   }
   if (s.exportFrameRate === 30 || s.exportFrameRate === 60) out.exportFrameRate = s.exportFrameRate;
   if (typeof s.emailOnExport === "boolean") out.emailOnExport = s.emailOnExport;
+  if (Array.isArray(s.recentEffects)) out.recentEffects = cleanRecentEffects(s.recentEffects);
   return out;
 }
 

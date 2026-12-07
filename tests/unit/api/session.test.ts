@@ -39,7 +39,7 @@ const profile: ProfileDto = {
   initials: "EM",
   joinedAt: "2026-01-01T00:00:00Z",
   image: null,
-  preferences: { theme: "stage", reducedMotion: true, showLabelsDefault: true, exportResolution: "4k", exportFrameRate: 30, emailOnExport: false },
+  preferences: { theme: "stage", reducedMotion: true, showLabelsDefault: true, exportResolution: "4k", exportFrameRate: 30, emailOnExport: false, recentEffects: [] },
 };
 
 beforeEach(() => {

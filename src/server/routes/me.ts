@@ -1,6 +1,7 @@
 // /api/me: the signed-in user's profile, preferences, storage usage, account deletion.
 import { Hono } from "hono";
 import type { Preferences, ProfileUpdate } from "@/shared/api";
+import { cleanRecentEffects } from "@/shared/effect-clips";
 import { auth } from "../auth";
 import { ValidationError } from "../errors";
 import * as profiles from "../services/profiles";
@@ -22,6 +23,7 @@ const PREFERENCE_KEYS = [
   "exportResolution",
   "exportFrameRate",
   "emailOnExport",
+  "recentEffects",
 ] as const satisfies ReadonlyArray<keyof Preferences>;
 
 function parsePreferences(value: unknown): Partial<Preferences> {
@@ -38,6 +40,11 @@ function parsePreferences(value: unknown): Partial<Preferences> {
     out.exportFrameRate = oneOf(value.exportFrameRate, "preferences.exportFrameRate", [30, 60] as const);
   }
   if (value.emailOnExport !== undefined) out.emailOnExport = bool(value.emailOnExport, "preferences.emailOnExport");
+  if (value.recentEffects !== undefined) {
+    if (!Array.isArray(value.recentEffects)) throw new ValidationError("preferences.recentEffects must be an array");
+    // unknown effect types are dropped, not rejected: an older server may meet a newer client
+    out.recentEffects = cleanRecentEffects(value.recentEffects);
+  }
   return out;
 }
 

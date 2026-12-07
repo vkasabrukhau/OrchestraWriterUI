@@ -21,7 +21,9 @@ description: Schema, versioning, and packaging rules for the importable Orchestr
 `display` may also carry `showMotifs` and `motifEffects` (how motifs look on
 the stage, `src/shared/motif-effects.ts`). Both are optional and absent means
 the defaults, so they need no version bump; the server checks `motifEffects`
-when the project is re-created.
+when the project is re-created. `motifMode` ("auto" | "clips") and
+`effectClips` (ADR 0028, `src/shared/effect-clips.ts`) are optional the same
+way and checked by `parseEffectClips` on the server and on open.
 
 Version history: 1 → 2 added `motifs` (ADR 0027; a v1 file migrates to
 `motifs: null`). On open, motif occurrences are checked against the freshly

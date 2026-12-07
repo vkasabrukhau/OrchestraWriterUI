@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { DEFAULT_PREFERENCES, type Preferences } from "@/shared/api";
 import { api } from "@/lib/api";
+import { cleanRecentEffects, type EffectType } from "@/shared/effect-clips";
 
 export type ThemeId = Preferences["theme"];
 
@@ -18,6 +19,8 @@ interface PreferencesState extends Preferences {
   setExportResolution: (v: Preferences["exportResolution"]) => void;
   setExportFrameRate: (v: Preferences["exportFrameRate"]) => void;
   setEmailOnExport: (v: boolean) => void;
+  /** move `type` to the front of the recently used effects */
+  pushRecentEffect: (type: EffectType) => void;
   /** seed from GET /api/me; ignored while a local change is still being saved */
   hydrateFrom: (prefs: Partial<Preferences> | null | undefined) => void;
   /** back to defaults, stop persisting (sign-out) */
@@ -32,6 +35,7 @@ export function pickPreferences(s: Preferences): Preferences {
     exportResolution: s.exportResolution,
     exportFrameRate: s.exportFrameRate,
     emailOnExport: s.emailOnExport,
+    recentEffects: s.recentEffects,
   };
 }
 
@@ -44,6 +48,7 @@ function sanitize(prefs: Partial<Preferences> | null | undefined): Preferences {
     exportResolution: p.exportResolution === "720p" || p.exportResolution === "1080p" || p.exportResolution === "4k" ? p.exportResolution : DEFAULT_PREFERENCES.exportResolution,
     exportFrameRate: p.exportFrameRate === 30 || p.exportFrameRate === 60 ? p.exportFrameRate : DEFAULT_PREFERENCES.exportFrameRate,
     emailOnExport: typeof p.emailOnExport === "boolean" ? p.emailOnExport : DEFAULT_PREFERENCES.emailOnExport,
+    recentEffects: Array.isArray(p.recentEffects) ? cleanRecentEffects(p.recentEffects) : DEFAULT_PREFERENCES.recentEffects,
   };
 }
 
@@ -82,6 +87,10 @@ export const usePreferences = create<PreferencesState>((set, get) => {
     setExportResolution: (exportResolution) => update({ exportResolution }),
     setExportFrameRate: (exportFrameRate) => update({ exportFrameRate }),
     setEmailOnExport: (emailOnExport) => update({ emailOnExport }),
+    pushRecentEffect: (type) => {
+      const recentEffects = cleanRecentEffects([type, ...get().recentEffects]);
+      if (recentEffects.join() !== get().recentEffects.join()) update({ recentEffects });
+    },
     hydrateFrom: (prefs) => {
       // A local edit is still on its way to the server: don't let an older
       // profile response roll it back.

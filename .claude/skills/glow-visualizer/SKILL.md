@@ -20,6 +20,23 @@ dynamics legend. The look follows the motif's character, never loudness.
 They must never change brightness, hue, size or position of the glow, and
 particles dim inside other playing glows.
 
+Effect clips (ADR 0028, same branch): with `display.motifMode: "clips"` the
+same ring and particles show only inside effect clips, for the parts each
+clip lists, phrase by phrase on any notes (no motif needed). Clips are bar +
+beat spans with edge fades, a look and per-part overrides
+(`src/shared/effect-clips.ts`, `src/lib/visualizer/effect-clips.ts`); the
+later clip in the list wins where two overlap on a part, cross-fading over
+its fade-in and fade-out (`ClipEnvelope.yieldTo`). The stage key lists
+clips by name.
+
+Adding an effect type (ADR 0029): add it to `EFFECT_TYPES`, give it one entry
+in `src/lib/effects/registry.ts` (name, category, description, keywords,
+target, default bars, `create`) and an icon in `EffectIcon`, then build its
+renderer and settings. Quick insert (E), the Effects library and the track
+drop all read the registry and call `insertEffect`. Only built effects go in
+the registry. "Later wins" applies to clips of the same type on the same part;
+clips of different types at the same time should layer.
+
 ## Layout
 - Default: labeled orchestra seating plan, conductor at bottom center.
   Strings front, woodwinds behind, brass behind them, percussion at the back.

@@ -91,9 +91,9 @@ MTC-ANN) can extend the evaluation once their licenses are checked.
 - **Stage display**: see below.
 
 ## Stage display (added 2026-12-01)
-Pending the team's scope decision: this adds a fourth thing on screen
-(`.claude/rules/visualizer.md`), so `STATE.md` has to move motifs out of
-later phase in the merging PR. Settled with a prototype on real timings
+In scope (decided 2026-12-07): this adds a fourth thing on screen, which
+`.claude/rules/visualizer.md` now allows for effects the user places, and
+`STATE.md` lists it. Settled with a prototype on real timings
 (Valse sentimentale, Tchaikovsky 6 fugato and bars 64–79).
 
 - **A neon ring around the glow** while a part plays a kept motif

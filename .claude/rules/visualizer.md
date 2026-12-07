@@ -17,6 +17,11 @@ Three things, and only three, are on screen in the MVP:
 Pitch, articulation, ramps, look-ahead rings, gradients, and custom mappings
 are later phase. If you find yourself encoding a fourth thing, stop.
 
+Exception, in scope since 2026-12-07: **effects the user places** (motif rings
+and particles, effect clips; ADRs 0027–0029). They draw around the glows and
+never change a glow's brightness, hue, size or position. New effect types go
+through the effect registry (`src/lib/effects/registry.ts`).
+
 - Start from a **labeled orchestra seating layout**. Every part is independently
   selectable and movable; positions and colors are saved in the project file.
 - About **8–10 distinct hues** is the practical maximum. With 64 parts, use

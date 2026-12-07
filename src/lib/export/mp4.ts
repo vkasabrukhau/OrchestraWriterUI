@@ -8,7 +8,7 @@ import {
   BRAVURA_SAMPLE,
   Canvas2DGlowRenderer,
   FrameEngine,
-  buildMotifFx,
+  buildEffectFx,
   buildScene,
   computeLabels,
   motifKeyAt,
@@ -175,7 +175,7 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
     videoEncoder.configure(video);
 
     const engine = new FrameEngine(infoMap);
-    const motifFx = display.showMotifs !== false ? buildMotifFx(infoMap, options.motifs, display.motifEffects) : null;
+    const motifFx = display.showMotifs !== false ? buildEffectFx(infoMap, display, options.motifs) : null;
     const showMotifs = !!motifFx && motifFx.index.entries.length > 0;
     const total = exportFrameCount(options.durationSec, frameRate);
     const dtMs = 1000 / frameRate;

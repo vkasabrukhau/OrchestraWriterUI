@@ -7,6 +7,7 @@ import { DEFAULT_SECTION_COLORS } from "@/shared/sections";
 import type { SyncState } from "@/shared/sync";
 import type { MotifMap } from "@/shared/motifs";
 import { Client, putToS3, setupDatabase, signUp, teardown, TINY_MUSICXML, upload, waitForJob } from "./helpers";
+import { newClip } from "@/shared/effect-clips";
 
 beforeAll(setupDatabase);
 afterAll(teardown);
@@ -316,6 +317,15 @@ describe("audio, sync and display", () => {
     expect(withEffects.body.project.display?.motifEffects).toEqual({ ...effects, styles: { m1: { preset: "shards", color: "rose" } } });
     await client.put(`/api/projects/${project.id}/display`, DISPLAY);
     for (const bad of [{ ...DISPLAY, motifEffects: { ...effects, reach: "far" } }, { ...DISPLAY, motifEffects: { ...effects, styles: { m1: { color: "#ff0000" } } } }]) {
+      expect((await client.put(`/api/projects/${project.id}/display`, bad)).status).toBe(400);
+    }
+    // effect clips (ADR 0028) are optional and checked; unknown keys are dropped
+    const clip = newClip({ id: "c1", name: "Effect 1", start: { bar: 1, beat: 1 }, end: { bar: 3, beat: 1 }, parts: ["P1"] });
+    const withClips = await client.put<{ project: ProjectDto }>(`/api/projects/${project.id}/display`, { ...DISPLAY, motifMode: "clips", effectClips: [{ ...clip, junk: 1 }] });
+    expect(withClips.status).toBe(200);
+    expect(withClips.body.project.display).toMatchObject({ motifMode: "clips", effectClips: [clip] });
+    await client.put(`/api/projects/${project.id}/display`, DISPLAY);
+    for (const bad of [{ ...DISPLAY, motifMode: "sometimes" }, { ...DISPLAY, effectClips: [{ ...clip, look: { color: "#ff0000" } }] }, { ...DISPLAY, effectClips: {} }]) {
       expect((await client.put(`/api/projects/${project.id}/display`, bad)).status).toBe(400);
     }
     for (const bad of [{ ...DISPLAY, glowScale: 3 }, { ...DISPLAY, positions: [] }, { ...DISPLAY, sections: { P1: "Choir" } }, { ...DISPLAY, showMotifs: "yes" }]) {

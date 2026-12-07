@@ -125,6 +125,8 @@ function EditItems({ commands: k }: { commands: Commands }) {
       <Item c={k["edit.resetPart"]} />
       <Item c={k["edit.resetPositions"]} />
       <Item c={k["edit.resetColors"]} />
+      <MenubarSeparator />
+      <Item c={k["effects.insert"]} />
     </>
   );
 }

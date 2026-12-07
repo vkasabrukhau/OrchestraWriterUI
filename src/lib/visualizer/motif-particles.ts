@@ -1,7 +1,7 @@
 import type { InfoMap } from "@/shared/info-map";
 import type { MotifMap } from "@/shared/motifs";
 import { DEFAULT_MOTIF_EFFECTS, type MotifEffects, type MotifParticlePreset, type MotifReach } from "@/shared/motif-effects";
-import { buildMotifRingIndex, segmentProgress, unitPoint, type MotifRingIndex, type RingEntry } from "./motif-rings";
+import { buildMotifRingIndex, envelopeAt, segmentProgress, unitPoint, type MotifRingIndex, type RingEntry } from "./motif-rings";
 
 /**
  * Motif particles (ADR 0027, "Stage display"). Where the beam lands on each
@@ -92,11 +92,11 @@ export interface MotifFxEvent {
 /** Every particle event for the index, sorted by time. Built once per index; positions are resolved per frame. */
 export function buildMotifEvents(index: MotifRingIndex): MotifFxEvent[] {
   const events: MotifFxEvent[] = [];
-  const meet = index.effects.meetOnDoublings;
   let seed = 1;
   for (const entry of index.entries) {
     const { style } = entry;
-    const base = style.character.intensity * entry.repeat * (entry.lead ? 1 : 1 / Math.sqrt(entry.doublings)) * (entry.firstTime ? 1.15 : 1);
+    const meet = style.meetOnDoublings;
+    const base = style.intensity * style.character.intensity * entry.repeat * (entry.lead ? 1 : 1 / Math.sqrt(entry.doublings)) * (entry.firstTime ? 1.15 : 1);
     const last = entry.onsets.length - 1;
     for (let i = 0; i <= last; i++) {
       const final = i === last;
@@ -118,10 +118,10 @@ export function buildMotifEvents(index: MotifRingIndex): MotifFxEvent[] {
       events.push({ t: entry.bounds[i], kind: final ? "final" : "hit", entry, segment: i, s: 1, strength: base * (final ? 2.2 : 1), pace, seed: seed++ });
     }
   }
-  if (meet) {
+  {
     for (const group of index.statements.values()) {
-      if (group.length < 3) continue;
       const lead = group[0];
+      if (group.length < 3 || !lead.style.meetOnDoublings) continue;
       const end = Math.max(...group.map((e) => e.endTime));
       events.push({
         t: end + MEET_TRAVEL,
@@ -129,7 +129,7 @@ export function buildMotifEvents(index: MotifRingIndex): MotifFxEvent[] {
         entry: lead,
         segment: lead.segments.length - 1,
         s: 1,
-        strength: lead.style.character.intensity * lead.repeat * (1.6 + 0.35 * group.length),
+        strength: lead.style.intensity * lead.style.character.intensity * lead.repeat * (1.6 + 0.35 * group.length),
         pace: 1,
         seed: seed++,
         group,
@@ -219,8 +219,7 @@ export function motifParticlesAt(index: MotifRingIndex, events: MotifFxEvent[], 
     live.push({ e, n });
   }
   const H = 1 / stage.aspect; // stage height in width units
-  const reach = REACH_DISTANCE[index.effects.reach];
-  const glows = index.effects.fadeOverGlows ? stage.glows.map((g) => ({ ...g, y: g.y * H })) : [];
+  const glows = stage.glows.map((g) => ({ ...g, y: g.y * H }));
   const out: MotifParticle[] = [];
   /** each drawn particle's fixed key in [0, 1), parallel to `out`, for the cap */
   const keys: number[] = [];
@@ -238,8 +237,9 @@ export function motifParticlesAt(index: MotifRingIndex, events: MotifFxEvent[], 
     const cy = seats.reduce((a, p) => a + p.y, 0) / Math.max(1, seats.length);
     return { x: lerp(cx, OPEN_SPACE.x, 0.3), y: lerp(cy, OPEN_SPACE.y, 0.3) * H };
   };
-  const fade = (x: number, y: number, source: string | null) => {
+  const fade = (x: number, y: number, source: string | null, overGlows: boolean) => {
     let a = 1;
+    if (!overGlows) return a;
     for (const g of glows) {
       if (g.partId === source) continue;
       const d = Math.hypot(x - g.x, y - g.y) / g.r;
@@ -256,6 +256,10 @@ export function motifParticlesAt(index: MotifRingIndex, events: MotifFxEvent[], 
     const age = time - e.t;
     const { style } = e.entry;
     const color = style.color;
+    const reach = REACH_DISTANCE[style.reach];
+    // effect clips: particles fade with the clip's edges, and stop at a hard cut
+    const env = envelopeAt(e.entry.envelope, time);
+    if (env <= 0) continue;
     // keys come from their own stream so the particles' motion doesn't depend on them
     const keyOf = rng(e.seed ^ 0x5bd1e995);
 
@@ -272,7 +276,7 @@ export function motifParticlesAt(index: MotifRingIndex, events: MotifFxEvent[], 
         const s = clamp(easeOutCubic(u) - j * 0.035, 0, 1);
         const x = (1 - s) * (1 - s) * a.x + 2 * (1 - s) * s * ctrl.x + s * s * to.x;
         const y = (1 - s) * (1 - s) * a.y + 2 * (1 - s) * s * ctrl.y + s * s * to.y;
-        push({ shape: "dot", x, y, size: (3.2 - j * 0.35) * 2 / 1280, rotation: 0, alpha: (1 - j / 7) * 0.9, color: j === 0 ? "#ffffff" : color });
+        push({ shape: "dot", x, y, size: (3.2 - j * 0.35) * 2 / 1280, rotation: 0, alpha: (1 - j / 7) * 0.9 * env, color: j === 0 ? "#ffffff" : color });
       }
       continue;
     }
@@ -308,7 +312,7 @@ export function motifParticlesAt(index: MotifRingIndex, events: MotifFxEvent[], 
     const preset = PRESETS[style.preset];
     // same distance, spread over a longer or shorter life: long notes drift, quick ones snap
     lifeMul /= e.pace;
-    const sizeMul = paceSize(e.pace);
+    const sizeMul = paceSize(e.pace) * Math.sqrt(style.intensity);
     const speedMul = 0.75 + 0.05 * style.character.notesPerSec;
     const jitter = clamp(style.character.rhythmVar * 0.5, 0, 0.8);
     const r = rng(e.seed);
@@ -331,7 +335,7 @@ export function motifParticlesAt(index: MotifRingIndex, events: MotifFxEvent[], 
         x = ox + Math.cos(ang) * d;
         y = oy + Math.sin(ang) * d + D * 0.12 * u * u;
         const d0 = D * spd * easeOutCubic(Math.max(0, u - 0.07));
-        alpha = Math.pow(1 - u, 1.4) * fade(x, y, source);
+        alpha = Math.pow(1 - u, 1.4) * fade(x, y, source, style.fadeOverGlows) * env;
         if (alpha > 0.01) push({ shape: "streak", x, y, x0: ox + Math.cos(ang) * d0, y0: oy + Math.sin(ang) * d0, size, rotation: 0, alpha, color });
         continue;
       }
@@ -354,7 +358,7 @@ export function motifParticlesAt(index: MotifRingIndex, events: MotifFxEvent[], 
         rotation = r4 * 6 + u * 11 * (curl || 1);
         alpha = Math.pow(1 - u, 1.3);
       }
-      alpha *= fade(x, y, source);
+      alpha *= fade(x, y, source, style.fadeOverGlows) * env;
       if (alpha <= 0.01) continue;
       push({ shape: style.preset === "embers" ? "dot" : style.preset === "petals" ? "petal" : "shard", x, y, size, rotation, alpha, color });
     }

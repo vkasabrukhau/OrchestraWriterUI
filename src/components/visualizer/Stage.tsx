@@ -9,7 +9,7 @@ import type { MotifMap } from "@/shared/motifs";
 import {
   Canvas2DGlowRenderer,
   FrameEngine,
-  buildMotifFx,
+  buildEffectFx,
   buildScene,
   computeLabels,
   motifKeyAt,
@@ -54,6 +54,8 @@ export interface StageProps {
   labelMode?: DisplaySettings["labelMode"] | "none";
   /** kept motifs draw progress rings around their parts' glows (ADR 0027) */
   motifs?: MotifMap | null;
+  /** draw motif rings and particles, or the effect clips' (ADR 0028); default true */
+  motifEffects?: boolean;
 }
 
 const LABEL_HZ = 10;
@@ -78,6 +80,7 @@ export function Stage({
   onFrame,
   labelMode,
   motifs,
+  motifEffects = true,
 }: StageProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -98,8 +101,11 @@ export function Stage({
     engineRef.current = new FrameEngine(infoMap);
   }, [infoMap]);
 
-  // rings and particle events for kept motifs; rebuilt when motifs or their look change, not on every display edit
-  const motifFx = useMemo(() => buildMotifFx(infoMap, motifs, display.motifEffects), [infoMap, motifs, display.motifEffects]);
+  // rings and particle events for kept motifs or effect clips; rebuilt when they or their look change, not on every display edit
+  const motifFx = useMemo(
+    () => (motifEffects ? buildEffectFx(infoMap, { motifMode: display.motifMode, effectClips: display.effectClips, motifEffects: display.motifEffects }, motifs) : null),
+    [infoMap, motifs, motifEffects, display.motifMode, display.effectClips, display.motifEffects],
+  );
   const motifFxRef = useRef(motifFx);
   useEffect(() => {
     motifFxRef.current = motifFx;
@@ -153,18 +159,18 @@ export function Stage({
         p.onMeasure(frame.measure);
       }
       const fx = motifFxRef.current;
-      const showMotifs = fx.index.entries.length > 0 && d.showMotifs !== false;
+      const showMotifs = !!fx && fx.index.entries.length > 0 && d.showMotifs !== false;
       const scene = buildScene(infoMap, d, frame, {
         showSeating: p.showSeating,
         selectedId: p.selectedId,
         forceLevel: p.previewAll ? 0.55 : undefined,
-        motifFx: showMotifs ? { fx, time: t, reducedMotion: d.reducedMotion } : undefined,
+        motifFx: showMotifs ? { fx: fx!, time: t, reducedMotion: d.reducedMotion } : undefined,
       });
       renderer.render(scene);
       if (now - labelAt > 1000 / LABEL_HZ) {
         labelAt = now;
         if (p.mode !== "none") setLabels(computeLabels(infoMap, d, frame.parts, p.mode, p.previewAll));
-        const key = showMotifs ? motifKeyAt(fx.index, t) : [];
+        const key = showMotifs ? motifKeyAt(fx!.index, t) : [];
         setMotifKey((prev) => (sameKey(prev, key) ? prev : key));
         p.onFrame?.(frame.parts);
       }

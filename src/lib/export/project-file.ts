@@ -3,6 +3,7 @@ import type { InfoMap } from "@/shared/info-map";
 import { PROJECT_FILE_VERSION, type AudioSource, type DisplaySettings, type ProjectFile } from "@/shared/project-file";
 import type { SyncState } from "@/shared/sync";
 import { MotifShapeError, parseMotifMap, type MotifMap } from "@/shared/motifs";
+import { EffectClipsShapeError, parseEffectClips, parseMotifMode } from "@/shared/effect-clips";
 
 /**
  * The .ovproj container: a zip with project.json plus the original score and
@@ -247,6 +248,16 @@ function assertProjectShape(json: Json): ProjectFile {
       if (err instanceof MotifShapeError) fail(`the motifs are invalid (${err.message})`);
       throw err;
     }
+  }
+
+  // effect clips (ADR 0028) are optional inside display; checked like the server does
+  try {
+    const d = display as Json;
+    if (d.motifMode !== undefined) d.motifMode = parseMotifMode(d.motifMode);
+    if (d.effectClips !== undefined) d.effectClips = parseEffectClips(d.effectClips);
+  } catch (err) {
+    if (err instanceof EffectClipsShapeError) fail(`the effect clips are invalid (${err.message})`);
+    throw err;
   }
 
   return {

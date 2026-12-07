@@ -34,6 +34,12 @@ interface EditorState {
   searchFocus: number;
   /** bumps when "Full screen" runs; the stage area owns the element (see `searchFocus`) */
   fullscreen: number;
+  /**
+   * The quick-insert effect picker on the effects row is open. State rather
+   * than a request: "Insert effect" may first have to show the part lanes, and
+   * the picker must open once they mount.
+   */
+  effectPicker: boolean;
   /** forget everything when the editor opens another project */
   bind: (projectId: string) => void;
   select: (id: string | null) => void;
@@ -46,6 +52,9 @@ interface EditorState {
   openDialog: (d: EditorDialog) => void;
   focusSearch: () => void;
   requestFullscreen: () => void;
+  /** open the quick-insert effect picker, showing the part lanes first */
+  requestInsertEffect: () => void;
+  setEffectPicker: (open: boolean) => void;
 }
 
 const initial = {
@@ -59,6 +68,7 @@ const initial = {
   dialog: null as EditorDialog,
   searchFocus: 0,
   fullscreen: 0,
+  effectPicker: false,
 };
 
 export const useEditor = create<EditorState>((set, get) => ({
@@ -78,6 +88,8 @@ export const useEditor = create<EditorState>((set, get) => ({
   openDialog: (dialog) => set({ dialog }),
   focusSearch: () => set((s) => ({ searchFocus: s.searchFocus + 1, panels: { ...s.panels, instruments: true } })),
   requestFullscreen: () => set((s) => ({ fullscreen: s.fullscreen + 1 })),
+  requestInsertEffect: () => set((s) => ({ effectPicker: true, panels: { ...s.panels, lanes: true } })),
+  setEffectPicker: (effectPicker) => set({ effectPicker }),
 }));
 
 /**

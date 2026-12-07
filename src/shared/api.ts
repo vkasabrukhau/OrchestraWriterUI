@@ -8,6 +8,7 @@ import type { ActivityItem, Director, Program, ProjectStage, ProjectSummary } fr
 import type { InfoMap } from "./info-map";
 import type { Job } from "./jobs";
 import type { DisplaySettings } from "./project-file";
+import type { EffectType } from "./effect-clips";
 import type { MotifMap } from "./motifs";
 import type { SyncState } from "./sync";
 
@@ -50,6 +51,8 @@ export interface Preferences {
   exportResolution: "720p" | "1080p" | "4k";
   exportFrameRate: 30 | 60;
   emailOnExport: boolean;
+  /** effect types inserted most recently, newest first (ADR 0029) */
+  recentEffects: EffectType[];
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -59,6 +62,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   exportResolution: "1080p",
   exportFrameRate: 60,
   emailOnExport: false,
+  recentEffects: [],
 };
 
 export interface ProfileDto extends Director {

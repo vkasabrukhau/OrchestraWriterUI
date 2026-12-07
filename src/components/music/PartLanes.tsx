@@ -15,6 +15,8 @@ import { barAt } from "@/lib/score/navigation";
 import { scoreToRecordingTime, useProjectTiming } from "@/lib/store/useProjectTiming";
 import { cx } from "@/lib/utils/format";
 import { barNumber } from "./bars";
+import { EffectTrack, EffectsRowLabel, useEffectTrackLayout } from "./EffectTrack";
+import { QuickInsertEffect } from "@/components/effects/QuickInsertEffect";
 
 /**
  * One lane per part over the score's timeline: bars where the part plays,
@@ -27,6 +29,9 @@ import { barNumber } from "./bars";
  * while only suggested), so its color never competes with section hue or
  * dynamic brightness. With the select tool on, dragging across a lane picks
  * bars for "Find similar" instead of seeking.
+ *
+ * Effect clips (ADR 0028): a placeholder effects track under the ruler, on the
+ * same time axis, holds the clips that decide when the motif effect shows.
  */
 
 export const LANE_H = 30;
@@ -97,6 +102,7 @@ export function PartLanes({
 
   const rows = useMemo(() => laneRows(infoMap, display), [infoMap, display]);
   const rowOf = useMemo(() => new Map(rows.map((r, i) => [r.inst.id, i])), [rows]);
+  const effectRows = useEffectTrackLayout(infoMap);
   const motifs = useProject((s) => s.motifs);
   const activeId = useMotifUi((s) => s.activeId);
   const selecting = useMotifUi((s) => s.selecting);
@@ -142,7 +148,7 @@ export function PartLanes({
     const x = first.startTime * pxPerSec;
     const y = rowOf.get(first.partId)! * LANE_H;
     const viewW = sc.clientWidth - NAME_W;
-    const viewH = sc.clientHeight - RULER_H;
+    const viewH = sc.clientHeight - RULER_H - effectRows.height;
     if (x < sc.scrollLeft || x > sc.scrollLeft + viewW * 0.8) sc.scrollLeft = Math.max(0, x - viewW * 0.15);
     if (y < sc.scrollTop || y + LANE_H > sc.scrollTop + viewH) sc.scrollTop = Math.max(0, y - LANE_H);
     // only when a motif is opened, not on every edit or zoom
@@ -326,7 +332,7 @@ export function PartLanes({
       </div>
 
       <div ref={scrollRef} className="scroll-thin relative min-h-0 flex-1 overflow-auto" data-testid="part-lanes">
-        <div className="relative" style={{ width: NAME_W + width, height: RULER_H + height }}>
+        <div className="relative" style={{ width: NAME_W + width, height: RULER_H + effectRows.height + height }}>
           {/* ruler */}
           <div className="sticky top-0 z-20 flex border-b border-line bg-paper-3" style={{ height: RULER_H }}>
             <div className="sticky left-0 z-30 flex shrink-0 items-center border-r border-line bg-paper-3 px-3 text-[10.5px] text-ink-3" style={{ width: NAME_W }}>
@@ -356,6 +362,15 @@ export function PartLanes({
                 );
               })}
             </svg>
+          </div>
+
+          {/* effects track, kept in view under the ruler */}
+          <div className="sticky z-[15] flex border-b border-line bg-paper-2" style={{ top: RULER_H, height: effectRows.height }}>
+            <div className="sticky left-0 z-30 flex shrink-0 items-center gap-1 border-r border-line bg-paper-2 pl-3 pr-1.5" style={{ width: NAME_W }}>
+              <EffectsRowLabel />
+              <QuickInsertEffect infoMap={infoMap} />
+            </div>
+            <EffectTrack infoMap={infoMap} pxPerSec={pxPerSec} width={width} layout={effectRows} />
           </div>
 
           <div className="flex">
@@ -424,7 +439,7 @@ export function PartLanes({
           </div>
 
           {/* playhead over ruler and lanes */}
-          <div className="pointer-events-none absolute top-0 z-[5]" style={{ left: NAME_W, height: RULER_H + height }} aria-hidden>
+          <div className="pointer-events-none absolute top-0 z-[5]" style={{ left: NAME_W, height: RULER_H + effectRows.height + height }} aria-hidden>
             <div ref={headRef} className="absolute top-0 h-full w-px bg-brass will-change-transform">
               <span className="absolute -left-[4px] top-0 h-2 w-[9px] rounded-b-[2px] bg-brass" />
             </div>

@@ -8,6 +8,7 @@ import { SECTIONS } from "@/shared/sections";
 import { parseSyncState, SyncShapeError, type SyncState } from "@/shared/sync";
 import { MotifShapeError, parseMotifMap, type MotifMap } from "@/shared/motifs";
 import { MotifEffectsShapeError, parseMotifEffects } from "@/shared/motif-effects";
+import { EffectClipsShapeError, parseEffectClips, parseMotifMode } from "@/shared/effect-clips";
 import { ValidationError } from "../errors";
 import * as exportsService from "../services/exports";
 import * as projects from "../services/projects";
@@ -156,6 +157,13 @@ function parseDisplay(body: Record<string, unknown>): DisplaySettings {
       if (e instanceof MotifEffectsShapeError) throw new ValidationError(e.message);
       throw e;
     }
+  }
+  try {
+    if (body.motifMode !== undefined) body.motifMode = parseMotifMode(body.motifMode);
+    if (body.effectClips !== undefined) body.effectClips = parseEffectClips(body.effectClips);
+  } catch (e) {
+    if (e instanceof EffectClipsShapeError) throw new ValidationError(e.message);
+    throw e;
   }
   oneOf(body.labelMode, "labelMode", ["sections", "parts"] as const);
   num(body.glowScale, "glowScale", { min: 0.6, max: 1.4 });

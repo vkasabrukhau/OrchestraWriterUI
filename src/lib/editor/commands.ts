@@ -43,6 +43,7 @@ export type CommandId =
   | "edit.resetPart"
   | "edit.resetPositions"
   | "edit.resetColors"
+  | "effects.insert"
   | "view.instruments"
   | "view.properties"
   | "view.lanes"
@@ -106,6 +107,7 @@ export interface CommandContext {
     undo: () => void;
     redo: () => void;
     focusSearch: () => void;
+    insertEffect: () => void;
     select: (id: string | null) => void;
     resetPart: (id: string) => void;
     resetPositions: () => void;
@@ -158,6 +160,7 @@ export function buildCommands(c: CommandContext): Commands {
     cmd("edit.resetPart", "Reset selected part", () => sel && a.resetPart(sel), { enabled: sel !== null }),
     cmd("edit.resetPositions", "Reset all positions", a.resetPositions, { enabled: c.ready }),
     cmd("edit.resetColors", "Reset all colors", a.resetColors, { enabled: c.ready }),
+    cmd("effects.insert", "Insert effect…", a.insertEffect, { shortcut: { key: "e" }, enabled: c.ready }),
 
     cmd("view.instruments", "Instruments panel", () => a.togglePanel("instruments"), { checked: c.panels.instruments, shortcut: { key: "1", alt: true } }),
     cmd("view.properties", "Properties panel", () => a.togglePanel("properties"), { checked: c.panels.properties, shortcut: { key: "2", alt: true } }),

@@ -73,6 +73,7 @@ export function useEditorCommands(projectId: string): Commands {
         undo: p.undo,
         redo: p.redo,
         focusSearch: editor.focusSearch,
+        insertEffect: editor.requestInsertEffect,
         select: editor.select,
         resetPart: p.resetPart,
         resetPositions: p.resetPositions,

@@ -22,18 +22,22 @@ import { ColorSwatch } from "./ColorSwatch";
 import { normalizeHex, sectionTints } from "./color";
 import { PALETTES } from "./palettes";
 import { MotifsPanel } from "./MotifsPanel";
+import { EffectsPanel } from "./EffectsPanel";
 
 /**
- * Right panel, two tabs. Properties: with a part selected it edits that part
+ * Right panel, three tabs. Properties: with a part selected it edits that part
  * (color, section, position, visibility); with nothing selected it edits the
  * stage (section colors, glow size, labels, motion) and explains the
  * brightness ladder. Motifs: find and review recurring motifs (ADR 0027).
+ * Effects: when the motif effect shows, and the effect clips (ADR 0028).
  */
 export function Inspector({ infoMap, display }: { infoMap: InfoMap; display: DisplaySettings }) {
   const selectedId = useEditor((s) => s.selectedId);
   const sel = selectedId ? (infoMap.instruments.find((i) => i.id === selectedId) ?? null) : null;
   const tab = useMotifUi((s) => s.tab);
   const kept = useProject((s) => s.motifs?.motifs.filter((m) => m.status === "accepted").length ?? 0);
+  const clipMode = display.motifMode === "clips";
+  const clipCount = display.effectClips?.length ?? 0;
   const trigger =
     "-mb-px flex h-10 items-center border-b-2 border-transparent text-[12px] font-semibold uppercase tracking-wide text-ink-3 hover:text-ink data-[state=active]:border-brass data-[state=active]:text-ink-2";
   return (
@@ -47,14 +51,20 @@ export function Inspector({ infoMap, display }: { infoMap: InfoMap; display: Dis
             <RadixTabs.Trigger value="motifs" className={trigger}>
               Motifs
             </RadixTabs.Trigger>
+            <RadixTabs.Trigger value="effects" className={trigger}>
+              Effects
+            </RadixTabs.Trigger>
           </RadixTabs.List>
-          <span className="tnum ml-auto truncate text-[11px] text-ink-3">{tab === "properties" ? (sel ? "Part" : "Stage") : kept > 0 ? `${kept} kept` : "From the score"}</span>
+          <span className="tnum ml-auto truncate text-[11px] text-ink-3">{tab === "properties" ? (sel ? "Part" : "Stage") : tab === "effects" ? (clipMode ? `${clipCount} ${clipCount === 1 ? "clip" : "clips"}` : "Kept motifs") : kept > 0 ? `${kept} kept` : "From the score"}</span>
         </div>
         <RadixTabs.Content value="properties" className="scroll-thin min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">
           {sel ? <PartProperties infoMap={infoMap} display={display} id={sel.id} /> : <StageProperties infoMap={infoMap} display={display} />}
         </RadixTabs.Content>
         <RadixTabs.Content value="motifs" className="scroll-thin min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">
           <MotifsPanel infoMap={infoMap} />
+        </RadixTabs.Content>
+        <RadixTabs.Content value="effects" className="scroll-thin min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden">
+          <EffectsPanel infoMap={infoMap} />
         </RadixTabs.Content>
       </RadixTabs.Root>
     </aside>

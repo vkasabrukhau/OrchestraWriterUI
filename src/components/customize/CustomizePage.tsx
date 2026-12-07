@@ -6,6 +6,7 @@ import type { DisplaySettings } from "@/shared/project-file";
 import type { InfoMap } from "@/shared/info-map";
 import { useProject } from "@/lib/store/project";
 import { useMotifUi } from "@/lib/store/motifs";
+import { useClipUi } from "@/lib/store/effect-clips";
 import { usePlayback } from "@/lib/store/playback";
 import { useEditor, useEditorRequest, usePartActivity, type EditorPanel } from "@/lib/store/editor";
 import { PANEL_LIMITS, fitPanels, useEditorLayout } from "@/lib/store/editor-layout";
@@ -30,7 +31,10 @@ export function CustomizePage({ projectId }: { projectId: string }) {
   const infoMap = useProject((s) => s.infoMap);
   const display = useProject((s) => s.display);
   // motif tab, outline and lane selection belong to one project
-  useEffect(() => useMotifUi.getState().reset(), [projectId]);
+  useEffect(() => {
+    useMotifUi.getState().reset();
+    useClipUi.getState().reset();
+  }, [projectId]);
   if (!summary || !infoMap || !display) {
     return (
       <div className="mx-auto w-full max-w-[1440px] px-5 py-8 md:px-8">
@@ -221,7 +225,8 @@ function StageArea({
               showSeating={showSeating}
               onFrame={onFrame}
               // paused, every glow is lit for placing parts; motif rings show only while playing
-              motifs={playing ? motifs : null}
+              motifs={motifs}
+              motifEffects={playing}
               ariaLabel="Orchestra stage. Click a glow to select it, drag to move it; with the stage focused, arrow keys nudge the selected part."
               className="shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
             />

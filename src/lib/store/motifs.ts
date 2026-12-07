@@ -14,7 +14,7 @@ import { useEditor } from "./editor";
  * The motifs themselves live in the project store and are saved with it.
  */
 
-export type InspectorTab = "properties" | "motifs";
+export type InspectorTab = "properties" | "motifs" | "effects";
 
 export interface LaneSelection {
   partId: string;

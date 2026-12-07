@@ -5,6 +5,7 @@ import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings, PartPosition } from "@/shared/project-file";
 import { emptyMotifMap, type MotifMap } from "@/shared/motifs";
 import { DEFAULT_MOTIF_EFFECTS, type MotifEffects } from "@/shared/motif-effects";
+import { pruneClipParts, type EffectClip, type MotifMode } from "@/shared/effect-clips";
 import { DEFAULT_SECTION_COLORS, type Section } from "@/shared/sections";
 import { appliedOf, markerBounds, markerPosition, normalizeMarkerLabel, sameMarkerSpot, type ManualMarker, type SyncState } from "@/shared/sync";
 import { canonicalPosition, normalizeMarkers } from "@/lib/score/stamps";
@@ -101,6 +102,10 @@ interface ProjectState {
   setShowMotifs: (v: boolean) => void;
   /** change how motifs look on the stage (ring, beam, particles); one undo step, autosaved with display */
   setMotifEffects: (fn: (effects: MotifEffects) => MotifEffects) => void;
+  /** kept motifs wherever they play, or only inside effect clips (ADR 0028) */
+  setMotifMode: (mode: MotifMode) => void;
+  /** edit the effect clips; undoable and autosaved with display (pass `merge` to group a drag into one step) */
+  setEffectClips: (fn: (clips: EffectClip[]) => EffectClip[], opts?: EditOptions) => void;
   setGlowScale: (v: number, opts?: EditOptions) => void;
   /** put one part back on its default seat and drop its color override */
   resetPart: (id: string) => void;
@@ -426,6 +431,8 @@ export const useProject = create<ProjectState>((set, get) => {
           if (saved) savedAt = saved.updatedAt;
         }
         const sync = project.sync && infoMap ? normalizeMarkers(project.sync, infoMap) : project.sync;
+        // effect clips keep only parts the score still has
+        if (display?.effectClips && infoMap) display = { ...display, effectClips: pruneClipParts(display.effectClips, new Set(infoMap.instruments.map((i) => i.id))) };
         set({
           status: "ready",
           loading: false,
@@ -576,6 +583,8 @@ export const useProject = create<ProjectState>((set, get) => {
     setReducedMotion: (reducedMotion) => editDisplay((s) => (s.display ? { ...s.display, reducedMotion } : null)),
     setShowMotifs: (showMotifs) => editDisplay((s) => (s.display ? { ...s.display, showMotifs } : null)),
     setMotifEffects: (fn) => editDisplay((s) => (s.display ? { ...s.display, motifEffects: fn(s.display.motifEffects ?? DEFAULT_MOTIF_EFFECTS) } : null)),
+    setMotifMode: (motifMode) => editDisplay((s) => (s.display ? { ...s.display, motifMode } : null)),
+    setEffectClips: (fn, opts) => editDisplay((s) => (s.display ? { ...s.display, effectClips: fn(s.display.effectClips ?? []) } : null), opts),
     setGlowScale: (glowScale, opts) => editDisplay((s) => (s.display ? { ...s.display, glowScale } : null), opts),
 
     resetPart: (id) =>

@@ -417,6 +417,15 @@ function StageEffects() {
   return (
     <PropSection title="Motifs on the stage" labelledBy="motif-stage-title">
       <Toggle size="sm" label="Show motifs" description="A ring fills note by note around each part playing a kept motif, with particles on each note." checked={on} onChange={setShowMotifs} />
+      {display.motifMode === "clips" && (
+        <p className="rounded-[var(--radius-sm)] bg-paper-3 px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-2">
+          The stage is showing effect clips, so the settings below apply only when you switch back to kept motifs. Each clip has its own look in the{" "}
+          <button type="button" className="font-semibold text-brass-3 hover:underline" onClick={() => useMotifUi.getState().setTab("effects")}>
+            Effects tab
+          </button>
+          .
+        </p>
+      )}
       <div className={cx("space-y-3", !on && "opacity-50")}>
         <div>
           <PropLabel id="motif-reach-label">Reach</PropLabel>

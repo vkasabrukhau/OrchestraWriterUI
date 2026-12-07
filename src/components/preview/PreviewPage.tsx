@@ -47,7 +47,10 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
   const setReducedMotion = useProject((s) => s.setReducedMotion);
   const setShowMotifs = useProject((s) => s.setShowMotifs);
   const motifs = useProject((s) => s.motifs);
-  const hasKeptMotifs = motifs?.motifs.some((m) => m.status === "accepted") ?? false;
+  const clipMode = useProject((s) => s.display?.motifMode === "clips");
+  const hasClips = useProject((s) => (s.display?.effectClips ?? []).some((c) => c.enabled && c.parts.length > 0));
+  // the toggle covers whatever drives the effect: kept motifs, or effect clips (ADR 0028)
+  const hasKeptMotifs = clipMode ? hasClips : (motifs?.motifs.some((m) => m.status === "accepted") ?? false);
   const { clock, measureAt, seekMeasure, toScore, hasRecording, aligned } = useProjectTiming();
   const peaks = useWaveform({ peaks: storePeaks, infoMap });
 

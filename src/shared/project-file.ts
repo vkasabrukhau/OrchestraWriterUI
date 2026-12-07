@@ -1,4 +1,5 @@
 import type { InfoMap } from "./info-map";
+import type { EffectClip, MotifMode } from "./effect-clips";
 import type { MotifEffects } from "./motif-effects";
 import type { MotifMap } from "./motifs";
 import type { Section } from "./sections";
@@ -30,6 +31,10 @@ export interface DisplaySettings {
   showMotifs?: boolean;
   /** how motifs look on the stage: ring, beam and particles (ADR 0027); absent = DEFAULT_MOTIF_EFFECTS */
   motifEffects?: MotifEffects;
+  /** auto: kept motifs wherever they play; clips: the effect only inside effect clips (ADR 0028); absent = auto */
+  motifMode?: MotifMode;
+  /** the effect clips, in priority order (later wins where two cover the same part); absent = none */
+  effectClips?: EffectClip[];
 }
 
 export type AudioSource = "uploaded" | "generated";

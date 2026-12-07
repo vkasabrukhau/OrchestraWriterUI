@@ -7,6 +7,7 @@ import {
   type MotifColorId,
   type MotifEffects,
   type MotifParticlePreset,
+  type MotifReach,
 } from "@/shared/motif-effects";
 
 /**
@@ -72,14 +73,45 @@ const smoothstep = (a: number, b: number, x: number) => {
 export const easeOutCubic = (u: number) => 1 - Math.pow(1 - clamp(u, 0, 1), 3);
 
 export function motifCharacter(motif: Motif): MotifCharacter {
-  const rates = motif.occurrences
-    .map((o) => (o.endTime > o.startTime ? o.noteIndices.length / (o.endTime - o.startTime) : 0))
-    .filter((r) => r > 0)
-    .sort((a, b) => a - b);
+  const rates = motif.occurrences.map((o) => (o.endTime > o.startTime ? o.noteIndices.length / (o.endTime - o.startTime) : 0));
+  return characterOf(
+    rates,
+    motif.tokens.map((t) => Math.abs(t.interval)),
+    motif.tokens.slice(1).map((t) => t.rhythm),
+  );
+}
+
+/**
+ * The character of plain notes (effect clips, ADR 0028): each phrase is one
+ * statement, steps between neighbouring notes give the leaps and the log2
+ * ratios of neighbouring onset gaps give the rhythm, as for a motif.
+ */
+export function noteCharacter(phrases: Array<Array<{ time: number; duration: number; pitch: number }>>): MotifCharacter {
+  const rates: number[] = [];
+  const leaps: number[] = [];
+  const rhythm: number[] = [];
+  for (const notes of phrases) {
+    if (notes.length < 2) continue;
+    const last = notes[notes.length - 1];
+    const span = last.time + last.duration - notes[0].time;
+    if (span > 0) rates.push(notes.length / span);
+    for (let i = 1; i < notes.length; i++) {
+      leaps.push(Math.abs(notes[i].pitch - notes[i - 1].pitch));
+      if (i >= 2) {
+        const a = notes[i - 1].time - notes[i - 2].time;
+        const b = notes[i].time - notes[i - 1].time;
+        if (a > 0 && b > 0) rhythm.push(Math.log2(b / a));
+      }
+    }
+  }
+  return characterOf(rates, leaps, rhythm);
+}
+
+/** Character from statement rates (notes/s), absolute leaps (semitones) and log2 rhythm ratios. */
+function characterOf(rawRates: number[], leaps: number[], rh: number[]): MotifCharacter {
+  const rates = rawRates.filter((r) => r > 0).sort((a, b) => a - b);
   const notesPerSec = rates[Math.floor(rates.length / 2)] ?? 1;
-  const leaps = motif.tokens.map((t) => Math.abs(t.interval));
   const meanLeap = leaps.reduce((a, b) => a + b, 0) / Math.max(1, leaps.length);
-  const rh = motif.tokens.slice(1).map((t) => t.rhythm);
   const mean = rh.reduce((a, b) => a + b, 0) / Math.max(1, rh.length);
   const rhythmVar = Math.sqrt(rh.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, rh.length));
   const energy = clamp(clamp((notesPerSec - 2) / 6, 0, 1) * 0.75 + clamp((meanLeap - 2) / 6, 0, 1) * 0.25 + (rhythmVar > 0.6 ? 0.05 : 0), 0, 1);
@@ -89,7 +121,10 @@ export function motifCharacter(motif: Motif): MotifCharacter {
 
 /** A motif's look with every "auto" decided. */
 export interface ResolvedMotifStyle {
+  /** the motif id, or the effect clip id (ADR 0028) */
   motifId: string;
+  /** the stage key row this look belongs to: the motif or clip id, or `clip::part` for a part override with its own color or particles */
+  keyId: string;
   name: string;
   preset: MotifParticlePreset;
   colorId: MotifColorId;
@@ -100,6 +135,14 @@ export interface ResolvedMotifStyle {
   /** beam start speed as a share of its average: 1 = steady, lower = accelerates into each note */
   startSpeed: number;
   character: MotifCharacter;
+  /** how far particles fly */
+  reach: MotifReach;
+  /** particles dim inside other playing parts' glows */
+  fadeOverGlows: boolean;
+  /** doubled statements' last hits meet between the parts */
+  meetOnDoublings: boolean;
+  /** particle amount and size multiplier (1 for motifs) */
+  intensity: number;
 }
 
 export const autoEffect = (c: MotifCharacter): "burst" | "trail" => (c.notesPerSec < 3.2 && c.meanLeap < 4 ? "trail" : "burst");
@@ -141,6 +184,7 @@ export function resolveMotifStyles(motifMap: MotifMap | null | undefined, effect
     const colorId = style.color ?? MOTIF_COLOR_IDS[i % MOTIF_COLOR_IDS.length];
     out.set(motif.id, {
       motifId: motif.id,
+      keyId: motif.id,
       name: motif.name,
       preset,
       colorId,
@@ -149,6 +193,10 @@ export function resolveMotifStyles(motifMap: MotifMap | null | undefined, effect
       ring: !style.ring || style.ring === "auto" ? autoRing(character) : style.ring,
       startSpeed: startSpeedFor(style.beam, character),
       character,
+      reach: effects.reach,
+      fadeOverGlows: effects.fadeOverGlows,
+      meetOnDoublings: effects.meetOnDoublings,
+      intensity: 1,
     });
   });
   return out;
@@ -182,6 +230,46 @@ export interface RingEntry {
   /** the motif's first statement in the score */
   firstTime: boolean;
   style: ResolvedMotifStyle;
+  /** effect clips (ADR 0028): the clip's span and edge fades; the ring and its particles show only inside it */
+  envelope?: ClipEnvelope;
+}
+
+/** A clip's span in score seconds and its edge fades (0 = hard cut). */
+export interface ClipEnvelope {
+  start: number;
+  end: number;
+  fadeIn: number;
+  fadeOut: number;
+  /**
+   * Later clips that take this part over (ADR 0028). This clip shows
+   * 1 − their edge envelope, so it cross-fades into a later clip over that
+   * clip's fade-in, and back out of it over its fade-out.
+   */
+  yieldTo?: ClipEdge[];
+}
+
+/** A clip's span and edge fades, without hand-offs. */
+export type ClipEdge = Omit<ClipEnvelope, "yieldTo">;
+
+/** 0–1 from a span and its edge fades alone. */
+export function edgeAt(edge: ClipEdge, time: number, reducedMotion = false): number {
+  if (time < edge.start || time >= edge.end) return 0;
+  if (reducedMotion) return 1;
+  const fin = edge.fadeIn > 0 ? (time - edge.start) / edge.fadeIn : 1;
+  const fout = edge.fadeOut > 0 ? (edge.end - time) / edge.fadeOut : 1;
+  return clamp(Math.min(fin, fout), 0, 1);
+}
+
+/**
+ * 0–1: how much of the effect shows at `time` under a clip's envelope; always
+ * 1 without one. Its own edges, times what the later clips it yields to leave
+ * over. Reduced motion cuts instead of fading, hand-offs included.
+ */
+export function envelopeAt(envelope: ClipEnvelope | undefined, time: number, reducedMotion = false): number {
+  if (!envelope) return 1;
+  let v = edgeAt(envelope, time, reducedMotion);
+  if (v > 0 && envelope.yieldTo) for (const later of envelope.yieldTo) v *= 1 - edgeAt(later, time, reducedMotion);
+  return v;
 }
 
 export interface MotifRingIndex {
@@ -240,15 +328,28 @@ export function buildMotifRingIndex(
       firstTime: false,
       style,
     };
-    const list = index.parts.get(inst.id) ?? [];
-    list.push(entry);
-    index.parts.set(inst.id, list);
-    index.longest.set(inst.id, Math.max(index.longest.get(inst.id) ?? 0, endTime - entry.startTime));
-    index.entries.push(entry);
-    const group = index.statements.get(entry.statement) ?? [];
-    group.push(entry);
-    index.statements.set(entry.statement, group);
+    addRingEntry(index, entry);
   }
+  return finishRingIndex(index);
+}
+
+/** Add one ring to the index (sorted and grouped later by finishRingIndex). */
+export function addRingEntry(index: MotifRingIndex, entry: RingEntry): void {
+  const list = index.parts.get(entry.partId) ?? [];
+  list.push(entry);
+  index.parts.set(entry.partId, list);
+  index.longest.set(entry.partId, Math.max(index.longest.get(entry.partId) ?? 0, entry.endTime - entry.startTime));
+  index.entries.push(entry);
+  const group = index.statements.get(entry.statement) ?? [];
+  group.push(entry);
+  index.statements.set(entry.statement, group);
+}
+
+/**
+ * Sort the index, mark each statement's lead and doublings, and soften
+ * repeats: the same source (motif or clip) again within 3 s hits softer.
+ */
+export function finishRingIndex(index: MotifRingIndex): MotifRingIndex {
   for (const list of index.parts.values()) list.sort((a, b) => a.startTime - b.startTime);
   index.entries.sort((a, b) => a.startTime - b.startTime);
   for (const group of index.statements.values()) {
@@ -307,7 +408,7 @@ export function rhythmSegments(weights: number[]): RingSegment[] {
 }
 
 /** Polygon corners: one at each note boundary (the middle of the gap between segments), 0 and 1 at the top. */
-function cornersOf(segments: RingSegment[]): number[] {
+export function cornersOf(segments: RingSegment[]): number[] {
   const out = [0];
   for (let i = 1; i < segments.length; i++) out.push((segments[i - 1].to + segments[i].from) / 2);
   out.push(1);
@@ -423,79 +524,83 @@ export function motifRingsAt(index: MotifRingIndex, time: number, options: { red
   const reduced = options.reducedMotion ?? false;
   const out: MotifRing[] = [];
   for (const [partId, entries] of index.parts) {
-    const entry = pickEntry(entries, time, (index.longest.get(partId) ?? 0) + RING_FADE_OUT);
-    if (!entry) continue;
-    const opacity = ringOpacity(entry, time, reduced);
-    if (opacity <= 0) continue;
-    const { style } = entry;
-    const n = entry.segments.length;
-    const fill = entry.segments.map((_, i) => segmentProgress(entry, i, time, reduced));
-    let reached = 0;
-    while (reached < n && entry.onsets[reached] <= time) reached++;
+    for (const entry of pickEntries(entries, time, (index.longest.get(partId) ?? 0) + RING_FADE_OUT)) {
+      const opacity = ringOpacity(entry, time, reduced);
+      if (opacity <= 0) continue;
+      const { style } = entry;
+      const n = entry.segments.length;
+      const fill = entry.segments.map((_, i) => segmentProgress(entry, i, time, reduced));
+      let reached = 0;
+      while (reached < n && entry.onsets[reached] <= time) reached++;
 
-    let head: MotifRing["head"] = null;
-    let scale = 1;
-    let impact: MotifRing["impact"] = null;
-    const ghosts: MotifRing["ghosts"] = [];
-    if (!reduced) {
-      const current = fill.findIndex((f, i) => entry.onsets[i] <= time && f < 1);
-      if (current >= 0) {
-        const a = entry.onsets[current];
-        const b = entry.bounds[current];
-        const k = style.startSpeed;
-        const trail: number[] = [];
-        for (let j = 1; j < TRAIL_SAMPLES; j++) {
-          const tt = time - j * TRAIL_STEP;
-          if (tt < a) break;
-          trail.push(segmentProgress(entry, current, tt));
+      let head: MotifRing["head"] = null;
+      let scale = 1;
+      let impact: MotifRing["impact"] = null;
+      const ghosts: MotifRing["ghosts"] = [];
+      if (!reduced) {
+        const current = fill.findIndex((f, i) => entry.onsets[i] <= time && f < 1);
+        if (current >= 0) {
+          const a = entry.onsets[current];
+          const b = entry.bounds[current];
+          const k = style.startSpeed;
+          const trail: number[] = [];
+          for (let j = 1; j < TRAIL_SAMPLES; j++) {
+            const tt = time - j * TRAIL_STEP;
+            if (tt < a) break;
+            trail.push(segmentProgress(entry, current, tt));
+          }
+          head = { segment: current, s: fill[current], speed: k + 2 * (1 - k) * ((time - a) / (b - a)), trail };
         }
-        head = { segment: current, s: fill[current], speed: k + 2 * (1 - k) * ((time - a) / (b - a)), trail };
-      }
-      const hit = lastBoundary(entry, time);
-      if (hit >= 0) {
-        const age = time - entry.bounds[hit];
-        const size = impactSize(entry, hit);
-        if (age < PULSE_SECONDS) {
-          const amp = (style.ring === "corners" ? 0.13 : 0.05) * (0.35 + style.character.energy) * size;
-          scale = 1 + amp * spring(age);
+        const hit = lastBoundary(entry, time);
+        if (hit >= 0) {
+          const age = time - entry.bounds[hit];
+          const size = impactSize(entry, hit);
+          if (age < PULSE_SECONDS) {
+            const amp = (style.ring === "corners" ? 0.13 : 0.05) * (0.35 + style.character.energy) * size;
+            scale = 1 + amp * spring(age);
+          }
+          if (age < IMPACT_SECONDS) impact = { segment: hit, phase: age / IMPACT_SECONDS, size, final: hit === n - 1 };
         }
-        if (age < IMPACT_SECONDS) impact = { segment: hit, phase: age / IMPACT_SECONDS, size, final: hit === n - 1 };
+        // afterimages on strong hits (energetic motifs) and on the last note; at most the two newest
+        for (let i = n - 1; i >= 0 && ghosts.length < 2; i--) {
+          const age = time - entry.bounds[i];
+          const final = i === n - 1;
+          if (age < 0 || age > GHOST_SECONDS || (!final && style.character.energy < 0.45)) continue;
+          const u = age / GHOST_SECONDS;
+          ghosts.push({ scale: 1 + easeOutCubic(u) * (final ? 0.8 : 0.35), alpha: (1 - u) * (final ? 0.55 : 0.3) * impactSize(entry, i) });
+        }
       }
-      // afterimages on strong hits (energetic motifs) and on the last note; at most the two newest
-      for (let i = n - 1; i >= 0 && ghosts.length < 2; i--) {
-        const age = time - entry.bounds[i];
-        const final = i === n - 1;
-        if (age < 0 || age > GHOST_SECONDS || (!final && style.character.energy < 0.45)) continue;
-        const u = age / GHOST_SECONDS;
-        ghosts.push({ scale: 1 + easeOutCubic(u) * (final ? 0.8 : 0.35), alpha: (1 - u) * (final ? 0.55 : 0.3) * impactSize(entry, i) });
-      }
+      out.push({
+        partId,
+        motifId: entry.motifId,
+        occurrenceId: entry.occurrenceId,
+        color: style.color,
+        energy: style.character.energy,
+        shape: style.ring,
+        segments: entry.segments,
+        corners: entry.corners,
+        fill,
+        reached,
+        head,
+        scale,
+        impact,
+        ghosts,
+        opacity,
+      });
     }
-    out.push({
-      partId,
-      motifId: entry.motifId,
-      occurrenceId: entry.occurrenceId,
-      color: style.color,
-      energy: style.character.energy,
-      shape: style.ring,
-      segments: entry.segments,
-      corners: entry.corners,
-      fill,
-      reached,
-      head,
-      scale,
-      impact,
-      ghosts,
-      opacity,
-    });
   }
   return out;
 }
 
 /**
- * The occurrence a part shows at `time`: one that is playing beats one that is
- * fading out; among equals the closer match wins.
+ * The occurrences a part shows at `time`: one that is playing beats one that
+ * is fading out; among equals the closer match wins. Kept motifs show one
+ * ring per part. Effect clips pick one per clip, so a part handed from one
+ * clip to the next shows both rings while they cross-fade (their envelopes
+ * hide the earlier one everywhere else); the earlier, yielding clip first,
+ * so the later one draws on top.
  */
-function pickEntry(entries: RingEntry[], time: number, lookBack: number): RingEntry | null {
+function pickEntries(entries: RingEntry[], time: number, lookBack: number): RingEntry[] {
   let lo = 0;
   let hi = entries.length - 1;
   let last = -1;
@@ -506,21 +611,25 @@ function pickEntry(entries: RingEntry[], time: number, lookBack: number): RingEn
       lo = mid + 1;
     } else hi = mid - 1;
   }
-  let best: RingEntry | null = null;
-  let bestPlaying = false;
+  const best = new Map<string, { entry: RingEntry; playing: boolean }>();
   for (let i = last; i >= 0 && entries[i].startTime >= time - lookBack; i--) {
     const e = entries[i];
     if (time >= e.endTime + RING_FADE_OUT) continue;
     const playing = time < e.endTime;
-    if (!best || (playing && !bestPlaying) || (playing === bestPlaying && e.similarity > best.similarity)) {
-      best = e;
-      bestPlaying = playing;
-    }
+    const key = e.envelope ? e.motifId : "";
+    const b = best.get(key);
+    if (!b || (playing && !b.playing) || (playing === b.playing && e.similarity > b.entry.similarity)) best.set(key, { entry: e, playing });
   }
-  return best;
+  const out = [...best.values()].map((b) => b.entry);
+  if (out.length > 1) out.sort((a, b) => (b.envelope?.yieldTo?.length ?? 0) - (a.envelope?.yieldTo?.length ?? 0));
+  return out;
 }
 
 function ringOpacity(entry: RingEntry, time: number, reduced: boolean): number {
+  return baseOpacity(entry, time, reduced) * envelopeAt(entry.envelope, time, reduced);
+}
+
+function baseOpacity(entry: RingEntry, time: number, reduced: boolean): number {
   if (time < entry.startTime) return 0;
   if (reduced) return time < entry.endTime ? 1 : 0;
   if (time >= entry.endTime) return Math.max(0, 1 - (time - entry.endTime) / RING_FADE_OUT);
@@ -543,21 +652,26 @@ export interface MotifKeyItem {
   count: number;
 }
 
-/** The motif key beside the stage: every kept motif, whether it's playing, and how many times it has started. */
+/**
+ * The motif key beside the stage: every kept motif (or effect clip, with a
+ * row for each part override that changes the color or particles), whether
+ * it's playing, and how many times it has started.
+ */
 export function motifKeyAt(index: MotifRingIndex, time: number): MotifKeyItem[] {
+  const rows = new Map<string, { style: ResolvedMotifStyle; statements: Set<string>; active: boolean }>();
+  for (const style of index.styles.values()) if (!rows.has(style.keyId)) rows.set(style.keyId, { style, statements: new Set(), active: false });
+  const used = new Set<string>();
+  for (const e of index.entries) {
+    const row = rows.get(e.style.keyId);
+    if (!row) continue;
+    used.add(e.style.keyId);
+    if (e.startTime <= time && envelopeAt(e.envelope, e.startTime) > 0) row.statements.add(e.statement);
+    if (e.startTime <= time && time < e.endTime && envelopeAt(e.envelope, time, true) > 0) row.active = true;
+  }
   const items: MotifKeyItem[] = [];
-  for (const style of index.styles.values()) {
-    let count = 0;
-    let active = false;
-    for (const [key, group] of index.statements) {
-      if (!key.startsWith(`${style.motifId}:`)) continue;
-      const start = Math.min(...group.map((e) => e.startTime));
-      if (start <= time) count++;
-      if (group.some((e) => e.startTime <= time && time < e.endTime)) active = true;
-    }
-    if (index.entries.some((e) => e.motifId === style.motifId)) {
-      items.push({ motifId: style.motifId, name: style.name, color: style.color, preset: style.preset, active, count });
-    }
+  for (const [keyId, row] of rows) {
+    if (!used.has(keyId)) continue;
+    items.push({ motifId: keyId, name: row.style.name, color: row.style.color, preset: row.style.preset, active: row.active, count: row.statements.size });
   }
   return items;
 }
