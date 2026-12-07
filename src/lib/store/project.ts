@@ -51,6 +51,17 @@ export const DISPLAY_SAVE_DEBOUNCE_MS = 800;
 export const SYNC_SAVE_DEBOUNCE_MS = 400;
 export const STAGE_SAVE_DEBOUNCE_MS = 300;
 
+/**
+ * The seats "Reset" goes back to: the arrangement preset confirmed in setup
+ * (so a String orchestra layout resets to String orchestra), or the default
+ * seating a display starts with when setup hasn't been confirmed.
+ */
+function resetSeats(infoMap: InfoMap, display: DisplaySettings): Record<string, PartPosition> {
+  const base = defaultPositions(infoMap.instruments, display.sections);
+  const layout = display.layout;
+  return layout?.confirmed && layout.preset !== "original" ? arrangementPositions(layout.preset, infoMap.instruments, display.sections, base) : base;
+}
+
 const STAGE_ORDER: ProjectStage[] = ["import", "sync", "customize", "preview", "export"];
 
 interface ProjectState {
@@ -165,6 +176,8 @@ let gesture: { recorded: boolean; base: DisplaySettings | null; future: DisplayS
 export const MERGE_WINDOW_MS = 1000;
 /** the merge key and time of the last display edit */
 let lastMerge: { key: string; at: number } | null = null;
+/** the parts that were shown before a solo, so ending it brings back that set rather than every part */
+let soloRestore: { projectId: string | null; id: string; parts: string[] } | null = null;
 
 function clearHistory() {
   past = [];
@@ -537,7 +550,15 @@ export const useProject = create<ProjectState>((set, get) => {
       editDisplay((s) => {
         if (!s.display || !s.infoMap) return null;
         const only = s.display.visibleParts.length === 1 && s.display.visibleParts[0] === id;
-        return { ...s.display, visibleParts: only ? s.infoMap.instruments.map((i) => i.id) : [id] };
+        if (!only) {
+          soloRestore = { projectId: s.projectId, id, parts: s.display.visibleParts };
+          return { ...s.display, visibleParts: [id] };
+        }
+        const saved = soloRestore && soloRestore.projectId === s.projectId && soloRestore.id === id ? soloRestore.parts : null;
+        soloRestore = null;
+        const ids = new Set(s.infoMap.instruments.map((i) => i.id));
+        const back = saved?.filter((p) => ids.has(p));
+        return { ...s.display, visibleParts: back && back.length > 1 ? back : [...ids] };
       }),
 
     setPartColor: (id, color, opts) =>
@@ -557,7 +578,7 @@ export const useProject = create<ProjectState>((set, get) => {
     setPosition: (id, pos, opts) => editDisplay((s) => (s.display ? { ...s.display, positions: { ...s.display.positions, [id]: pos } } : null), opts),
 
     resetPositions: () =>
-      editDisplay((s) => (s.display && s.infoMap ? { ...s.display, positions: defaultPositions(s.infoMap.instruments, s.display.sections) } : null)),
+      editDisplay((s) => (s.display && s.infoMap ? { ...s.display, positions: resetSeats(s.infoMap, s.display) } : null)),
 
     resetColors: () => editDisplay((s) => (s.display ? { ...s.display, colors: {}, sectionColors: { ...DEFAULT_SECTION_COLORS } } : null)),
 
@@ -569,7 +590,7 @@ export const useProject = create<ProjectState>((set, get) => {
     resetPart: (id) =>
       editDisplay((s) => {
         if (!s.display || !s.infoMap) return null;
-        const seat = defaultPositions(s.infoMap.instruments, s.display.sections)[id];
+        const seat = resetSeats(s.infoMap, s.display)[id];
         const colors = { ...s.display.colors };
         delete colors[id];
         return { ...s.display, colors, positions: seat ? { ...s.display.positions, [id]: seat } : s.display.positions };
