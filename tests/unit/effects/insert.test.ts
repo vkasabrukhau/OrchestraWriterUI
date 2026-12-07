@@ -61,6 +61,14 @@ describe("insertEffect", () => {
     expect(createClip(4, 12)?.effect).toBe("note-rings");
   });
 
+  it("gives a whole-stage effect no parts, and a parts effect the selected part", () => {
+    useEditor.setState({ selectedId: "Vc" });
+    expect(insertEffect("rhythm-line", { at: 0 })).toMatchObject({ effect: "rhythm-line", parts: [], end: { bar: 7, beat: 1 } }) // 8 bars, cut at the end of this 6-bar score;
+    expect(insertEffect("spotlight", { at: 0 })).toMatchObject({ effect: "spotlight", parts: ["Vc"], darkness: 0.6 });
+    expect(insertEffect("pitch-trail", { at: 0 })).toMatchObject({ effect: "pitch-trail", parts: ["Vc"], heads: {} });
+    expect(usePreferences.getState().recentEffects.slice(0, 3)).toEqual(["pitch-trail", "spotlight", "rhythm-line"]);
+  });
+
   it("does nothing without a score", () => {
     useProject.setState({ infoMap: null });
     expect(insertEffect("note-rings", { at: 0 })).toBeNull();

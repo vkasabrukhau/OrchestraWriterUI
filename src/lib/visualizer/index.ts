@@ -7,3 +7,4 @@ export * from "./labels";
 export * from "./motif-rings";
 export * from "./motif-particles";
 export * from "./effect-clips";
+export * from "./effect-layers";

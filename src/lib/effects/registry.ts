@@ -1,4 +1,5 @@
-import { EFFECT_TYPES, newClip, type EffectClip, type EffectType, type ScorePos } from "@/shared/effect-clips";
+import { EFFECT_TYPES, newClip, newEffectClip, type EffectClip, type EffectType, type ScorePos } from "@/shared/effect-clips";
+import type { MotifColorId } from "@/shared/motif-effects";
 
 /**
  * The effect registry (ADR 0029): one entry per effect type a user can put on
@@ -27,6 +28,8 @@ export interface EffectDef {
   /** a clip inserted at a point (not drawn) covers this many bars */
   defaultBars: number;
   create(fields: { id: string; name: string; start: ScorePos; end: ScorePos; parts: string[] }): EffectClip;
+  /** the clip's color on the track; note rings use their own look color instead */
+  trackColor?: MotifColorId;
 }
 
 export const EFFECTS: readonly EffectDef[] = [
@@ -39,6 +42,39 @@ export const EFFECTS: readonly EffectDef[] = [
     target: "parts",
     defaultBars: 4,
     create: newClip,
+  },
+  {
+    type: "spotlight",
+    name: "Spotlight",
+    category: "Stage",
+    description: "Dims the stage around the chosen parts so they stand out. Their glows stay exactly as bright.",
+    keywords: ["focus", "vignette", "dim", "highlight", "listen", "darken"],
+    target: "parts",
+    defaultBars: 4,
+    create: (f) => newEffectClip("spotlight", f),
+    trackColor: "silver",
+  },
+  {
+    type: "rhythm-line",
+    name: "Rhythm line",
+    category: "Stage",
+    description: "A line of particles along the bottom lights up under each part as it starts a note.",
+    keywords: ["beat", "rhythm", "onset", "pulse", "meter", "conductor"],
+    target: "stage",
+    defaultBars: 8,
+    create: (f) => newEffectClip("rhythm-line", f),
+    trackColor: "ice",
+  },
+  {
+    type: "pitch-trail",
+    name: "Pitch trail",
+    category: "Parts",
+    description: "Particles leave each part's glow at a height set by the note, drawing the melody's shape.",
+    keywords: ["melody", "contour", "pitch", "trail", "line", "high", "low"],
+    target: "parts",
+    defaultBars: 4,
+    create: (f) => newEffectClip("pitch-trail", f),
+    trackColor: "rose",
   },
 ];
 

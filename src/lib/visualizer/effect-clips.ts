@@ -2,7 +2,7 @@ import type { InfoMap, Instrument } from "@/shared/info-map";
 import type { MotifMap } from "@/shared/motifs";
 import type { DisplaySettings } from "@/shared/project-file";
 import { DEFAULT_MOTIF_EFFECTS, MOTIF_COLOR_IDS, MOTIF_COLORS, type MotifParticlePreset } from "@/shared/motif-effects";
-import { clipSpan, partLook, type ClipLook, type EffectClip } from "@/shared/effect-clips";
+import { clipSpan, isNoteRings, partLook, type ClipLook, type EffectClip, type NoteRingsClip } from "@/shared/effect-clips";
 import {
   addRingEntry,
   autoEffect,
@@ -102,7 +102,7 @@ const fullFrom = (c: ClipEdge) => Math.min(c.end, c.start + c.fadeIn);
 const fullUntil = (c: ClipEdge) => Math.max(fullFrom(c), c.end - c.fadeOut);
 
 /** A clip's look with every auto decided, from the character of the notes inside it. */
-function resolveLook(clip: EffectClip, look: ClipLook, character: MotifCharacter, preset: MotifParticlePreset, colorIndex: number, keyId: string, name: string): ResolvedMotifStyle {
+function resolveLook(clip: NoteRingsClip, look: ClipLook, character: MotifCharacter, preset: MotifParticlePreset, colorIndex: number, keyId: string, name: string): ResolvedMotifStyle {
   const colorId = look.color ?? MOTIF_COLOR_IDS[colorIndex % MOTIF_COLOR_IDS.length];
   return {
     motifId: clip.id,
@@ -135,7 +135,9 @@ export function buildClipRingIndex(infoMap: InfoMap, clips: EffectClip[] | null 
   };
 
   // auto colors and particles follow the clips' order on the track, so neighbouring clips differ
+  // only note-rings clips draw rings; other effect types layer on their own (effect-layers.ts)
   const live = clips
+    .filter(isNoteRings)
     .map((clip, order) => ({ clip, order, span: clipSpan(infoMap, clip) }))
     .filter(({ clip, span }) => clip.enabled && clip.parts.length > 0 && span.end > span.start);
   const byTime = [...live].sort((a, b) => a.span.start - b.span.start || a.order - b.order);

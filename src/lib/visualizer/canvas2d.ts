@@ -3,6 +3,7 @@ import { CONDUCTOR } from "./seating";
 import { easeOutCubic, edgePoints, unitPoint } from "./motif-rings";
 import type { MotifParticle } from "./motif-particles";
 import type { GlowRenderer, GlowSprite, MotifRingSprite, RenderScene } from "./renderer";
+import type { SpotlightFrame } from "./effect-layers";
 
 /**
  * Canvas 2D implementation: additive radial gradients drawn at quarter
@@ -107,6 +108,9 @@ export class Canvas2DGlowRenderer implements GlowRenderer {
   private ctx: CanvasRenderingContext2D | null = null;
   private low: HTMLCanvasElement | null = null;
   private lowCtx: CanvasRenderingContext2D | null = null;
+  /** spotlight mask, same low resolution as the glows (its edges are soft anyway) */
+  private shade: HTMLCanvasElement | null = null;
+  private shadeCtx: CanvasRenderingContext2D | null = null;
   private w = 1;
   private h = 1;
   private dpr = 1;
@@ -124,6 +128,8 @@ export class Canvas2DGlowRenderer implements GlowRenderer {
     this.ctx = canvas.getContext("2d", { alpha: false });
     this.low = document.createElement("canvas");
     this.lowCtx = this.low.getContext("2d");
+    this.shade = document.createElement("canvas");
+    this.shadeCtx = this.shade.getContext("2d");
     this.palette = resolveStagePalette();
   }
 
@@ -136,6 +142,10 @@ export class Canvas2DGlowRenderer implements GlowRenderer {
     this.canvas.height = Math.floor(this.h * this.dpr);
     this.low.width = Math.max(1, Math.floor(this.w * this.downscale));
     this.low.height = Math.max(1, Math.floor(this.h * this.downscale));
+    if (this.shade) {
+      this.shade.width = this.low.width;
+      this.shade.height = this.low.height;
+    }
     // tokens can change with the theme; Stage calls resize when html[data-theme] flips
     this.palette = resolveStagePalette();
     this.bg = null;
@@ -165,6 +175,9 @@ export class Canvas2DGlowRenderer implements GlowRenderer {
     ctx.fillRect(0, 0, w, h);
 
     if (scene.showSeating) this.drawSeating(ctx);
+
+    // spotlight clips darken the background only; the glows draw on top unchanged
+    if (scene.spotlights) for (const spot of scene.spotlights) this.drawSpotlight(ctx, spot);
 
     // glows at low resolution, additive
     const lw = this.low.width;
@@ -205,6 +218,7 @@ export class Canvas2DGlowRenderer implements GlowRenderer {
       for (const ring of scene.motifRings) this.drawMotifRing(ctx, ring, scene.glowScale);
     }
     if (scene.motifParticles) this.drawMotifParticles(ctx, scene.motifParticles);
+    if (scene.effectParticles) this.drawMotifParticles(ctx, scene.effectParticles);
 
     // vignette
     if (!this.vignette) {
@@ -216,10 +230,45 @@ export class Canvas2DGlowRenderer implements GlowRenderer {
     ctx.fillStyle = this.vignette;
     ctx.fillRect(0, 0, w, h);
 
-    if (scene.showConductor) this.drawConductor(ctx);
+    const conductor = 1 - Math.max(0, Math.min(1, scene.conductorFade ?? 0));
+    if (scene.showConductor && conductor > 0.01) this.drawConductor(ctx, conductor);
+  }
+
+  /** One spotlight layer: the stage darkened by `alpha`, with feathered openings at its parts. */
+  private drawSpotlight(ctx: CanvasRenderingContext2D, spot: SpotlightFrame) {
+    const shade = this.shadeCtx;
+    if (!shade || !this.shade || spot.alpha <= 0) return;
+    const sw = this.shade.width;
+    const sh = this.shade.height;
+    shade.setTransform(1, 0, 0, 1, 0, 0);
+    shade.globalCompositeOperation = "source-over";
+    shade.clearRect(0, 0, sw, sh);
+    shade.fillStyle = "#020305";
+    shade.fillRect(0, 0, sw, sh);
+    shade.globalCompositeOperation = "destination-out";
+    for (const hole of spot.holes) {
+      const x = hole.x * sw;
+      const y = hole.y * sh;
+      const r = Math.max(1, hole.r * sw);
+      const g = shade.createRadialGradient(x, y, r * 0.25, x, y, r);
+      g.addColorStop(0, "rgba(0,0,0,1)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      shade.fillStyle = g;
+      shade.beginPath();
+      shade.arc(x, y, r, 0, Math.PI * 2);
+      shade.fill();
+    }
+    shade.globalCompositeOperation = "source-over";
+    ctx.save();
+    ctx.globalAlpha = spot.alpha;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(this.shade, 0, 0, this.w, this.h);
+    ctx.restore();
   }
 
   destroy() {
+    this.shade = null;
+    this.shadeCtx = null;
     this.canvas = null;
     this.ctx = null;
     this.low = null;
@@ -439,12 +488,13 @@ export class Canvas2DGlowRenderer implements GlowRenderer {
     ctx.restore();
   }
 
-  private drawConductor(ctx: CanvasRenderingContext2D) {
+  private drawConductor(ctx: CanvasRenderingContext2D, opacity = 1) {
     const { w, h } = this;
     const x = CONDUCTOR.x * w;
     const y = CONDUCTOR.y * h;
     const r = Math.max(6, Math.min(w, h) * 0.018);
     ctx.save();
+    ctx.globalAlpha = opacity;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fillStyle = "rgba(255,255,255,0.08)";

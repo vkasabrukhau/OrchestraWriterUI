@@ -23,6 +23,7 @@ import { PanelHeader, ToolButton } from "@/components/editor/parts";
 import { Splitter } from "@/components/ui/Splitter";
 import { InstrumentsPanel } from "./InstrumentsPanel";
 import { Inspector } from "./Inspector";
+import { TrailHeadHandles } from "./TrailHeadHandles";
 
 export { PALETTES } from "./palettes";
 
@@ -227,6 +228,7 @@ function StageArea({
               // paused, every glow is lit for placing parts; motif rings show only while playing
               motifs={motifs}
               motifEffects={playing}
+              overlay={<TrailHeadHandles infoMap={infoMap} display={display} />}
               ariaLabel="Orchestra stage. Click a glow to select it, drag to move it; with the stage focused, arrow keys nudge the selected part."
               className="shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
             />

@@ -7,7 +7,7 @@ import { DEFAULT_SECTION_COLORS } from "@/shared/sections";
 import type { SyncState } from "@/shared/sync";
 import type { MotifMap } from "@/shared/motifs";
 import { Client, putToS3, setupDatabase, signUp, teardown, TINY_MUSICXML, upload, waitForJob } from "./helpers";
-import { newClip } from "@/shared/effect-clips";
+import { newClip, newEffectClip } from "@/shared/effect-clips";
 
 beforeAll(setupDatabase);
 afterAll(teardown);
@@ -328,6 +328,18 @@ describe("audio, sync and display", () => {
     for (const bad of [{ ...DISPLAY, motifMode: "sometimes" }, { ...DISPLAY, effectClips: [{ ...clip, look: { color: "#ff0000" } }] }, { ...DISPLAY, effectClips: {} }]) {
       expect((await client.put(`/api/projects/${project.id}/display`, bad)).status).toBe(400);
     }
+    // spotlight, rhythm line and pitch trail clips (ADR 0030)
+    const span = { start: { bar: 1, beat: 1 }, end: { bar: 3, beat: 1 } };
+    const newTypes = [
+      newEffectClip("spotlight", { id: "s1", name: "Spot", ...span, parts: ["P1"] }),
+      newEffectClip("rhythm-line", { id: "r1", name: "Line", ...span, parts: [] }),
+      { ...newEffectClip("pitch-trail", { id: "t1", name: "Trail", ...span, parts: ["P1"] }), heads: { P1: { dx: 0.1, dy: -0.05 } } },
+    ];
+    const withNewTypes = await client.put<{ project: ProjectDto }>(`/api/projects/${project.id}/display`, { ...DISPLAY, motifMode: "clips", effectClips: newTypes });
+    expect(withNewTypes.status).toBe(200);
+    expect(withNewTypes.body.project.display?.effectClips).toEqual(newTypes);
+    expect((await client.put(`/api/projects/${project.id}/display`, { ...DISPLAY, effectClips: [{ ...newTypes[1], accent: "loud" }] })).status).toBe(400);
+    await client.put(`/api/projects/${project.id}/display`, DISPLAY);
     for (const bad of [{ ...DISPLAY, glowScale: 3 }, { ...DISPLAY, positions: [] }, { ...DISPLAY, sections: { P1: "Choir" } }, { ...DISPLAY, showMotifs: "yes" }]) {
       expect((await client.put(`/api/projects/${project.id}/display`, bad)).status).toBe(400);
     }

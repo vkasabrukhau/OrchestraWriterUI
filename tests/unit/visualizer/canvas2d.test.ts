@@ -159,3 +159,32 @@ describe("motif rings and particles", () => {
     expect(render({})).toHaveLength(0);
   });
 });
+
+describe("effect layers (ADR 0030)", () => {
+  function renderLogged(extra: Partial<RenderScene>) {
+    const { canvas, made } = stubDom({});
+    const r = new Canvas2DGlowRenderer();
+    r.mount(canvas() as never);
+    r.resize(1280, 720, 1);
+    const main = made[0];
+    const draws: Array<{ op: unknown; alpha: unknown }> = [];
+    main.ctx.drawImage = () => draws.push({ op: main.ctx.globalCompositeOperation, alpha: main.ctx.globalAlpha });
+    r.render({ ...scene, showSeating: false, ...extra });
+    return { draws, strokes: main.strokes, shade: made[2] };
+  }
+
+  it("darkens the background before the glows are composited", () => {
+    const { draws, shade } = renderLogged({ spotlights: [{ alpha: 0.6, holes: [{ x: 0.3, y: 0.6, r: 0.1 }] }] });
+    expect(draws[0]).toEqual({ op: "source-over", alpha: 0.6 });
+    expect(draws.slice(1).some((d) => d.op === "screen")).toBe(true);
+    // one feathered opening cut from the shade
+    expect(shade.gradients).toHaveLength(1);
+  });
+
+  it("fades the conductor point out under a rhythm line", () => {
+    const shown = renderLogged({ showConductor: true });
+    const replaced = renderLogged({ showConductor: true, conductorFade: 1 });
+    expect(shown.strokes.length).toBe(1);
+    expect(replaced.strokes.length).toBe(0);
+  });
+});

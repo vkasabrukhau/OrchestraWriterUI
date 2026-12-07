@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newClip, type EffectClip } from "@/shared/effect-clips";
+import { newClip, type NoteRingsClip } from "@/shared/effect-clips";
 import { emptyMotifMap } from "@/shared/motifs";
 import { MOTIF_COLORS } from "@/shared/motif-effects";
 import {
@@ -26,7 +26,7 @@ const infoMap = makeInfoMap([
   { id: "vc", notes: run(8, 8, 0.5, 48) },
 ]);
 
-function clip(fields: Partial<EffectClip> & { id: string }): EffectClip {
+function clip(fields: Partial<NoteRingsClip> & { id: string }): NoteRingsClip {
   return {
     ...newClip({ id: fields.id, name: fields.name ?? fields.id, start: { bar: 1, beat: 1 }, end: { bar: 5, beat: 1 }, parts: ["vln"] }),
     ...fields,

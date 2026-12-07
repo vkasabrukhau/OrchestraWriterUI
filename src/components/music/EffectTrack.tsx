@@ -207,7 +207,7 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
         const x = span.start * pxPerSec;
         const w = Math.max(6, (span.end - span.start) * pxPerSec);
         const sel = c.id === selectedId;
-        const hue = MOTIF_COLORS[c.look.color ?? MOTIF_COLOR_IDS[i % MOTIF_COLOR_IDS.length]];
+        const hue = MOTIF_COLORS[c.effect === "note-rings" ? (c.look.color ?? MOTIF_COLOR_IDS[i % MOTIF_COLOR_IDS.length]) : (effectDef(c.effect).trackColor ?? "silver")];
         const row = layout.rowOf.get(c.id) ?? 0;
         const top = PAD + (layout.count - 1 - row) * (ROW_H + ROW_GAP);
         const fadeIn = Math.min(w, c.fadeIn * pxPerSec);
@@ -217,7 +217,7 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
             key={c.id}
             role="option"
             aria-selected={sel}
-            aria-label={`${c.name}${c.enabled ? "" : " (muted)"}, ${c.parts.length} ${c.parts.length === 1 ? "part" : "parts"}`}
+            aria-label={`${c.name}${c.enabled ? "" : " (muted)"}, ${effectDef(c.effect).name}, ${effectDef(c.effect).target === "stage" ? "whole stage" : `${c.parts.length} ${c.parts.length === 1 ? "part" : "parts"}`}`}
             title={`${c.name} · bar ${c.start.bar} beat ${c.start.beat} to bar ${c.end.bar} beat ${c.end.beat}`}
             onPointerDown={(e) => onClipDown(e, c)}
             className={cx(

@@ -8,6 +8,7 @@ import {
   unpackProjectFile,
 } from "@/lib/export/project-file";
 import { PROJECT_FILE_VERSION, type DisplaySettings } from "@/shared/project-file";
+import { newEffectClip, type PitchTrailClip } from "@/shared/effect-clips";
 import { emptyMotifMap, type MotifMap } from "@/shared/motifs";
 import type { InfoMap } from "@/shared/info-map";
 import type { SyncState } from "@/shared/sync";
@@ -209,6 +210,20 @@ describe("project file (.ovproj)", () => {
     expect(out.version).toBe(PROJECT_FILE_VERSION);
     expect(out.motifs).toBeNull();
     expect(out.display).toEqual(display);
+  });
+
+  it("opens a version 2 file, and round-trips the version 3 effect types", () => {
+    const clips = [
+      newEffectClip("spotlight", { id: "s", name: "Spot", start: { bar: 1, beat: 1 }, end: { bar: 2, beat: 1 }, parts: ["a"] }),
+      newEffectClip("rhythm-line", { id: "r", name: "Line", start: { bar: 1, beat: 1 }, end: { bar: 2, beat: 1 }, parts: [] }),
+      { ...(newEffectClip("pitch-trail", { id: "t", name: "Trail", start: { bar: 1, beat: 1 }, end: { bar: 2, beat: 1 }, parts: ["a"] }) as PitchTrailClip), heads: { a: { dx: 0.1, dy: -0.05 } } },
+    ];
+    const v2 = { ...buildProjectFile({ sync, display, scoreFilename: "a.musicxml", audioSource: "generated" }), version: 2 };
+    expect(migrateProjectFile(v2).version).toBe(3);
+    const withClips = { ...display, motifMode: "clips" as const, effectClips: clips };
+    const project = buildProjectFile({ sync: null, display: withClips, scoreFilename: "a.musicxml", audioSource: "generated" });
+    const out = unpackProjectFile(packProjectFile({ project, scoreBytes, scoreFilename: "a.musicxml" }));
+    expect(out.project.display.effectClips).toEqual(clips);
   });
 
   it("explains damaged motifs", () => {

@@ -9,8 +9,8 @@
  * `display.motifMode` is "clips". Times are score positions (bar + beat), so
  * clips stay on the music when the sync changes.
  *
- * `effect` names the effect type, so the timeline (a teammate's work in
- * progress) can host other effects later without a new storage format.
+ * `effect` names the effect type and picks the clip's own settings: note
+ * rings (ADR 0028), spotlight, rhythm line and pitch trail (ADR 0030).
  */
 import {
   MOTIF_BEAMS,
@@ -24,7 +24,7 @@ import {
 } from "./motif-effects";
 import type { InfoMap } from "./info-map";
 
-export const EFFECT_TYPES = ["note-rings"] as const;
+export const EFFECT_TYPES = ["note-rings", "spotlight", "rhythm-line", "pitch-trail"] as const;
 export type EffectType = (typeof EFFECT_TYPES)[number];
 
 /** How many recently inserted effect types a profile remembers (ADR 0029). */
@@ -65,7 +65,8 @@ export interface ClipPhrasing {
   maxNotes: number;
 }
 
-export interface EffectClip {
+/** Fields every effect clip has, whatever its type. */
+export interface ClipBase {
   id: string;
   effect: EffectType;
   /** shown in the stage key */
@@ -80,6 +81,11 @@ export interface EffectClip {
   /** score seconds; 0 = hard cut */
   fadeIn: number;
   fadeOut: number;
+}
+
+/** Motif rings and particles tracing what the clip's parts play (ADR 0028). */
+export interface NoteRingsClip extends ClipBase {
+  effect: "note-rings";
   phrasing: ClipPhrasing;
   /** particles dim inside other playing parts' glows */
   fadeOverGlows: boolean;
@@ -90,6 +96,64 @@ export interface EffectClip {
   partLooks: Record<string, ClipLook>;
 }
 
+/** Dims the stage background except around the clip's parts (ADR 0030). Glows are untouched. */
+export interface SpotlightClip extends ClipBase {
+  effect: "spotlight";
+  /** how dark the background gets, 0–0.9 */
+  darkness: number;
+  /** radius of the soft opening around each part, as a fraction of stage width */
+  feather: number;
+}
+
+/** A line of particles along the bottom of the stage that light up at note starts (ADR 0030). */
+export interface RhythmLineClip extends ClipBase {
+  effect: "rhythm-line";
+  /** beat: a stronger beat spreads the flash wider; even: every note start spreads the same */
+  accent: RhythmAccent;
+  /** only particles answering a note start are drawn */
+  hideResting: boolean;
+}
+
+/** One part's dragged trail head, in stage units relative to its glow. */
+export interface TrailOffset {
+  dx: number;
+  dy: number;
+}
+
+/** Particles leave each part's glow at a height set by the note and drift away (ADR 0030). */
+export interface PitchTrailClip extends ClipBase {
+  effect: "pitch-trail";
+  /** degrees the trail drifts toward: 0 right, 90 up */
+  angle: number;
+  /** default head for every part: distance (fraction of stage width) and direction (degrees) from the glow */
+  head: { distance: number; direction: number };
+  /** per part id: a head the user dragged; wins over `head` */
+  heads: Record<string, TrailOffset>;
+  /** seconds of melody the trail shows */
+  length: number;
+  /** part: the part's own lowest to highest note; fixed: C2–C7 for every part */
+  range: PitchRange;
+}
+
+export type EffectClip = NoteRingsClip | SpotlightClip | RhythmLineClip | PitchTrailClip;
+
+export const RHYTHM_ACCENTS = ["beat", "even"] as const;
+export type RhythmAccent = (typeof RHYTHM_ACCENTS)[number];
+export const PITCH_RANGES = ["part", "fixed"] as const;
+export type PitchRange = (typeof PITCH_RANGES)[number];
+
+export const DARKNESS_RANGE = { min: 0, max: 0.9 } as const;
+export const FEATHER_RANGE = { min: 0.04, max: 0.2 } as const;
+export const TRAIL_LENGTH_RANGE = { min: 1, max: 4 } as const;
+export const HEAD_DISTANCE_RANGE = { min: 0, max: 0.2 } as const;
+/** a dragged head stays within this many stage units of its glow */
+export const HEAD_OFFSET_LIMIT = 1;
+
+export const isNoteRings = (c: EffectClip): c is NoteRingsClip => c.effect === "note-rings";
+export const isSpotlight = (c: EffectClip): c is SpotlightClip => c.effect === "spotlight";
+export const isRhythmLine = (c: EffectClip): c is RhythmLineClip => c.effect === "rhythm-line";
+export const isPitchTrail = (c: EffectClip): c is PitchTrailClip => c.effect === "pitch-trail";
+
 export const DEFAULT_PHRASING: ClipPhrasing = { gap: 0.5, maxNotes: 12 };
 export const PHRASE_GAP_RANGE = { min: 0.1, max: 3 } as const;
 export const PHRASE_NOTES_RANGE = { min: 2, max: 32 } as const;
@@ -99,8 +163,10 @@ export const MAX_CLIPS = 200;
 export const MAX_CLIP_PARTS = 64;
 export const MAX_CLIP_NAME = 60;
 
-/** A new clip with every look on auto. */
-export function newClip(fields: { id: string; name: string; start: ScorePos; end: ScorePos; parts: string[] }): EffectClip {
+export type NewClipFields = { id: string; name: string; start: ScorePos; end: ScorePos; parts: string[] };
+
+/** A new note-rings clip with every look on auto. */
+export function newClip(fields: NewClipFields): NoteRingsClip {
   return {
     ...fields,
     effect: "note-rings",
@@ -113,6 +179,21 @@ export function newClip(fields: { id: string; name: string; start: ScorePos; end
     look: {},
     partLooks: {},
   };
+}
+
+/** A new clip of any type with that type's defaults. */
+export function newEffectClip(type: EffectType, fields: NewClipFields): EffectClip {
+  const base = { ...fields, enabled: true, fadeIn: 0, fadeOut: 0 };
+  switch (type) {
+    case "note-rings":
+      return newClip(fields);
+    case "spotlight":
+      return { ...base, effect: "spotlight", darkness: 0.6, feather: 0.1, fadeIn: 0.6, fadeOut: 0.6 };
+    case "rhythm-line":
+      return { ...base, effect: "rhythm-line", parts: [], accent: "beat", hideResting: false };
+    case "pitch-trail":
+      return { ...base, effect: "pitch-trail", angle: 0, head: { distance: 0.035, direction: 0 }, heads: {}, length: 2.5, range: "part" };
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -163,7 +244,7 @@ export function clipSpan(infoMap: Pick<InfoMap, "measures" | "duration" | "timeS
 }
 
 /** The look a part gets in a clip: its override, then the clip's look. */
-export function partLook(clip: EffectClip, partId: string): ClipLook {
+export function partLook(clip: NoteRingsClip, partId: string): ClipLook {
   const own = clip.partLooks[partId];
   if (!own) return clip.look;
   const out: ClipLook = { ...clip.look };
@@ -171,12 +252,19 @@ export function partLook(clip: EffectClip, partId: string): ClipLook {
   return out;
 }
 
-/** Drop parts the score no longer has (from `parts` and `partLooks`). */
+/** Drop parts the score no longer has (from `parts`, and from `partLooks` or `heads`). */
 export function pruneClipParts(clips: EffectClip[], partIds: Set<string>): EffectClip[] {
   return clips.map((c) => {
     const parts = c.parts.filter((p) => partIds.has(p));
-    const looks = Object.entries(c.partLooks).filter(([p]) => partIds.has(p));
-    return parts.length === c.parts.length && looks.length === Object.keys(c.partLooks).length ? c : { ...c, parts, partLooks: Object.fromEntries(looks) };
+    if (isNoteRings(c)) {
+      const looks = Object.entries(c.partLooks).filter(([p]) => partIds.has(p));
+      return parts.length === c.parts.length && looks.length === Object.keys(c.partLooks).length ? c : { ...c, parts, partLooks: Object.fromEntries(looks) };
+    }
+    if (isPitchTrail(c)) {
+      const heads = Object.entries(c.heads).filter(([p]) => partIds.has(p));
+      return parts.length === c.parts.length && heads.length === Object.keys(c.heads).length ? c : { ...c, parts, heads: Object.fromEntries(heads) };
+    }
+    return parts.length === c.parts.length ? c : { ...c, parts };
   });
 }
 
@@ -229,21 +317,24 @@ function parseLook(value: unknown, field: string): ClipLook {
   return look;
 }
 
+function parseOffset(value: unknown, field: string): TrailOffset {
+  if (!isObject(value)) throw new EffectClipsShapeError(`${field} must be an object`);
+  const lim = { min: -HEAD_OFFSET_LIMIT, max: HEAD_OFFSET_LIMIT };
+  return { dx: clampTo(finite(value.dx, `${field}.dx`), lim), dy: clampTo(finite(value.dy, `${field}.dy`), lim) };
+}
+
+/** Degrees folded into 0–360. */
+const wrapDegrees = (v: number) => ((v % 360) + 360) % 360;
+
 function parseClip(value: unknown, field: string): EffectClip {
   if (!isObject(value)) throw new EffectClipsShapeError(`${field} must be an object`);
   if (typeof value.id !== "string" || value.id === "" || value.id.length > 64) throw new EffectClipsShapeError(`${field}.id must be a short string`);
   if (typeof value.name !== "string") throw new EffectClipsShapeError(`${field}.name must be a string`);
   if (!Array.isArray(value.parts) || !value.parts.every((p) => typeof p === "string")) throw new EffectClipsShapeError(`${field}.parts must be an array of part ids`);
   if (value.parts.length > MAX_CLIP_PARTS) throw new EffectClipsShapeError(`${field}.parts can hold at most ${MAX_CLIP_PARTS} parts`);
-  const phrasing = value.phrasing;
-  if (!isObject(phrasing)) throw new EffectClipsShapeError(`${field}.phrasing must be an object`);
-  if (!isObject(value.partLooks)) throw new EffectClipsShapeError(`${field}.partLooks must be an object`);
-  const partLooks: Record<string, ClipLook> = {};
-  for (const [id, look] of Object.entries(value.partLooks)) partLooks[id] = parseLook(look, `${field}.partLooks.${id}`);
-  if (Object.keys(partLooks).length > MAX_CLIP_PARTS) throw new EffectClipsShapeError(`${field}.partLooks can hold at most ${MAX_CLIP_PARTS} parts`);
-  return {
+  const effect = oneOf(value.effect, EFFECT_TYPES, `${field}.effect`);
+  const base = {
     id: value.id,
-    effect: oneOf(value.effect, EFFECT_TYPES, `${field}.effect`),
     name: value.name.trim().slice(0, MAX_CLIP_NAME),
     enabled: bool(value.enabled, `${field}.enabled`),
     start: parsePos(value.start, `${field}.start`),
@@ -251,15 +342,64 @@ function parseClip(value: unknown, field: string): EffectClip {
     parts: [...new Set(value.parts as string[])],
     fadeIn: clampTo(finite(value.fadeIn, `${field}.fadeIn`), FADE_RANGE),
     fadeOut: clampTo(finite(value.fadeOut, `${field}.fadeOut`), FADE_RANGE),
-    phrasing: {
-      gap: clampTo(finite(phrasing.gap, `${field}.phrasing.gap`), PHRASE_GAP_RANGE),
-      maxNotes: Math.round(clampTo(finite(phrasing.maxNotes, `${field}.phrasing.maxNotes`), PHRASE_NOTES_RANGE)),
-    },
-    fadeOverGlows: bool(value.fadeOverGlows, `${field}.fadeOverGlows`),
-    meetOnDoublings: bool(value.meetOnDoublings, `${field}.meetOnDoublings`),
-    look: parseLook(value.look, `${field}.look`),
-    partLooks,
   };
+  switch (effect) {
+    case "note-rings": {
+      const phrasing = value.phrasing;
+      if (!isObject(phrasing)) throw new EffectClipsShapeError(`${field}.phrasing must be an object`);
+      if (!isObject(value.partLooks)) throw new EffectClipsShapeError(`${field}.partLooks must be an object`);
+      const partLooks: Record<string, ClipLook> = {};
+      for (const [id, look] of Object.entries(value.partLooks)) partLooks[id] = parseLook(look, `${field}.partLooks.${id}`);
+      if (Object.keys(partLooks).length > MAX_CLIP_PARTS) throw new EffectClipsShapeError(`${field}.partLooks can hold at most ${MAX_CLIP_PARTS} parts`);
+      return {
+        ...base,
+        effect,
+        phrasing: {
+          gap: clampTo(finite(phrasing.gap, `${field}.phrasing.gap`), PHRASE_GAP_RANGE),
+          maxNotes: Math.round(clampTo(finite(phrasing.maxNotes, `${field}.phrasing.maxNotes`), PHRASE_NOTES_RANGE)),
+        },
+        fadeOverGlows: bool(value.fadeOverGlows, `${field}.fadeOverGlows`),
+        meetOnDoublings: bool(value.meetOnDoublings, `${field}.meetOnDoublings`),
+        look: parseLook(value.look, `${field}.look`),
+        partLooks,
+      };
+    }
+    case "spotlight":
+      return {
+        ...base,
+        effect,
+        darkness: clampTo(finite(value.darkness, `${field}.darkness`), DARKNESS_RANGE),
+        feather: clampTo(finite(value.feather, `${field}.feather`), FEATHER_RANGE),
+      };
+    case "rhythm-line":
+      return {
+        ...base,
+        effect,
+        parts: [],
+        accent: oneOf(value.accent, RHYTHM_ACCENTS, `${field}.accent`),
+        hideResting: bool(value.hideResting, `${field}.hideResting`),
+      };
+    case "pitch-trail": {
+      const head = value.head;
+      if (!isObject(head)) throw new EffectClipsShapeError(`${field}.head must be an object`);
+      if (!isObject(value.heads)) throw new EffectClipsShapeError(`${field}.heads must be an object`);
+      const heads: Record<string, TrailOffset> = {};
+      for (const [id, off] of Object.entries(value.heads)) heads[id] = parseOffset(off, `${field}.heads.${id}`);
+      if (Object.keys(heads).length > MAX_CLIP_PARTS) throw new EffectClipsShapeError(`${field}.heads can hold at most ${MAX_CLIP_PARTS} parts`);
+      return {
+        ...base,
+        effect,
+        angle: wrapDegrees(finite(value.angle, `${field}.angle`)),
+        head: {
+          distance: clampTo(finite(head.distance, `${field}.head.distance`), HEAD_DISTANCE_RANGE),
+          direction: wrapDegrees(finite(head.direction, `${field}.head.direction`)),
+        },
+        heads,
+        length: clampTo(finite(value.length, `${field}.length`), TRAIL_LENGTH_RANGE),
+        range: oneOf(value.range, PITCH_RANGES, `${field}.range`),
+      };
+    }
+  }
 }
 
 /**

@@ -12,9 +12,14 @@ import {
   PHRASE_NOTES_RANGE,
   beatsPerBar,
   clipSpan,
+  isNoteRings,
   type ClipLook,
   type EffectClip,
+  type NoteRingsClip,
+  type PitchTrailClip,
+  type RhythmLineClip,
   type ScorePos,
+  type SpotlightClip,
 } from "@/shared/effect-clips";
 import {
   MOTIF_COLOR_IDS,
@@ -37,13 +42,17 @@ import { MotifGlyph } from "@/components/visualizer/MotifKey";
 import { barNumber } from "@/components/music/bars";
 import { EditorButton, FieldBox, PropLabel, PropSection, bareInput } from "@/components/editor/parts";
 import { EffectLibrary } from "./EffectLibrary";
+import { EffectIcon } from "@/components/effects/EffectIcon";
+import { effectDef } from "@/lib/effects/registry";
+import { PitchTrailSettings, RhythmLineSettings, SpotlightSettings } from "./ClipTypeSettings";
 
 /**
- * The Effects tab of the properties panel (ADR 0028): choose whether the
- * motif effect follows kept motifs (automatic) or effect clips, list the
- * clips, and edit the selected one: its span, parts, edge fades, phrasing,
- * look, and per-part overrides. Clips are drawn and moved on the effects
- * track above the part lanes.
+ * The Effects tab of the properties panel (ADR 0028–0030): choose whether
+ * the motif effect follows kept motifs (automatic) or effect clips, list the
+ * clips, and edit the selected one: its span, parts and edge fades, then its
+ * type's own settings (note rings: phrasing, look and per-part overrides;
+ * spotlight, rhythm line, pitch trail: ClipTypeSettings). Clips are drawn and
+ * moved on the effects track above the part lanes.
  */
 export function EffectsPanel({ infoMap }: { infoMap: InfoMap }) {
   const display = useProject((s) => s.display);
@@ -59,7 +68,7 @@ export function EffectsPanel({ infoMap }: { infoMap: InfoMap }) {
   return (
     <div role="group" aria-label="Effects">
       <p className="border-b border-line px-4 py-3 text-[11.5px] leading-relaxed text-ink-3">
-        The motif effect draws a ring that fills note by note around a part&rsquo;s glow, with particles on each note. It never changes a glow&rsquo;s brightness or color.
+        Effects draw around the glows: note rings, a spotlight, a rhythm line or pitch trails. They never change a glow&rsquo;s brightness or color.
       </p>
 
       <PropSection title="Add an effect" labelledBy="effects-library-title" detail={selected ? <button type="button" className="underline-offset-2 hover:underline" onClick={() => setLibraryOpen((o) => !o)} aria-expanded={libraryOpen}>{libraryOpen ? "Hide" : "Show"}</button> : undefined}>
@@ -80,8 +89,8 @@ export function EffectsPanel({ infoMap }: { infoMap: InfoMap }) {
         />
         <p className="text-[10.5px] leading-relaxed text-ink-3">
           {mode === "auto"
-            ? "Shows wherever a kept motif plays (Motifs tab). Switch to effect clips to choose the bars and parts yourself."
-            : "Shows only inside effect clips, for the parts each clip lists. Drag on the Effects row of the part lanes to add one."}
+            ? "Note rings show wherever a kept motif plays (Motifs tab). Switch to effect clips to place effects yourself; the spotlight, rhythm line and pitch trail show only as clips."
+            : "Effects show only inside effect clips. Drag on the Effects row of the part lanes to add one."}
         </p>
       </PropSection>
 
@@ -106,7 +115,7 @@ export function EffectsPanel({ infoMap }: { infoMap: InfoMap }) {
                     className={cx("flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-1.5 py-1.5 text-left hover:bg-paper-3", sel && "bg-paper-2 ring-1 ring-line-strong", !c.enabled && "opacity-55")}
                   >
                     <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] bg-stage" aria-hidden>
-                      {look ? <MotifGlyph preset={look.preset} color={look.color} size={12} /> : null}
+                      {c.effect !== "note-rings" ? <EffectIcon type={c.effect} size={18} /> : look ? <MotifGlyph preset={look.preset} color={look.color} size={12} /> : null}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[12px] font-semibold text-ink">
@@ -114,7 +123,7 @@ export function EffectsPanel({ infoMap }: { infoMap: InfoMap }) {
                         {!c.enabled && <span className="ml-1.5 text-[10px] font-medium text-ink-3">Muted</span>}
                       </span>
                       <span className="tnum block truncate text-[10.5px] text-ink-3">
-                        {posText(infoMap, c.start)} → {posText(infoMap, c.end)} · {c.parts.length} {c.parts.length === 1 ? "part" : "parts"}
+                        {posText(infoMap, c.start)} → {posText(infoMap, c.end)} · {effectDef(c.effect).name} · {effectDef(c.effect).target === "stage" ? "whole stage" : `${c.parts.length} ${c.parts.length === 1 ? "part" : "parts"}`}
                       </span>
                     </span>
                   </button>
@@ -123,7 +132,7 @@ export function EffectsPanel({ infoMap }: { infoMap: InfoMap }) {
             })}
           </ul>
         )}
-        {clips.length > 1 && <p className="text-[10.5px] leading-relaxed text-ink-3">Clips higher in the list win where two cover the same part at the same time.</p>}
+        {clips.length > 1 && <p className="text-[10.5px] leading-relaxed text-ink-3">Where two clips of the same effect overlap on a part, the one higher in the list wins. Different effects draw together.</p>}
       </PropSection>
 
       {selected && <ClipEditor key={selected.id} clip={selected} infoMap={infoMap} clipStyle={index.styles.get(selected.id)} index={index.styles} position={clips.indexOf(selected)} count={clips.length} />}
@@ -198,10 +207,10 @@ function ClipEditor({
       <PropSection title="Bars" labelledBy="clip-bars-title">
         <PosFields label="Start" idBase={`clip-start-${clip.id}`} pos={clip.start} lastBar={lastBar} beats={beatsPerBar(infoMap)} onCommit={(start) => edit((c) => ({ ...c, start }))} />
         <PosFields label="End" idBase={`clip-end-${clip.id}`} pos={clip.end} lastBar={lastBar + 1} beats={beatsPerBar(infoMap)} onCommit={(end) => edit((c) => ({ ...c, end }))} />
-        <p className="text-[10.5px] leading-relaxed text-ink-3">The clip ends just before its end beat. Notes that start inside it get rings.</p>
+        <p className="text-[10.5px] leading-relaxed text-ink-3">The clip ends just before its end beat.</p>
       </PropSection>
 
-      <PartsPicker clip={clip} infoMap={infoMap} edit={edit} />
+      {effectDef(clip.effect).target === "parts" && <PartsPicker clip={clip} infoMap={infoMap} edit={edit} />}
 
       <PropSection title="Edges" labelledBy="clip-edges-title">
         <FadeSlider label="Fade in" value={clip.fadeIn} onChange={(fadeIn) => edit((c) => ({ ...c, fadeIn }), "fade-in")} />
@@ -209,6 +218,32 @@ function ClipEditor({
         <p className="text-[10.5px] leading-relaxed text-ink-3">0 s is a hard cut at the clip&rsquo;s edge. Reduced motion always cuts.</p>
       </PropSection>
 
+      {clip.effect === "note-rings" && <NoteRingsSettings clip={clip} infoMap={infoMap} clipStyle={clipStyle} index={index} edit={edit as Edit<NoteRingsClip>} />}
+      {clip.effect === "spotlight" && <SpotlightSettings clip={clip} edit={edit as Edit<SpotlightClip>} />}
+      {clip.effect === "rhythm-line" && <RhythmLineSettings clip={clip} edit={edit as Edit<RhythmLineClip>} />}
+      {clip.effect === "pitch-trail" && <PitchTrailSettings clip={clip} edit={edit as Edit<PitchTrailClip>} />}
+    </div>
+  );
+}
+
+type Edit<T> = (fn: (c: T) => T, merge?: string) => void;
+
+/** Phrasing, look and per-part looks of a note-rings clip (ADR 0028). */
+function NoteRingsSettings({
+  clip,
+  infoMap,
+  clipStyle,
+  index,
+  edit,
+}: {
+  clip: NoteRingsClip;
+  infoMap: InfoMap;
+  clipStyle?: ResolvedMotifStyle;
+  index: Map<string, ResolvedMotifStyle>;
+  edit: Edit<NoteRingsClip>;
+}) {
+  return (
+    <>
       <PropSection title="Phrasing" labelledBy="clip-phrasing-title">
         <div>
           <PropLabel id={`clip-gap-${clip.id}`} detail={`${clip.phrasing.gap.toFixed(1)} s`}>
@@ -275,7 +310,7 @@ function ClipEditor({
       </PropSection>
 
       <PartOverrides clip={clip} infoMap={infoMap} clipStyle={clipStyle} index={index} edit={edit} />
-    </div>
+    </>
   );
 }
 
@@ -429,7 +464,7 @@ function PartsPicker({ clip, infoMap, edit }: { clip: EffectClip; infoMap: InfoM
                     <label className={cx("flex cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-1 py-0.5 text-[11.5px] text-ink hover:bg-paper-3", !visible.has(p.id) && "text-ink-3")}>
                       <input type="checkbox" checked={chosen.has(p.id)} onChange={(e) => toggle(p.id, e.target.checked)} className="accent-[var(--color-brass)]" />
                       <span className="truncate">{p.name}</span>
-                      {clip.partLooks[p.id] && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brass" title="Has its own look" aria-label="has its own look" />}
+                      {isNoteRings(clip) && clip.partLooks[p.id] && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brass" title="Has its own look" aria-label="has its own look" />}
                       {!visible.has(p.id) && <span className="ml-auto text-[10px]">Hidden</span>}
                     </label>
                   </li>
@@ -578,11 +613,11 @@ function PartOverrides({
   index,
   edit,
 }: {
-  clip: EffectClip;
+  clip: NoteRingsClip;
   infoMap: InfoMap;
   clipStyle?: ResolvedMotifStyle;
   index: Map<string, ResolvedMotifStyle>;
-  edit: (fn: (c: EffectClip) => EffectClip, merge?: string) => void;
+  edit: Edit<NoteRingsClip>;
 }) {
   const names = useMemo(() => new Map(infoMap.instruments.map((i) => [i.id, i.name])), [infoMap]);
   const [partId, setPartId] = useState<string>(() => clip.parts.find((p) => clip.partLooks[p]) ?? clip.parts[0] ?? "");

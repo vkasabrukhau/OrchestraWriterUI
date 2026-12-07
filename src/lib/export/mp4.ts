@@ -8,9 +8,13 @@ import {
   BRAVURA_SAMPLE,
   Canvas2DGlowRenderer,
   FrameEngine,
+  EMPTY_EFFECT_LAYERS,
   buildEffectFx,
+  buildEffectLayers,
   buildScene,
   computeLabels,
+  partColor,
+  trailKeyItems,
   motifKeyAt,
   drawMotifKey,
   motifKeyBounds,
@@ -176,7 +180,10 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
 
     const engine = new FrameEngine(infoMap);
     const motifFx = display.showMotifs !== false ? buildEffectFx(infoMap, display, options.motifs) : null;
-    const showMotifs = !!motifFx && motifFx.index.entries.length > 0;
+    const effectLayers = display.showMotifs !== false ? buildEffectLayers(infoMap, display) : EMPTY_EFFECT_LAYERS;
+    const hasLayers = effectLayers.spotlights.length > 0 || effectLayers.rhythm.length > 0 || effectLayers.trails.length > 0;
+    const showMotifs = !!motifFx && (motifFx.index.entries.length > 0 || hasLayers);
+    const trailColor = (id: string) => partColor(infoMap, display, id);
     const total = exportFrameCount(options.durationSec, frameRate);
     const dtMs = 1000 / frameRate;
     const mode = display.showLabels ? display.labelMode : null;
@@ -196,7 +203,7 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
     const legend = legendOptions ? legendBounds(ctx, legendOptions) : null;
     // the motif key sits under the legend; sized with every statement counted, so it never grows mid-video
     const motifKeyAt0 = { x: 16, y: legend && legend.height > 0 ? legend.y + legend.height + 8 : 16 };
-    const motifKeyBox = showMotifs && options.legend !== false ? motifKeyBounds(ctx, { ...motifKeyAt0, items: motifKeyAt(motifFx!.index, Infinity), style }) : null;
+    const motifKeyBox = showMotifs && options.legend !== false ? motifKeyBounds(ctx, { ...motifKeyAt0, items: [...motifKeyAt(motifFx!.index, Infinity), ...trailKeyItems(effectLayers, null, trailColor)], style }) : null;
     const topLeft = [legend, motifKeyBox].filter((b): b is NonNullable<typeof b> => !!b && b.width > 0);
     const placeOptions = {
       bottomInset: showCaption ? 22 : 0,
@@ -213,13 +220,15 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
       // first frame snaps (no fade-in from black); afterwards the envelope runs in video time
       const frame = engine.compute(tScore, i === 0 ? 1000 : dtMs, display.reducedMotion);
       const motifFrame = showMotifs ? { fx: motifFx!, time: tScore, reducedMotion: display.reducedMotion } : undefined;
-      renderer.render(buildScene(infoMap, display, frame, { showSeating: true, showConductor: true, motifFx: motifFrame }));
+      const scene = buildScene(infoMap, display, frame, { showSeating: true, showConductor: true, motifFx: motifFrame, effectLayers: hasLayers ? effectLayers : undefined });
+      renderer.render(scene);
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const layout = mode ? placeLabels(computeLabels(infoMap, display, frame.parts, mode), lw, lh, placeOptions) : [];
-      drawLabels(ctx, layout, { width: lw, height: lh, showConductor: true, style });
+      // the rhythm line takes the conductor point's place while it shows
+      drawLabels(ctx, layout, { width: lw, height: lh, showConductor: (scene.conductorFade ?? 0) <= 0.5, style });
       if (legendOptions) drawLegend(ctx, legendOptions);
-      if (motifKeyBox) drawMotifKey(ctx, { ...motifKeyAt0, items: motifKeyAt(motifFx!.index, tScore), style });
+      if (motifKeyBox) drawMotifKey(ctx, { ...motifKeyAt0, items: [...motifKeyAt(motifFx!.index, tScore), ...trailKeyItems(effectLayers, tScore, trailColor)], style });
       if (showCaption) drawCaption(ctx, { title: options.title, detail: captionDetail(frame.measure, totalMeasures) }, { width: lw, height: lh, style });
 
       const vf = new VideoFrame(canvas, { timestamp: frameTimestampUs(i, frameRate), duration: frameDurationUs(frameRate) });

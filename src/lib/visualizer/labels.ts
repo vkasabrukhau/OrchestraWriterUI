@@ -635,7 +635,8 @@ export function drawMotifKey(ctx: CanvasRenderingContext2D, options: DrawMotifKe
   ctx.textBaseline = "middle";
   options.items.forEach((item, i) => {
     const y = box.y + m.padY + m.title + m.titleGap + m.row * i + m.row / 2;
-    drawMotifGlyph(ctx, item.preset, box.x + m.padX + m.glyph / 2, y, m.glyph / 2, item.color);
+    if (item.trailAngle !== undefined) drawTrailGlyph(ctx, item.trailAngle, box.x + m.padX + m.glyph / 2, y, m.glyph / 2, item.color);
+    else drawMotifGlyph(ctx, item.preset, box.x + m.padX + m.glyph / 2, y, m.glyph / 2, item.color);
     ctx.font = `600 ${m.text}px ${style.sans}`;
     ctx.fillStyle = item.active ? style.textStrong : style.textMuted;
     ctx.fillText(item.name, box.x + m.padX + m.glyph + m.glyphGap, y);
@@ -652,6 +653,34 @@ export function drawMotifKey(ctx: CanvasRenderingContext2D, options: DrawMotifKe
 }
 
 /** A motif's particle shape as a small icon (matches MotifGlyph in the DOM). */
+/** A pitch trail's key glyph: dots from low (faint) to high (bright, arrowhead), at right angles to the drift. */
+export function drawTrailGlyph(ctx: CanvasRenderingContext2D, angle: number, x: number, y: number, r: number, color: string) {
+  const a = ((angle + 90) * Math.PI) / 180;
+  const ux = Math.cos(a);
+  const uy = -Math.sin(a);
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  for (let i = 0; i < 3; i++) {
+    const k = -0.8 + i * 0.6;
+    ctx.globalAlpha = 0.35 + i * 0.3;
+    ctx.beginPath();
+    ctx.arc(x + ux * k * r, y + uy * k * r, r * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  const tipX = x + ux * r;
+  const tipY = y + uy * r;
+  ctx.lineWidth = Math.max(1, r * 0.22);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(tipX - ux * r * 0.45 - uy * r * 0.35, tipY - uy * r * 0.45 + ux * r * 0.35);
+  ctx.lineTo(tipX, tipY);
+  ctx.lineTo(tipX - ux * r * 0.45 + uy * r * 0.35, tipY - uy * r * 0.45 - ux * r * 0.35);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawMotifGlyph(ctx: CanvasRenderingContext2D, preset: MotifParticlePreset, x: number, y: number, r: number, color: string) {
   ctx.save();
   ctx.translate(x, y);

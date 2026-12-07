@@ -195,6 +195,8 @@ type Json = Record<string, unknown>;
 export const MIGRATIONS: Record<number, (json: Json) => Json> = {
   // version 2 adds motifs (ADR 0027); a version 1 file has none
   1: (json) => ({ ...json, motifs: null }),
+  // version 3 adds the spotlight, rhythm line and pitch trail clip types (ADR 0030); a version 2 file's clips are all note rings, already valid
+  2: (json) => json,
 };
 
 /** Validate and bring any supported version up to the current one. */

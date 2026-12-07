@@ -140,6 +140,8 @@ export function useEditorShortcuts(commands: Commands) {
       if (active?.closest('[role="dialog"], [role="menu"], [role="alertdialog"]')) return;
       const typing = isTyping(active);
       const withMod = e.metaKey || e.ctrlKey;
+      // a focused pitch-trail head handle moves itself with the arrow keys
+      if (active?.hasAttribute("data-trail-head") && e.key.startsWith("Arrow")) return;
 
       // arrow-key nudging, scoped to the focused stage
       if (!typing && !withMod && !e.altKey && active?.hasAttribute("data-editor-stage") && e.key.startsWith("Arrow")) {

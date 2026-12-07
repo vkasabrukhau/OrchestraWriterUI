@@ -44,6 +44,19 @@ export function MotifGlyph({ preset, color, size = 14 }: { preset: MotifParticle
   );
 }
 
+/** A pitch trail's key glyph: dots from low to high notes ending in an arrowhead, turned with the trail (matches drawTrailGlyph). */
+export function TrailGlyph({ angle, color, size = 14 }: { angle: number; color: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="-7 -7 14 14" aria-hidden>
+      <g transform={`rotate(${-angle})`} fill={color} stroke={color}>
+        <circle cx="0" cy="4.8" r="1.4" opacity="0.4" stroke="none" />
+        <circle cx="0" cy="1" r="1.4" opacity="0.7" stroke="none" />
+        <path d="M-2.6 -2.6 L0 -5.8 L2.6 -2.6" fill="none" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    </svg>
+  );
+}
+
 /**
  * The key for motif colors on the stage: each kept motif's particle shape,
  * color and name, lit while it plays, with how many times it has started.
@@ -59,7 +72,7 @@ export function MotifKey({ items, reducedMotion, className }: { items: MotifKeyI
             key={m.motifId}
             className={cx("flex items-center gap-2 text-[11px] font-semibold", m.active ? "text-stage-text" : "text-stage-text-3", !reducedMotion && "transition-colors duration-200")}
           >
-            <MotifGlyph preset={m.preset} color={m.color} size={12} />
+            {m.trailAngle !== undefined ? <TrailGlyph angle={m.trailAngle} color={m.color} size={12} /> : <MotifGlyph preset={m.preset} color={m.color} size={12} />}
             <span className="max-w-[12rem] truncate">{m.name}</span>
             {m.count > 0 && <span className="tnum ml-auto pl-2 text-[10px] font-medium text-stage-text-3">×{m.count}</span>}
           </li>

@@ -35,7 +35,17 @@ target, default bars, `create`) and an icon in `EffectIcon`, then build its
 renderer and settings. Quick insert (E), the Effects library and the track
 drop all read the registry and call `insertEffect`. Only built effects go in
 the registry. "Later wins" applies to clips of the same type on the same part;
-clips of different types at the same time should layer.
+clips of different types at the same time layer.
+
+Spotlight, rhythm line and pitch trail (ADR 0030): `EffectClip` is a tagged
+union on `effect`. Their drawing lives in `src/lib/visualizer/effect-layers.ts`
+(`buildEffectLayers` once, then `spotlightAt`, `rhythmLineAt`, `pitchTrailsAt`
+per frame, all pure functions of score time). `buildScene` takes them as
+`effectLayers`, and the renderer draws the spotlight under the glow composite
+and the particles over the motif particles. The rhythm line replaces the
+conductor point (`conductorFade`); its beat accent widens flashes, never
+brightens them. Pitch trails stay under a shared particle cap and get a key
+row each.
 
 ## Layout
 - Default: labeled orchestra seating plan, conductor at bottom center.

@@ -9,8 +9,12 @@ import type { MotifMap } from "@/shared/motifs";
 import {
   Canvas2DGlowRenderer,
   FrameEngine,
+  EMPTY_EFFECT_LAYERS,
   buildEffectFx,
+  buildEffectLayers,
   buildScene,
+  partColor,
+  trailKeyItems,
   computeLabels,
   motifKeyAt,
   placeLabels,
@@ -56,6 +60,8 @@ export interface StageProps {
   motifs?: MotifMap | null;
   /** draw motif rings and particles, or the effect clips' (ADR 0028); default true */
   motifEffects?: boolean;
+  /** drawn above the canvas in the stage frame (Customize: pitch trail head handles) */
+  overlay?: React.ReactNode;
 }
 
 const LABEL_HZ = 10;
@@ -81,6 +87,7 @@ export function Stage({
   labelMode,
   motifs,
   motifEffects = true,
+  overlay,
 }: StageProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -89,6 +96,7 @@ export function Stage({
   const displayRef = useRef(display);
   const [labels, setLabels] = useState<StageLabel[]>([]);
   const [motifKey, setMotifKey] = useState<MotifKeyItem[]>([]);
+  const [conductorHidden, setConductorHidden] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const mode = labelMode ?? (display.showLabels ? display.labelMode : "none");
   const propsRef = useRef({ clock, interactive, selectedId, previewAll, showSeating, onMeasure, onFrame, mode });
@@ -110,6 +118,19 @@ export function Stage({
   useEffect(() => {
     motifFxRef.current = motifFx;
   }, [motifFx]);
+
+  // spotlight, rhythm line and pitch trail clips (ADR 0030)
+  const effectLayers = useMemo(
+    () =>
+      motifEffects
+        ? buildEffectLayers(infoMap, { motifMode: display.motifMode, effectClips: display.effectClips, visibleParts: display.visibleParts, sections: display.sections })
+        : EMPTY_EFFECT_LAYERS,
+    [infoMap, motifEffects, display.motifMode, display.effectClips, display.visibleParts, display.sections],
+  );
+  const effectLayersRef = useRef(effectLayers);
+  useEffect(() => {
+    effectLayersRef.current = effectLayers;
+  }, [effectLayers]);
 
   // mount renderer + resize
   useEffect(() => {
@@ -159,19 +180,25 @@ export function Stage({
         p.onMeasure(frame.measure);
       }
       const fx = motifFxRef.current;
-      const showMotifs = !!fx && fx.index.entries.length > 0 && d.showMotifs !== false;
+      const layers = effectLayersRef.current;
+      const hasLayers = layers.spotlights.length > 0 || layers.rhythm.length > 0 || layers.trails.length > 0;
+      const showMotifs = !!fx && (fx.index.entries.length > 0 || hasLayers) && d.showMotifs !== false;
       const scene = buildScene(infoMap, d, frame, {
         showSeating: p.showSeating,
         selectedId: p.selectedId,
         forceLevel: p.previewAll ? 0.55 : undefined,
         motifFx: showMotifs ? { fx: fx!, time: t, reducedMotion: d.reducedMotion } : undefined,
+        effectLayers: hasLayers ? layers : undefined,
       });
       renderer.render(scene);
       if (now - labelAt > 1000 / LABEL_HZ) {
         labelAt = now;
         if (p.mode !== "none") setLabels(computeLabels(infoMap, d, frame.parts, p.mode, p.previewAll));
-        const key = showMotifs ? motifKeyAt(fx!.index, t) : [];
+        const key = showMotifs ? [...motifKeyAt(fx!.index, t), ...trailKeyItems(layers, t, (id) => partColor(infoMap, d, id))] : [];
         setMotifKey((prev) => (sameKey(prev, key) ? prev : key));
+        // the rhythm line takes the conductor point's place while it shows
+        const hide = (scene.conductorFade ?? 0) > 0.5;
+        setConductorHidden((prev) => (prev === hide ? prev : hide));
         p.onFrame?.(frame.parts);
       }
     };
@@ -297,9 +324,13 @@ export function Stage({
         ))}
 
       {/* conductor caption */}
-      <span className="pointer-events-none absolute bottom-[2.5%] left-1/2 -translate-x-1/2 text-[9px] font-semibold uppercase tracking-[0.2em] text-stage-text-3">
-        Conductor
-      </span>
+      {!conductorHidden && (
+        <span className="pointer-events-none absolute bottom-[2.5%] left-1/2 -translate-x-1/2 text-[9px] font-semibold uppercase tracking-[0.2em] text-stage-text-3">
+          Conductor
+        </span>
+      )}
+
+      {overlay}
 
       {(showLegend || motifKey.length > 0) && (
         <div className="pointer-events-none absolute left-4 top-4 flex flex-col items-start gap-2">
@@ -312,7 +343,7 @@ export function Stage({
 }
 
 function sameKey(a: MotifKeyItem[], b: MotifKeyItem[]) {
-  return a.length === b.length && a.every((x, i) => x.motifId === b[i].motifId && x.active === b[i].active && x.count === b[i].count && x.name === b[i].name && x.color === b[i].color && x.preset === b[i].preset);
+  return a.length === b.length && a.every((x, i) => x.motifId === b[i].motifId && x.trailAngle === b[i].trailAngle && x.active === b[i].active && x.count === b[i].count && x.name === b[i].name && x.color === b[i].color && x.preset === b[i].preset);
 }
 
 function clamp(v: number, a: number, b: number) {

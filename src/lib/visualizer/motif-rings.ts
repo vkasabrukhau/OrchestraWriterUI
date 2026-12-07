@@ -650,6 +650,8 @@ export interface MotifKeyItem {
   active: boolean;
   /** statements started so far */
   count: number;
+  /** a pitch trail row (ADR 0030): the glyph is an arrow from low to high notes, for a trail drifting at this angle (degrees) */
+  trailAngle?: number;
 }
 
 /**

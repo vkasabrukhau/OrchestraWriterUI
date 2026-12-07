@@ -104,3 +104,66 @@ test("inserts an effect from quick insert and from the library", async ({ page, 
     await expect(first).toHaveAttribute("aria-selected", "true");
   });
 });
+
+/** Spotlight, rhythm line and pitch trail clips (ADR 0030): insert each, change its settings, drag a trail head. */
+test("adds a spotlight, a rhythm line and a pitch trail and edits their settings", async ({ page, account }) => {
+  void account;
+  const project = await buildProject(page.request);
+  await open(page, `/projects/${project.id}/customize`);
+
+  const track = page.getByRole("listbox", { name: /Effect clips/ });
+  const panel = page.getByRole("complementary", { name: "Properties panel" });
+  const insert = async (query: string, name: RegExp) => {
+    await page.locator("body").click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press("e");
+    const box = page.getByRole("combobox", { name: "Search effects" });
+    await box.fill(query);
+    await expect(page.getByRole("option", { name })).toHaveAttribute("aria-selected", "true");
+    await box.press("Enter");
+  };
+  const saved = async () => (await (await page.request.get(`/api/projects/${project.id}`)).json()).project.display?.effectClips ?? [];
+
+  await test.step("spotlight: several parts, darkness", async () => {
+    await expect(track).toBeVisible();
+    await insert("spotlight", /Spotlight/);
+    const settings = panel.getByRole("group", { name: "Effect 1 settings" });
+    await settings.getByRole("button", { name: "Parts playing here" }).click();
+    await expect(settings.getByText(/^([2-9]|\d{2,}) of \d+$/)).toBeVisible();
+    const darkness = settings.getByRole("slider", { name: "Darkness" });
+    await darkness.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(async () => (await saved())[0]?.darkness, { timeout: 10_000 }).toBeCloseTo(0.61, 5);
+  });
+
+  await test.step("rhythm line: whole stage, even accent, hidden resting particles", async () => {
+    await insert("rhythm", /Rhythm line/);
+    await expect(track.getByRole("option", { name: /Effect 2, Rhythm line, whole stage/ })).toBeVisible();
+    const settings = panel.getByRole("group", { name: "Effect 2 settings" });
+    await expect(settings.getByRole("button", { name: "Parts playing here" })).toHaveCount(0);
+    await settings.getByRole("radio", { name: "Even" }).click();
+    await settings.getByRole("switch", { name: "Hide resting particles" }).click();
+    await expect.poll(async () => (await saved())[1], { timeout: 10_000 }).toMatchObject({ effect: "rhythm-line", accent: "even", hideResting: true, parts: [] });
+  });
+
+  await test.step("pitch trail: direction, and a head dragged on the stage", async () => {
+    await insert("pitch", /Pitch trail/);
+    const settings = panel.getByRole("group", { name: "Effect 3 settings" });
+    await settings.getByRole("button", { name: "Parts playing here" }).click();
+    await settings.getByRole("button", { name: "Drift up" }).click();
+    await expect(settings.getByText(/Higher notes sit toward the left/)).toBeVisible();
+    const handle = page.getByRole("button", { name: /trail head/ }).first();
+    await expect(handle).toBeVisible();
+    const hb = (await handle.boundingBox())!;
+    await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(hb.x + 60, hb.y - 40, { steps: 5 });
+    await page.mouse.up();
+    await expect(settings.getByRole("button", { name: "Reset dragged heads" })).toBeVisible();
+    await expect
+      .poll(async () => {
+        const t = (await saved())[2];
+        return t ? { angle: t.angle, heads: Object.keys(t.heads).length } : null;
+      }, { timeout: 10_000 })
+      .toEqual({ angle: 90, heads: 1 });
+  });
+});

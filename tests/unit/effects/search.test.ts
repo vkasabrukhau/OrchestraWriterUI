@@ -20,6 +20,14 @@ describe("effect registry", () => {
     for (const def of EFFECTS) expect(effectDef(def.type)).toBe(def);
     expect(isEffectType("note-rings")).toBe(true);
     expect(isEffectType("fireworks")).toBe(false);
+    expect(EFFECTS.map((d) => d.type)).toEqual(["note-rings", "spotlight", "rhythm-line", "pitch-trail"]);
+  });
+
+  it("finds the real effects by their words", () => {
+    const real = (q: string) => flatEffects(searchEffects(q, [])).map((d) => d.type);
+    expect(real("beat")[0]).toBe("rhythm-line");
+    expect(real("melody")[0]).toBe("pitch-trail");
+    expect(real("dim")[0]).toBe("spotlight");
   });
 });
 
