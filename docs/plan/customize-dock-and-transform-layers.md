@@ -81,6 +81,10 @@ There are five, and each is one movable box with a slim header.
 
 ## Part 2: transforms as layers (ADR 0032)
 
+> **Superseded in part by ADR 0033:** layers are tracks that hold several
+> transforms; on/off, opacity and order belong to the layer; the whole piece
+> is its own track at the bottom; the pull drifts with the music.
+
 ### Model: adjustment layers with masks
 - The color groups and whole-piece movement are the **base**. Transforms
   are **layers** stacked above it, bottom to top, in array order.

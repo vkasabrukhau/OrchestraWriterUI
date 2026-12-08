@@ -1,7 +1,7 @@
 # 0032. Transforms are layers
 
 Date: 2026-12-08
-Status: accepted
+Status: accepted; its layer model is superseded by 0033 (layers are tracks that hold transforms)
 
 ## Context
 ADR 0030 added transforms: clips over a passage that change color, size or
