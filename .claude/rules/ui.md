@@ -9,8 +9,10 @@ paths:
 - Page order is fixed: Import → Sync (audio only) → Customize → Preview → Export.
   Back-navigation: Preview → Customize, and Preview → Sync when a recording exists.
 - Customize (ADR 0027): first visit runs setup (style chooser, then
-  Arrangement) with no header or tool bar; then the editor: Viewer with the
-  Timeline under it on the left, the Editor panel on the right. The panel's
+  Arrangement) with no header or tool bar; then the editor: a dock (ADR 0031)
+  of five panels the user can resize, minimize, maximize, hide and move:
+  Stage, Playback, Score, Timeline, Editor (default: Stage, Playback, Score
+  minimized and Timeline on the left, the Editor on the right). The panel's
   whole-piece view is Display: Parts (every part, show/hide, select, Select
   mode to make a color group), Color groups, Stage, Movement (ADR 0029, 0030).
   Other views: Part, Color group, Transform. The Timeline is for editing:
