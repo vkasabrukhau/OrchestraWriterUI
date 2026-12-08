@@ -17,7 +17,7 @@ import { Group, LinkButton, PartChecklist, RuleRows, RuleStrip } from "./rules";
 /** What a rule does, in a few words (the group rows and the legend use it). */
 export function ruleSummary(rule: ColorRule): string {
   const bits: string[] = [];
-  if (rule.hue.by !== "none" && rule.hue.spread > 0) bits.push(`hue by ${rule.hue.by}`);
+  if (rule.hue.by !== "none" && (rule.hue.spread > 0 || (rule.hue.low && rule.hue.low !== rule.hue.high))) bits.push(`hue by ${rule.hue.by}`);
   if (rule.saturation.by !== "none") bits.push(`saturation by ${rule.saturation.by}`);
   if (!brightnessIsDefault(rule.brightness)) bits.push(rule.brightness.by === "none" ? "fixed brightness" : `brightness by ${rule.brightness.by}`);
   return bits.join(" · ");

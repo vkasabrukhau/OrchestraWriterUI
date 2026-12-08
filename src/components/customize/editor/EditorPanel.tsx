@@ -20,10 +20,10 @@ import { Dyn } from "@/components/music/Dyn";
 import { FieldBox, ToolButton, bareInput } from "@/components/editor/parts";
 import { PanelSection } from "@/components/editor/PanelSection";
 import { barNumber } from "@/components/music/bars";
-import { ColorSwatch } from "../ColorSwatch";
 import { HexInput, PercentField } from "./fields";
 import { PartsList } from "./PartsList";
 import { ColorGroups, GroupContext } from "./ColorGroups";
+import { PaletteColor, PaletteSummary, Palettes } from "./palette";
 import { LayerContext, MovementSettings, TransformContext } from "./TransformPanel";
 import { layerStack } from "@/shared/display";
 import { Group, Row } from "./rules";
@@ -155,6 +155,7 @@ function Sections({ infoMap, display }: { infoMap: InfoMap; display: DisplaySett
     <>
       {section("parts", "Parts", <PartsList infoMap={infoMap} display={display} />, hidden > 0 ? `${hidden} hidden` : `${infoMap.instruments.length}`)}
       {section("colors", "Color groups", <ColorGroups infoMap={infoMap} display={display} />, `${groupCount}`)}
+      {section("palettes", "Palettes", <Palettes infoMap={infoMap} display={display} />, <PaletteSummary />)}
       {section("stage", "Stage", <StageSettings display={display} />)}
       {section("movement", "Movement", <MovementSettings infoMap={infoMap} display={display} />, moving ? "Changed" : undefined)}
     </>
@@ -320,7 +321,7 @@ function PartContext({ infoMap, display, id }: { infoMap: InfoMap; display: Disp
       </Row>
       <Row label="Color">
         <FieldBox className="flex-1">
-          <ColorSwatch shape="square" value={color} onChange={(c) => setPartColor(id, c, { merge: `color:${id}` })} label={`${inst.name} color`} />
+          <PaletteColor value={color} onChange={(c) => setPartColor(id, c, { merge: `color:${id}` })} onPick={(c) => setPartColor(id, c)} label={`${inst.name} color`} />
           <HexInput id="part-hex" value={color} onCommit={(hex) => setPartColor(id, hex)} />
         </FieldBox>
       </Row>

@@ -23,7 +23,7 @@ export type EditorContext =
   | { kind: "effect"; id: string };
 
 /** the Editor panel's sections (ADR 0029, 0030); "effects" is the hidden later-phase scaffold */
-export type EditorSectionId = "parts" | "colors" | "stage" | "movement" | "effects" | "t-color" | "t-movement" | "t-size";
+export type EditorSectionId = "parts" | "colors" | "palettes" | "stage" | "movement" | "effects" | "t-color" | "t-movement" | "t-size";
 
 /** the stage is waiting for a click to set a pull's point */
 export type PickTarget = { kind: "movement" } | { kind: "transform"; id: string };
@@ -67,7 +67,7 @@ interface CustomizeUiState {
   removeEffect: (id: string) => void;
 }
 
-const ALL_SECTIONS: EditorSectionId[] = ["parts", "colors", "stage", "movement", "effects", "t-color", "t-movement", "t-size"];
+const ALL_SECTIONS: EditorSectionId[] = ["parts", "colors", "palettes", "stage", "movement", "effects", "t-color", "t-movement", "t-size"];
 
 const initial = {
   phase: "loading" as CustomizePhase,

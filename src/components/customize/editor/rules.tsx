@@ -1,20 +1,20 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { Crosshair, Search } from "lucide-react";
+import { ArrowLeftRight, Crosshair, Search } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { SECTION_ORDER, type Section } from "@/shared/sections";
 import { PULL_MAX, type BrightnessRow, type By, type ColorRule, type HueRow, type Pull, type SaturationRow, type Target } from "@/shared/display";
 import { groupsOf } from "@/lib/visualizer/scene";
-import { ruleStrip } from "@/lib/visualizer/glow/color-rule";
+import { hueEnds, hueFromEnds, hueTurned, ruleStrip } from "@/lib/visualizer/glow/color-rule";
 import { hueRangeOverlaps } from "@/lib/editor/group-colors";
 import { useCustomizeUi, type PickTarget } from "@/lib/store/customize-ui";
 import { cx } from "@/lib/utils/format";
 import { Slider } from "@/components/ui/Slider";
 import { Segmented } from "@/components/ui/Segmented";
 import { FieldBox, bareInput } from "@/components/editor/parts";
-import { ColorSwatch } from "../ColorSwatch";
+import { PaletteColor } from "./palette";
 
 /* Pieces shared by the color groups, the whole-piece movement and transforms (ADR 0030). */
 
@@ -131,6 +131,42 @@ export function RuleStrip({ rule, base, compact }: { rule: ColorRule; base: stri
 }
 
 /**
+ * A hue range by its two ends (ADR 0034): the colors at the low and high end,
+ * swap, and the long way round the color wheel. Picking an end turns a
+ * ± spread into ends; "Use ± spread" goes back.
+ */
+function HueEnds({ idPrefix, hue, onChange }: { idPrefix: string; hue: HueRow; onChange: (h: HueRow, merge?: string) => void }) {
+  const [low, high] = hueEnds(hue);
+  const [lo, hi] = ENDS[hue.by];
+  const ends = Boolean(hue.low && hue.high);
+  return (
+    <div className="space-y-1.5">
+      <Row label={`At ${lo}`}>
+        <PaletteColor value={low} onChange={(c) => onChange(hueFromEnds(hue, c, high), `${idPrefix}:hue-low`)} onPick={(c) => onChange(hueFromEnds(hue, c, high))} label={`Color at ${lo}`} />
+      </Row>
+      <Row label={`At ${hi}`}>
+        <PaletteColor value={high} onChange={(c) => onChange(hueFromEnds(hue, low, c), `${idPrefix}:hue-high`)} onPick={(c) => onChange(hueFromEnds(hue, low, c))} label={`Color at ${hi}`} />
+      </Row>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-22 text-[11.5px]">
+        <button type="button" onClick={() => onChange(hueFromEnds(hue, high, low))} className="flex items-center gap-1 text-brass-3 hover:underline">
+          <ArrowLeftRight size={11} aria-hidden />
+          Swap ends
+        </button>
+        <label className="flex items-center gap-1.5 text-ink-2">
+          <input type="checkbox" checked={Boolean(hue.long)} onChange={(e) => onChange(hueFromEnds(hue, low, high, e.target.checked))} className="h-3.5 w-3.5 accent-brass" />
+          Long way round
+        </label>
+        {ends && (
+          <button type="button" onClick={() => onChange({ base: hue.base, by: hue.by, spread: Math.min(180, Math.round(hue.spread / 5) * 5) })} className="text-brass-3 hover:underline">
+            Use ± spread
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
  * The three rule rows (hue, saturation, brightness). In a transform each row
  * may be left "as is" (`optional`): then it shows a switch and is missing from
  * the partial rule.
@@ -183,12 +219,13 @@ export function RuleRows({
         {hue ? (
           <>
             <Row label="Color">
-              <ColorSwatch shape="square" value={hue.base} onChange={(c) => set("hue", { ...hue, base: c }, `${idPrefix}:hue-base`)} label="Hue color" />
+              <PaletteColor value={hue.base} onChange={(c) => set("hue", hueTurned(hue, c), `${idPrefix}:hue-base`)} onPick={(c) => set("hue", hueTurned(hue, c))} label="Hue color" />
             </Row>
             <Row label="Varies by" htmlFor={`${idPrefix}-hue-by`}>
               <BySelect id={`${idPrefix}-hue-by`} label="Hue varies by" value={hue.by} onChange={(by) => set("hue", { ...hue, by, spread: by === "none" ? 0 : hue.spread || 30 })} />
             </Row>
-            {hue.by !== "none" && (
+            {hue.by !== "none" && <HueEnds idPrefix={idPrefix} hue={hue} onChange={(h, merge) => set("hue", h, merge)} />}
+            {hue.by !== "none" && !(hue.low && hue.high) && (
               <SliderRow
                 label="Spread"
                 value={hue.spread}
