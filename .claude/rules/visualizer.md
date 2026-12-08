@@ -25,7 +25,9 @@ changes what color or brightness means gets a legend line on the stage and in
 the video, and remapped parts' labels drop the dynamic. Transforms apply on
 layers in stack order, in time within a layer (ADR 0033); a layer that is
 off or at 0 % is skipped. A pull drifts a part toward its point as strongly
-as it sounds, the halo trailing, like the library's harmony links.
+as it sounds, the halo trailing, like the library's harmony links. A
+varying hue may be set by its two end colors, blended in OKLCH (ADR 0034);
+palettes are quick picks only, never a new encoding.
 
 - Start from a **labeled orchestra seating layout**. Every part is independently
   selectable and movable; positions and colors are saved in the project file.
