@@ -1,4 +1,5 @@
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
+import { sectionColorsOf } from "@/lib/visualizer/scene";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import type { MeasureAlignment } from "@/shared/sync";
@@ -198,7 +199,7 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
         : {
             width: lw,
             height: lh,
-            sectionColors: display.sectionColors,
+            sectionColors: sectionColorsOf(display),
             // with labels off, the video still needs to say which color is which section
             sectionsPresent: display.showLabels ? [] : visibleSections(infoMap, display),
             style,

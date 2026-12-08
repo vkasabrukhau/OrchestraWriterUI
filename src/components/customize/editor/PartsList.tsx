@@ -1,5 +1,6 @@
 "use client";
 
+import { sectionColor } from "@/lib/visualizer/scene";
 import { useMemo, useState } from "react";
 import { Eye, EyeOff, Search, X } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
@@ -83,7 +84,7 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
         {groups.map((g) => (
           <li key={g.section}>
             <div className="flex h-7 items-center gap-1.5 px-1.5">
-              <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: display.sectionColors[g.section] }} />
+              <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: sectionColor(display, g.section) }} />
               <h4 className="min-w-0 flex-1 truncate text-[12px] font-semibold text-ink-2">{g.section}</h4>
               {g.shown < g.total && <span className="tnum shrink-0 text-[11.5px] text-ink-2">{`${g.shown} of ${g.total} shown`}</span>}
               <EyeButton visible={g.shown > 0} label={`${g.shown > 0 ? "Hide" : "Show"} all ${g.section}`} onClick={() => setSectionVisible(g.section, g.shown === 0)} />

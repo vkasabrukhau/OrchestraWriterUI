@@ -3,7 +3,7 @@ import type { DisplaySettings } from "@/shared/project-file";
 import { BRAVURA_DYNAMICS, DYNAMICS, louder, type Dynamic } from "@/shared/dynamics";
 import { SECTION_ORDER, type Section } from "@/shared/sections";
 import { mix } from "@/lib/utils/color";
-import { partColor } from "./scene";
+import { partColor, sectionColor } from "./scene";
 
 /**
  * Part / section labels beside each glow, with leader lines. The same layout
@@ -114,7 +114,7 @@ export function computeLabels(
     const y = sy / n;
     const inst = instById.get(g.ids[0])!;
     const text = g.ids.length === 1 && (mode === "parts" || g.section === "Strings") ? inst.name : g.section;
-    const color = g.ids.length === 1 ? partColor(infoMap, display, g.ids[0]) : display.sectionColors[g.section];
+    const color = g.ids.length === 1 ? partColor(infoMap, display, g.ids[0]) : sectionColor(display, g.section);
     const side: StageLabel["side"] = g.section === "Percussion" && g.ids.length > 1 ? "top" : x < 0.5 ? "left" : "right";
     out.push({ key, text, dynamic: dyn, color, x, y, side, level, partIds: g.ids });
   }

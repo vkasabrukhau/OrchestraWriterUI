@@ -1,11 +1,12 @@
 "use client";
 
+import { sectionColorsOf } from "@/lib/visualizer/scene";
 import { useGlowSources } from "@/lib/visualizer/glow/useGlowSources";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings, PartPosition } from "@/shared/project-file";
 import { ARRANGEMENT_PRESETS, type ArrangementPresetId } from "@/shared/arrangement";
-import { DEFAULT_SECTION_COLORS, SECTION_ORDER } from "@/shared/sections";
+import { SECTION_ORDER } from "@/shared/sections";
 import { useProject } from "@/lib/store/project";
 import { detectArrangement } from "@/lib/visualizer/arrangements";
 import { cx } from "@/lib/utils/format";
@@ -77,13 +78,13 @@ export function ArrangementSetup({
   };
 
   const groups = useMemo(() => {
-    const colors = { ...DEFAULT_SECTION_COLORS, ...display.sectionColors };
+    const colors = sectionColorsOf(display);
     return SECTION_ORDER.map((section) => ({
       section,
       color: colors[section],
       parts: infoMap.instruments.filter((i) => (display.sections[i.id] ?? i.section) === section),
     })).filter((g) => g.parts.length > 0);
-  }, [infoMap, display.sections, display.sectionColors]);
+  }, [infoMap, display]);
 
   return (
     <div className="flex min-h-0 flex-1 p-3 md:p-4">

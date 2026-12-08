@@ -1,5 +1,6 @@
 "use client";
 
+import { partColors } from "@/lib/visualizer/scene";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Minus, Plus } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
@@ -270,7 +271,13 @@ function PitchMap({ infoMap, display, view }: { infoMap: InfoMap; display: Displ
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   // only what the roll reads, so dragging a part on the Viewer doesn't rebuild or redraw it
-  const { sections, visibleParts, sectionColors } = display;
+  const { sections, visibleParts, sectionColors, colors: partOverrides, groups, groupOf } = display;
+  // each note in its part's color (its color group's base, or its own pick)
+  const colorById = useMemo(
+    () => partColors(infoMap, { ...display, sections, sectionColors, colors: partOverrides, groups, groupOf } as DisplaySettings),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the color inputs, not positions
+    [infoMap, sections, sectionColors, partOverrides, groups, groupOf],
+  );
   const index = useMemo(() => buildRollIndex(infoMap, [], { sections } as DisplaySettings), [infoMap, sections]);
 
   useEffect(() => {
@@ -310,18 +317,17 @@ function PitchMap({ infoMap, display, view }: { infoMap: InfoMap; display: Displ
       ctx.stroke();
     }
     const visible = new Set(visibleParts);
-    const colors = sectionColors as Record<string, string>;
     const h = Math.max(1.5, Math.min(6, size.h / Math.max(1, hi - lo) - 0.5));
     const notes = queryWindow(index, view.t0, view.t1);
     ctx.globalAlpha = notes.length > size.w * 4 ? 0.55 : 0.85;
     for (const n of notes) {
       if (!visible.has(index.parts[n.part])) continue;
       const x0 = xOf(n.start);
-      ctx.fillStyle = colors[n.section] ?? ink3;
+      ctx.fillStyle = colorById[index.parts[n.part]] ?? ink3;
       ctx.fillRect(x0, yOf(n.pitch) - h / 2, Math.max(1, xOf(n.end) - x0 - 0.5), h);
     }
     ctx.globalAlpha = 1;
-  }, [size, view, index, infoMap, visibleParts, sectionColors]);
+  }, [size, view, index, infoMap, visibleParts, colorById]);
 
   return <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-label="Pitch map: the score's notes by pitch over time, colored by section" role="img" />;
 }

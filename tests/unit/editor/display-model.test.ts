@@ -98,3 +98,24 @@ describe("parseDisplay", () => {
     expect("transforms" in d).toBe(false);
   });
 });
+
+describe("base colors", () => {
+  it("an untouched project keeps its section colors, overrides and re-assigned sections", async () => {
+    const { partColor, sectionColor } = await import("@/lib/visualizer/scene");
+    const infoMap = { instruments: parts.map((p) => ({ ...p, name: p.id })) } as unknown as import("@/shared/info-map").InfoMap;
+    const d = { ...base(), sectionColors: { ...DEFAULT_SECTION_COLORS, Brass: "#112233" }, colors: { P1: "#abcdef" }, sections: { P2: "Brass" as const } };
+    expect(partColor(infoMap, d, "P1")).toBe("#abcdef");
+    expect(partColor(infoMap, d, "P2")).toBe("#112233");
+    expect(partColor(infoMap, d, "P3")).toBe("#112233");
+    expect(sectionColor(d, "Strings")).toBe(DEFAULT_SECTION_COLORS.Strings);
+  });
+
+  it("with groups, a part takes its group's base and a section its own group's", async () => {
+    const { partColor, sectionColor } = await import("@/lib/visualizer/scene");
+    const infoMap = { instruments: parts.map((p) => ({ ...p, name: p.id })) } as unknown as import("@/shared/info-map").InfoMap;
+    const d = { ...base(), groups: [{ id: "g1", name: "Melody", rule: flatRule("#336699") }, { id: "sec-brass", name: "Brass", section: "Brass" as const, rule: flatRule("#aa0000") }], groupOf: { P1: "g1" } };
+    expect(partColor(infoMap, d, "P1")).toBe("#336699");
+    expect(partColor(infoMap, d, "P3")).toBe("#aa0000");
+    expect(sectionColor(d, "Brass")).toBe("#aa0000");
+  });
+});
