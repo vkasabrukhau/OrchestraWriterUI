@@ -11,7 +11,7 @@ const STAGE_ASPECT = 16 / 9;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /**
- * Drag handles for the selected pitch trail clip's heads (ADR 0030), drawn
+ * Drag handles for the selected pitch trail clip's heads (ADR 0038), drawn
  * over the Customize stage. A head is stored relative to its part's glow, so
  * it moves with the part. Arrow keys nudge a focused handle (Shift: more).
  */

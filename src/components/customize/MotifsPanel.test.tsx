@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DisplaySettings } from "@/shared/project-file";
 import { DEFAULT_SECTION_COLORS } from "@/shared/sections";
@@ -17,8 +17,9 @@ import { useProject } from "@/lib/store/project";
 import { useMotifUi } from "@/lib/store/motifs";
 import { useEditor } from "@/lib/store/editor";
 import { usePlayback } from "@/lib/store/playback";
-import { PartLanes } from "@/components/music/PartLanes";
-import { Inspector } from "./Inspector";
+import { useCustomizeUi } from "@/lib/store/customize-ui";
+import { EffectsRows } from "./timeline/EffectsRows";
+import { MotifsPanel } from "./MotifsPanel";
 
 const infoMap = makeInfoMap([
   { id: "Fl", name: "Flute", section: "Woodwinds", notes: [...place(MOTIF, 72, 0), ...filler(61, 72, 7, 10), ...place(MOTIF, 74, 20), ...place(MOTIF, 70, 30)] },
@@ -40,14 +41,13 @@ const display: DisplaySettings = {
 beforeEach(() => {
   vi.clearAllMocks();
   useMotifUi.getState().reset();
-  useEditor.setState({ selectedId: null, panels: { instruments: true, properties: true, lanes: true } });
+  useEditor.setState({ selectedId: null });
+  useCustomizeUi.setState({ range: null });
   useProject.setState({ projectId: "p1", status: "ready", infoMap, display, sync: null, motifs: null, dirty: false });
 });
 
 function openMotifsTab() {
-  render(<Inspector infoMap={infoMap} display={display} />);
-  fireEvent.mouseDown(screen.getByRole("tab", { name: "Motifs" }));
-  fireEvent.click(screen.getByRole("tab", { name: "Motifs" }));
+  render(<MotifsPanel infoMap={infoMap} />);
   return screen.getByRole("group", { name: "Motifs" });
 }
 
@@ -104,33 +104,28 @@ describe("Motifs tab", () => {
   });
 });
 
-describe("part lanes with motifs", () => {
-  it("outlines the active motif's passages and picks bars with the select tool", async () => {
+describe("motifs on the Timeline (ADR 0039)", () => {
+  it("outlines the open motif's passages, plays from one, and finds similar from the marked bars", async () => {
     const panel = openMotifsTab();
     fireEvent.click(within(panel).getByRole("button", { name: "Find motifs" }));
     await within(panel).findByRole("button", { name: /Motif A/ });
     const active = useProject.getState().motifs!.motifs.find((m) => m.id === useMotifUi.getState().activeId)!;
 
-    const { container } = render(<PartLanes infoMap={infoMap} display={display} selectedId={null} onSelect={() => {}} />);
-    await waitFor(() => expect(container.querySelectorAll('rect[stroke="var(--ink)"]')).toHaveLength(active.occurrences.length));
+    render(<EffectsRows infoMap={infoMap} view={{ t0: 0, t1: infoMap.duration }} width={1000} />);
+    const row = await screen.findByRole("list", { name: `Passages of ${active.name}` });
+    const shown = active.occurrences.filter((o) => o.status !== "rejected");
+    expect(within(row).getAllByRole("listitem")).toHaveLength(shown.length);
 
-    fireEvent.click(screen.getByRole("button", { name: "Select bars for Find similar" }));
-    expect(useMotifUi.getState().selecting).toBe(true);
-    const lanes = container.querySelector('[data-testid="part-lanes"] svg.cursor-crosshair') as SVGSVGElement;
-    lanes.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1000, bottom: 60, width: 1000, height: 60, x: 0, y: 0, toJSON: () => ({}) });
-    // first lane row (strings first: Cello), from 0 s to just past 4 s → bars 1–2
-    const pxPerSec = Number(lanes.getAttribute("width")) / infoMap.duration;
-    fireEvent.pointerDown(lanes, { button: 0, clientX: 1, clientY: 5, pointerId: 1 });
-    fireEvent.pointerMove(lanes, { clientX: 4.5 * pxPerSec, clientY: 5, pointerId: 1 });
-    fireEvent.pointerUp(lanes, { clientX: 4.5 * pxPerSec, clientY: 5, pointerId: 1 });
-    expect(useMotifUi.getState()).toMatchObject({ selecting: false, tab: "motifs", selection: { partId: "Vc", fromBar: 1, toBar: 2 } });
-    // the browser's click after the drag does not move the playhead
+    // clicking a passage plays from it
     const seek = vi.spyOn(usePlayback.getState(), "seek");
     usePlayback.setState({ seek });
-    fireEvent.click(lanes, { clientX: 4.5 * pxPerSec, clientY: 5 });
-    expect(seek).not.toHaveBeenCalled();
-    // a later plain click seeks again
-    fireEvent.click(lanes, { clientX: 2 * pxPerSec, clientY: 5 });
+    fireEvent.click(within(row).getAllByRole("listitem")[0]);
     expect(seek).toHaveBeenCalledTimes(1);
+
+    // bars 1–2 marked on the Timeline (a range ends on a bar line)
+    const m = infoMap.measures;
+    useCustomizeUi.setState({ range: { start: m[0].startTime, end: m[2].startTime } });
+    fireEvent.click(await within(panel).findByRole("button", { name: "Use marked bars" }));
+    expect(useMotifUi.getState().selection).toMatchObject({ fromBar: 1, toBar: 2 });
   });
 });

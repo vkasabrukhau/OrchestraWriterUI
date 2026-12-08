@@ -11,6 +11,7 @@ import type { AlignResult, AudioUploadResult, ExportResult, Job, JobKind, OpenPr
 import type { DisplaySettings } from "@/shared/project-file";
 import { appliedOf, parseSyncState, resolveRange, type SyncState } from "@/shared/sync";
 import { parseMotifMap, type MotifMap } from "@/shared/motifs";
+import { parseDisplay } from "@/shared/display";
 import { normalizeMarkers } from "@/lib/score/stamps";
 import { writeRun } from "./sync-run";
 import { DEFAULT_PREFERENCES, type ExportDto, type ProfileDto, type ProgramDto, type ProjectDto, type ProjectUrls, type UsageDto } from "@/shared/api";
@@ -365,7 +366,8 @@ export const mockApi: ApiClient = {
 
   async saveDisplay(id, display: DisplaySettings) {
     await wait(LATENCY_MS);
-    return clone(touch(mustProject(id), { display: clone(display) }));
+    // the same strict reader as the server
+    return clone(touch(mustProject(id), { display: parseDisplay(clone(display)) }));
   },
 
   async saveMotifs(id, motifs: MotifMap) {

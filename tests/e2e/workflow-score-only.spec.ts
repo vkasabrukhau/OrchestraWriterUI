@@ -1,4 +1,4 @@
-import { DEMO, SCORE_FILE, expect, open, previewBar, stepUrl, test } from "./helpers";
+import { DEMO, SCORE_FILE, expect, open, previewBar, stepUrl, test, passCustomizeSetup } from "./helpers";
 
 test("a score without a recording skips Sync and plays back generated audio", async ({ page, account }) => {
   void account;
@@ -12,7 +12,7 @@ test("a score without a recording skips Sync and plays back generated audio", as
     await expect(page.getByRole("button", { name: "Continue to Sync" })).toHaveCount(0);
     await page.getByRole("button", { name: "Continue to Customize" }).click();
     await expect(page).toHaveURL(stepUrl("customize"));
-    await expect(page.getByRole("heading", { name: "Customize the display", level: 1 })).toBeVisible();
+    await passCustomizeSetup(page);
   });
 
   await test.step("the Sync step is struck through and not a link", async () => {

@@ -24,10 +24,10 @@ Append-only. Newest entry at the bottom. Written by `/handoff`.
   - unit: `tests/unit/motifs/effect-clips.test.ts`, `tests/unit/visualizer/effect-clips.test.ts`
   - API case in `tests/api/projects.test.ts`
   - e2e: `tests/e2e/effect-clips.spec.ts`
-- Docs: ADR 0028, plus the glow-visualizer and project-file-format skill notes.
+- Docs: ADR 0036, plus the glow-visualizer and project-file-format skill notes.
 
 **Decisions**
-- [ADR 0028](../decisions/0028-effect-clips.md) (proposed):
+- [ADR 0036](../decisions/0036-effect-clips.md) (proposed):
   - clips trace any notes (no motif needed);
   - clip times are score bar + beat;
   - edges have a fade per side, where 0 = hard cut;
@@ -39,13 +39,13 @@ Append-only. Newest entry at the bottom. Written by `/handoff`.
 - Minor: `RingEntry.motifId` holds the clip id in clips mode. It was not renamed to `sourceId`, to keep the diff small.
 
 **Open questions / blockers**
-- Scope: motif stage display (ADR 0027) and effect clips need the team's agreement. `STATE.md` must move them out of later phase in the merging PR.
+- Scope: motif stage display (ADR 0035) and effect clips need the team's agreement. `STATE.md` must move them out of later phase in the merging PR.
 - Coordinate the data shape (`EffectClip`, `effect` discriminator, commands in `src/lib/store/effect-clips.ts`) with the teammate building the timeline.
 - Beats come from the score's single time signature. Bars in another meter get a proportional beat.
 - Not yet exercised: MP4 export with clips, Safari and Firefox, and 64-part performance with many clip parts.
 
 **Next steps**
-1. Review and commit on `feat/motif-detection`, and share ADR 0028 with the team.
+1. Review and commit on `feat/motif-detection`, and share ADR 0036 with the team.
 2. Export a short MP4 with a clip and compare it with Preview.
 3. Profile a tutti clip (all parts) against the 60 fps budget.
 4. When the timeline lands, swap `EffectTrack` for it and keep the store commands.

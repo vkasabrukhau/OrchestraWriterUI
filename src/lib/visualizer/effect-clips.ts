@@ -23,7 +23,7 @@ import {
 import { buildMotifEvents, buildMotifFx, type MotifFx } from "./motif-particles";
 
 /**
- * Effect clips on the stage (ADR 0028). Inside a clip, each of its parts gets
+ * Effect clips on the stage (ADR 0036). Inside a clip, each of its parts gets
  * the motif ring around its glow, phrase by phrase: the part's top line is
  * split at rests (and every `maxNotes` notes), and each phrase becomes one
  * ring with a segment per note. The result is the same index the motif rings
@@ -238,7 +238,7 @@ export function buildClipRingIndex(infoMap: InfoMap, clips: EffectClip[] | null 
 
 /**
  * What the stage draws for motifs, by mode: kept motifs wherever they play
- * (auto, ADR 0027), or the effect clips (ADR 0028).
+ * (auto, ADR 0035), or the effect clips (ADR 0036).
  */
 export function buildEffectFx(infoMap: InfoMap, display: Pick<DisplaySettings, "motifMode" | "effectClips" | "motifEffects">, motifs: MotifMap | null | undefined): MotifFx {
   if (display.motifMode === "clips") {

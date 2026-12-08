@@ -1,5 +1,5 @@
 /**
- * Effect clips (ADR 0028): the motif ring and particles as an effect the user
+ * Effect clips (ADR 0036): the motif ring and particles as an effect the user
  * places on a timeline. A clip runs from one bar + beat to another, lists the
  * parts it applies to, and has its own look, with optional overrides per part.
  * Inside a clip the ring traces whatever its parts play, phrase by phrase; no
@@ -10,7 +10,7 @@
  * clips stay on the music when the sync changes.
  *
  * `effect` names the effect type and picks the clip's own settings: note
- * rings (ADR 0028), spotlight, rhythm line and pitch trail (ADR 0030).
+ * rings (ADR 0036), spotlight, rhythm line and pitch trail (ADR 0038).
  */
 import {
   MOTIF_BEAMS,
@@ -27,7 +27,7 @@ import type { InfoMap } from "./info-map";
 export const EFFECT_TYPES = ["note-rings", "spotlight", "rhythm-line", "pitch-trail"] as const;
 export type EffectType = (typeof EFFECT_TYPES)[number];
 
-/** How many recently inserted effect types a profile remembers (ADR 0029). */
+/** How many recently inserted effect types a profile remembers (ADR 0037). */
 export const MAX_RECENT_EFFECTS = 5;
 
 /** Recently used effect types, newest first: unknown types and repeats dropped, capped. */
@@ -42,7 +42,7 @@ export function cleanRecentEffects(list: readonly unknown[]): EffectType[] {
 }
 
 export const MOTIF_MODES = ["auto", "clips"] as const;
-/** auto: every kept motif wherever it plays (ADR 0027); clips: only inside effect clips */
+/** auto: every kept motif wherever it plays (ADR 0035); clips: only inside effect clips */
 export type MotifMode = (typeof MOTIF_MODES)[number];
 
 /** A place in the score: 1-based playback bar, 1-based beat (fractional between beats). */
@@ -83,7 +83,7 @@ export interface ClipBase {
   fadeOut: number;
 }
 
-/** Motif rings and particles tracing what the clip's parts play (ADR 0028). */
+/** Motif rings and particles tracing what the clip's parts play (ADR 0036). */
 export interface NoteRingsClip extends ClipBase {
   effect: "note-rings";
   phrasing: ClipPhrasing;
@@ -96,7 +96,7 @@ export interface NoteRingsClip extends ClipBase {
   partLooks: Record<string, ClipLook>;
 }
 
-/** Dims the stage background except around the clip's parts (ADR 0030). Glows are untouched. */
+/** Dims the stage background except around the clip's parts (ADR 0038). Glows are untouched. */
 export interface SpotlightClip extends ClipBase {
   effect: "spotlight";
   /** how dark the background gets, 0–0.9 */
@@ -105,7 +105,7 @@ export interface SpotlightClip extends ClipBase {
   feather: number;
 }
 
-/** A line of particles along the bottom of the stage that light up at note starts (ADR 0030). */
+/** A line of particles along the bottom of the stage that light up at note starts (ADR 0038). */
 export interface RhythmLineClip extends ClipBase {
   effect: "rhythm-line";
   /** beat: a stronger beat spreads the flash wider; even: every note start spreads the same */
@@ -120,7 +120,7 @@ export interface TrailOffset {
   dy: number;
 }
 
-/** Particles leave each part's glow at a height set by the note and drift away (ADR 0030). */
+/** Particles leave each part's glow at a height set by the note and drift away (ADR 0038). */
 export interface PitchTrailClip extends ClipBase {
   effect: "pitch-trail";
   /** degrees the trail drifts toward: 0 right, 90 up */

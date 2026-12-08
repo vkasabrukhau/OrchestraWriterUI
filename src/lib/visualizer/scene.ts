@@ -1,110 +1,70 @@
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
-import { CONDUCTOR, GLOW_SIZE } from "./seating";
+import { DEFAULT_SECTION_COLORS, SECTIONS, type Section } from "@/shared/sections";
+import { resolveGroups, type ResolvedGroups } from "@/shared/display";
 
-/** The stage is always drawn 16:9 (Preview, Customize and MP4 export). */
-const STAGE_ASPECT = 16 / 9;
-import type { FrameState } from "./frame-state";
-import { MOTIF_RING_RADIUS, motifRingsAt } from "./motif-rings";
-import { motifParticlesAt, type MotifFx, type MotifParticle } from "./motif-particles";
-import type { GlowSprite, MotifRingSprite, RenderScene } from "./renderer";
-import { pitchTrailsAt, rhythmLineAt, spotlightAt, type EffectLayers, type SpotlightFrame } from "./effect-layers";
+/**
+ * Base colors (ADR 0030). A part's base color is its own override, else its
+ * color group's base hue. Without saved groups each section is a group in the
+ * section's color, so this is the section color as before. What a rule does
+ * with pitch or dynamics over time is the renderer's (`glow/color-rule.ts`);
+ * these are the colors lists, swatches and piano rolls show.
+ */
 
-export function partColor(infoMap: InfoMap, display: DisplaySettings, partId: string): string {
-  const inst = infoMap.instruments.find((i) => i.id === partId);
-  if (!inst) return display.sectionColors.Other;
-  const section = display.sections[partId] ?? inst.section;
-  return display.colors[partId] ?? display.sectionColors[section];
+const cache = new WeakMap<DisplaySettings, WeakMap<InfoMap, ResolvedGroups>>();
+
+/** The groups in effect for this display, cached per display object. */
+export function groupsOf(infoMap: InfoMap, display: DisplaySettings): ResolvedGroups {
+  let inner = cache.get(display);
+  if (!inner) cache.set(display, (inner = new WeakMap()));
+  let hit = inner.get(infoMap);
+  if (!hit) inner.set(infoMap, (hit = resolveGroups(infoMap.instruments, display)));
+  return hit;
 }
 
-/** Build the renderer scene from frame state + display settings. */
-export function buildScene(
-  infoMap: InfoMap,
-  display: DisplaySettings,
-  frame: FrameState | null,
-  options: {
-    showSeating?: boolean;
-    showConductor?: boolean;
-    selectedId?: string | null;
-    forceLevel?: number;
-    /** motif rings and particles at `time` (score seconds); drawn only for visible parts, and only when display.showMotifs isn't off */
-    motifFx?: { fx: MotifFx; time: number; reducedMotion?: boolean };
-    /** spotlight, rhythm line and pitch trail clips at the same time (ADR 0030); drawn only when display.showMotifs isn't off */
-    effectLayers?: EffectLayers;
-  } = {},
-): RenderScene {
+/** A section's color: its own color group's base once groups are saved, else the section pick. */
+export function sectionColor(display: DisplaySettings, section: Section): string {
+  const g = display.groups?.find((x) => x.section === section);
+  return g?.rule.hue.base ?? display.sectionColors?.[section] ?? DEFAULT_SECTION_COLORS[section];
+}
+
+export function sectionColorsOf(display: DisplaySettings | null | undefined): Record<Section, string> {
+  return Object.fromEntries(SECTIONS.map((s) => [s, display ? sectionColor(display, s) : DEFAULT_SECTION_COLORS[s]])) as Record<Section, string>;
+}
+
+/** A part's base color: its own override, else its color group's base. */
+export function partColor(infoMap: InfoMap, display: DisplaySettings, partId: string): string {
+  const own = display.colors[partId];
+  if (own) return own;
+  const { groups, groupOf } = groupsOf(infoMap, display);
+  const gid = groupOf[partId];
+  const g = gid ? groups.find((x) => x.id === gid) : undefined;
+  return g?.rule.hue.base ?? sectionColor(display, "Other");
+}
+
+/** Every part's base color, by id. */
+export function partColors(infoMap: InfoMap, display: DisplaySettings): Record<string, string> {
+  return Object.fromEntries(infoMap.instruments.map((i) => [i.id, partColor(infoMap, display, i.id)]));
+}
+
+/** For a label or key standing for several parts whose base colors differ. */
+export const MIXED_COLOR = "#a39e95";
+
+/** One color for a set of parts: theirs if they all share it, else a neutral (never a color that's wrong for some). */
+export function membersColor(infoMap: InfoMap, display: DisplaySettings, partIds: readonly string[]): string {
+  const colors = new Set(partIds.map((id) => partColor(infoMap, display, id).toLowerCase()));
+  return colors.size === 1 ? partColor(infoMap, display, partIds[0]) : MIXED_COLOR;
+}
+
+/**
+ * The color key: one entry per color group with a shown part, in group order
+ * (sections first, in seating order, when nothing was regrouped).
+ */
+export function colorKey(infoMap: InfoMap, display: DisplaySettings): { name: string; color: string }[] {
+  const { groups, groupOf } = groupsOf(infoMap, display);
   const visible = new Set(display.visibleParts);
-  const sprites: GlowSprite[] = [];
-  for (const inst of infoMap.instruments) {
-    if (!visible.has(inst.id)) continue;
-    const pf = frame?.parts.find((p) => p.id === inst.id);
-    const level = options.forceLevel ?? pf?.level ?? 0;
-    if (level <= 0 && options.selectedId !== inst.id) continue;
-    const section = display.sections[inst.id] ?? inst.section;
-    const pos = display.positions[inst.id] ?? { x: 0.5, y: 0.5 };
-    const size = GLOW_SIZE[section];
-    const angle = Math.atan2(pos.x - CONDUCTOR.x, CONDUCTOR.y - pos.y);
-    sprites.push({
-      id: inst.id,
-      x: pos.x,
-      y: pos.y,
-      rx: size.rx,
-      ry: size.ry,
-      angle,
-      color: partColor(infoMap, display, inst.id),
-      level,
-      dynamic: pf?.dynamic ?? "mp",
-      selected: options.selectedId === inst.id,
-    });
-  }
-  const motifRings: MotifRingSprite[] = [];
-  let motifParticles: MotifParticle[] = [];
-  const fx = options.motifFx;
-  if (fx && fx.fx.index.entries.length > 0 && display.showMotifs !== false) {
-    const sections = new Map(infoMap.instruments.map((i) => [i.id, i.section]));
-    const seat = (partId: string) => (visible.has(partId) && sections.has(partId) ? (display.positions[partId] ?? { x: 0.5, y: 0.5 }) : undefined);
-    const radius = (partId: string) => GLOW_SIZE[display.sections[partId] ?? sections.get(partId) ?? "Other"].rx * MOTIF_RING_RADIUS;
-    for (const ring of motifRingsAt(fx.fx.index, fx.time, { reducedMotion: fx.reducedMotion })) {
-      const pos = seat(ring.partId);
-      if (!pos) continue;
-      motifRings.push({ ...ring, x: pos.x, y: pos.y, r: radius(ring.partId) });
-    }
-    if (!fx.reducedMotion) {
-      motifParticles = motifParticlesAt(fx.fx.index, fx.fx.events, fx.time, {
-        aspect: STAGE_ASPECT,
-        position: seat,
-        ringRadius: (partId) => radius(partId) * display.glowScale,
-        glows: sprites.filter((g) => g.level > 0.05).map((g) => ({ partId: g.id, x: g.x, y: g.y, r: g.rx * display.glowScale * 0.8 })),
-      });
-    }
-  }
-  let spotlights: SpotlightFrame[] = [];
-  let effectParticles: MotifParticle[] = [];
-  let conductorFade = 0;
-  const layers = options.effectLayers;
-  if (fx && layers && display.showMotifs !== false && (layers.spotlights.length > 0 || layers.rhythm.length > 0 || layers.trails.length > 0)) {
-    const sections = new Map(infoMap.instruments.map((i) => [i.id, i.section]));
-    const stage = {
-      aspect: STAGE_ASPECT,
-      position: (partId: string) => (visible.has(partId) && sections.has(partId) ? (display.positions[partId] ?? { x: 0.5, y: 0.5 }) : undefined),
-      color: (partId: string) => partColor(infoMap, display, partId),
-      sectionColor: (section: keyof DisplaySettings["sectionColors"]) => display.sectionColors[section],
-    };
-    const rm = fx.reducedMotion ?? false;
-    spotlights = spotlightAt(layers, fx.time, rm, stage);
-    const line = rhythmLineAt(layers, fx.time, rm, stage);
-    conductorFade = line.conductorFade;
-    effectParticles = [...line.particles, ...pitchTrailsAt(layers, fx.time, rm, stage)];
-  }
-  return {
-    sprites,
-    ...(motifRings.length > 0 ? { motifRings } : {}),
-    ...(motifParticles.length > 0 ? { motifParticles } : {}),
-    ...(spotlights.length > 0 ? { spotlights } : {}),
-    ...(effectParticles.length > 0 ? { effectParticles } : {}),
-    ...(conductorFade > 0 ? { conductorFade } : {}),
-    showSeating: options.showSeating ?? true,
-    showConductor: options.showConductor ?? true,
-    glowScale: display.glowScale,
-  };
+  return groups
+    .map((g) => ({ g, ids: infoMap.instruments.filter((i) => groupOf[i.id] === g.id && visible.has(i.id)).map((i) => i.id) }))
+    .filter((x) => x.ids.length > 0)
+    .map(({ g, ids }) => ({ name: g.name, color: membersColor(infoMap, display, ids) }));
 }

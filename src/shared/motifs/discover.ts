@@ -1,5 +1,5 @@
 /**
- * Automatic motif discovery (ADR 0027). Deterministic, no training data:
+ * Automatic motif discovery (ADR 0035). Deterministic, no training data:
  *
  * 1. Count every exact token n-gram of `minNotes` notes across all lines.
  *    Statements are counted by distinct start time, so a doubling in five

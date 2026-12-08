@@ -1,7 +1,7 @@
 /**
  * Motif map: recurring melodic/rhythmic figures found in the info map, with
  * every place they occur and which parts play them. Produced by the motif
- * engine (ADR 0027), read by the visualizer. Times are score seconds, like the
+ * engine (ADR 0035), read by the visualizer. Times are score seconds, like the
  * info map, so the sync function maps them to the recording the same way it
  * maps notes.
  */

@@ -1,5 +1,5 @@
 /**
- * Sub-rows for clips that overlap in time on one effects track (ADR 0029).
+ * Sub-rows for clips that overlap in time on one effects track (ADR 0037).
  * Computed, never saved: the clip list order stays the stacking order (a
  * later clip wins), and rows only make every clip visible and clickable.
  *

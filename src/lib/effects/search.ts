@@ -2,7 +2,7 @@ import type { EffectType } from "@/shared/effect-clips";
 import { EFFECT_CATEGORIES, EFFECTS, type EffectCategory, type EffectDef } from "./registry";
 
 /**
- * Finding an effect by name (ADR 0029). Pure, shared by the quick-insert
+ * Finding an effect by name (ADR 0037). Pure, shared by the quick-insert
  * popover and the effect library so both list the same results in the same
  * order.
  */

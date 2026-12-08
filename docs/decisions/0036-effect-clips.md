@@ -1,23 +1,23 @@
-# 0028. Effect clips: the motif visual as a timeline effect
+# 0036. Effect clips: the motif visual as a timeline effect
 
 Date: 2026-12-04
 Status: proposed
 
 ## Context
-The team liked the motif ring and particles (ADR 0027) but wanted users to
+The team liked the motif ring and particles (ADR 0035) but wanted users to
 decide when they show, rather than every kept motif lighting up wherever it
 plays. A teammate is building a timeline with effect clips, like a video
 editor, which isn't ready yet. The effect had to become something a clip
 turns on for a span of the score, applied to the parts the user picks, with
 its own settings per clip and per part.
 
-Scope: in scope (decided 2026-12-07), together with ADR 0027's stage
+Scope: in scope (decided 2026-12-07), together with ADR 0035's stage
 display. Per-clip settings come close to the later-phase "custom mappings";
 those (rules from musical information to visual effects) stay later phase.
 
 ## Decision
 - **Two modes** (`display.motifMode`). In `auto` (the default), kept motifs
-  show wherever they play, exactly as in ADR 0027. In `clips`, the effect
+  show wherever they play, exactly as in ADR 0035. In `clips`, the effect
   shows only inside effect clips.
 - **A clip** (`display.effectClips`, `src/shared/effect-clips.ts`) has:
   - a type (`effect: "note-rings"`), so the timeline can host other effects

@@ -1,16 +1,16 @@
-# 0029. Finding and inserting effects: registry, quick insert, library
+# 0037. Finding and inserting effects: registry, quick insert, library
 
 Date: 2026-12-07
 Status: proposed
 
 ## Context
-Effect clips (ADR 0028) have one type, note rings, and the only ways to add
+Effect clips (ADR 0036) have one type, note rings, and the only ways to add
 one were drawing on the Effects row or "Add clip at playhead". More effect
 types are planned (callouts, entrance ripples, spotlight, …), so users need
 to find the effect they want quickly and put it on the timeline. A teammate
 is building the real timeline, so this must not depend on it.
 
-Scope: effects are in scope (decided 2026-12-07, with ADRs 0027 and 0028).
+Scope: effects are in scope (decided 2026-12-07, with ADRs 0035 and 0036).
 
 ## Decision
 - **One registry** (`src/lib/effects/registry.ts`): one entry per effect
@@ -44,7 +44,7 @@ pickers need no change. Search is a hand-written ranking (name prefix, word
 prefix, keyword or category, description), so no dependency such as `cmdk`.
 
 Clips at the same time: the data, `insertEffect` and the renderers allow
-any number of clips over the same bars. The ADR 0028 rule "the later clip
+any number of clips over the same bars. The ADR 0036 rule "the later clip
 wins on a part" must apply to clips of the same type only; different types
 layer. On the Effects row, clips that overlap in time get their own
 sub-row (see below).

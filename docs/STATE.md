@@ -12,7 +12,7 @@ Last updated: 2026-11-16 (`feat/sync-revamp`, `feat/customize-redesign` and `fea
 | 1 | Upload score (MusicXML) + optional MP3 | in review | feat/backend-integration | Presigned S3 uploads; server parse-score job with the shared parser (`src/shared/score`); `.mxl` supported |
 | 2 | Sync score and audio (auto + manual, confidence) | in review | feat/redline-sync | Integrated tempo from original search, ported to the Web Worker (ADR 0014) and brought to parity with its Python reference (ADR 0024), chroma DTW fallback (ADR 0009); note-level markers, pending until a recompute (ADR 0018), fixed anchors inside the aligners (ADR 0021) that re-time only the stretch they reach (ADR 0024); range recomputes (ADR 0019); on real recordings 288/290 (Tchaikovsky 6) and 393/426 (Romeo and Juliet) consensus bars within 100 ms; Redline aligner as a selectable experiment (ADR 0026), so the first sync waits for "Start sync"; confidence is a heuristic, uncalibrated |
 | 3 | Information map | in review | feat/backend-integration | Parser + 20 quirk fixtures; stored as `info-map-<job>.json` in S3; types in `src/shared/info-map.ts` |
-| 4 | Customize display (one style, colors, positions, 64 parts) | in review | feat/customize-redesign, feat/motif-detection | Desktop-style editor (ADR 0022): menu bar, tool bar, undo/redo, part lanes; settings autosave to `projects.display`; 64 parts at 60 fps on a fast machine. Effects in scope (2026-12-07): motif rings and particles (ADR 0027) as effect clips on the timeline (ADR 0028), found with quick insert (E) and the Effects library (ADR 0029); spotlight, rhythm line and pitch trail clips (ADR 0030, project file v3) |
+| 4 | Customize display (one style, colors, positions, 64 parts) | in review | feat/customize-redesign, feat/motif-detection | Desktop-style editor (ADR 0022): menu bar, tool bar, undo/redo, part lanes; settings autosave to `projects.display`; 64 parts at 60 fps on a fast machine. Effects in scope (2026-12-07): motif rings and particles (ADR 0035) as effect clips on the timeline (ADR 0036), found with quick insert (E) and the Effects library (ADR 0037); spotlight, rhythm line and pitch trail clips (ADR 0038, project file v3) |
 | 5 | Generate the visual | in review | feat/backend-integration | Canvas 2D renderer; labels drawn on canvas for export |
 | 6 | Export (project file, MP4) | in review | feat/backend-integration | Browser WebCodecs + mp4-muxer (ADR 0010); history in `app.exports` |
 | 7 | Playback (controls, measure highlight, click-to-play) | in review | feat/redline-sync | Recordings play from their decoded audio (ADR 0025), Web Audio synth when there is no recording |
@@ -68,6 +68,6 @@ Status values: not started · in progress · in review · done · blocked
 ## Later-phase backlog (not in scope)
 
 Account-free mode and public share pages (ADR 0013) · Other score/audio formats (incl. extracting audio from MP4) · custom mappings
-and gradients · pitch on the glows (the Pitch trail effect is in scope, ADR 0030), articulation, ramps, look-ahead ring · browser
+and gradients · pitch on the glows (the Pitch trail effect is in scope, ADR 0038), articulation, ramps, look-ahead ring · browser
 auto-restore · audio-based instrument
 identification (see `docs/research/sync-and-instrument-identification.md`).

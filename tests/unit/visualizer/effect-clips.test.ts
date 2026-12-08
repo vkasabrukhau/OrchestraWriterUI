@@ -5,7 +5,7 @@ import { MOTIF_COLORS } from "@/shared/motif-effects";
 import {
   buildClipRingIndex,
   buildEffectFx,
-  buildScene,
+  effectSprites,
   envelopeAt,
   motifKeyAt,
   motifParticlesAt,
@@ -15,6 +15,7 @@ import {
   type ParticleStage,
 } from "@/lib/visualizer";
 import { defaultDisplay } from "@/lib/store/display-defaults";
+import { fakeComposed } from "./composed";
 import { makeInfoMap, type N } from "../motifs/helpers";
 
 // 4/4 at 60 bpm: one beat = 1 s, one bar = 4 s
@@ -210,12 +211,14 @@ describe("buildEffectFx", () => {
   it("draws rings only for visible parts, and never touches the glows", () => {
     const display = { ...defaultDisplay(infoMap), motifMode: "clips" as const, effectClips: [clip({ id: "a", parts: ["vln", "vla"] })] };
     const fx = buildEffectFx(infoMap, display, null);
-    const frame = { measure: 1, parts: infoMap.instruments.map((i) => ({ id: i.id, playing: true, dynamic: "mf" as const, level: 0.5 })) };
-    const withFx = buildScene(infoMap, display, frame as never, { motifFx: { fx, time: 1 } });
-    const without = buildScene(infoMap, display, frame as never);
-    expect(withFx.sprites).toEqual(without.sprites);
-    expect(withFx.motifRings?.map((r) => r.partId).sort()).toEqual(["vla", "vln"]);
-    const hidden = buildScene(infoMap, { ...display, visibleParts: ["vln"] }, frame as never, { motifFx: { fx, time: 1 } });
-    expect(hidden.motifRings?.map((r) => r.partId)).toEqual(["vln"]);
+    const composed = fakeComposed(infoMap, display);
+    const before = structuredClone(composed);
+    const withFx = effectSprites(infoMap, display, { fx, layers: null }, composed, { time: 1, reducedMotion: false });
+    // the composed glow frame is read, never changed
+    expect(composed).toEqual(before);
+    expect(withFx.rings.map((r) => r.partId).sort()).toEqual(["vla", "vln"]);
+    const hiddenDisplay = { ...display, visibleParts: ["vln"] };
+    const hidden = effectSprites(infoMap, hiddenDisplay, { fx, layers: null }, fakeComposed(infoMap, hiddenDisplay), { time: 1, reducedMotion: false });
+    expect(hidden.rings.map((r) => r.partId)).toEqual(["vln"]);
   });
 });

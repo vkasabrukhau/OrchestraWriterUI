@@ -4,6 +4,8 @@ import type { MotifEffects } from "./motif-effects";
 import type { MotifMap } from "./motifs";
 import type { Section } from "./sections";
 import type { SyncState } from "./sync";
+import type { ArrangementPresetId } from "./arrangement";
+import type { ColorGroup, Movement, Transform, TransformLayer } from "./display";
 
 export interface PartPosition {
   /** 0–1, left → right */
@@ -27,14 +29,37 @@ export interface DisplaySettings {
   reducedMotion: boolean;
   /** 0.6–1.4 multiplier on glow size */
   glowScale: number;
-  /** draw motif progress rings on the stage (ADR 0027); absent = on */
+  /** draw motif progress rings on the stage (ADR 0035); absent = on */
   showMotifs?: boolean;
-  /** how motifs look on the stage: ring, beam and particles (ADR 0027); absent = DEFAULT_MOTIF_EFFECTS */
+  /** how motifs look on the stage: ring, beam and particles (ADR 0035); absent = DEFAULT_MOTIF_EFFECTS */
   motifEffects?: MotifEffects;
-  /** auto: kept motifs wherever they play; clips: the effect only inside effect clips (ADR 0028); absent = auto */
+  /** auto: kept motifs wherever they play; clips: the effect only inside effect clips (ADR 0036); absent = auto */
   motifMode?: MotifMode;
   /** the effect clips, in priority order (later wins where two cover the same part); absent = none */
   effectClips?: EffectClip[];
+  /**
+   * Customize setup (ADR 0027). New projects start with `confirmed: false`,
+   * which opens the setup screens; missing means a project from before the
+   * setup flow, which opens straight in the editor.
+   */
+  layout?: DisplayLayout;
+  /** color groups (ADR 0030); missing → one per section, from `sectionColors`. Once saved, the only source of base colors. */
+  groups?: ColorGroup[];
+  /** part id → color group id; a missing or unknown entry → its section's group */
+  groupOf?: Record<string, string>;
+  /** whole-piece movement (ADR 0030); missing → the library's motion, no pull */
+  movement?: Movement;
+  /** transforms over a passage, in score seconds (ADR 0030), each on a layer */
+  transforms?: Transform[];
+  /** the Timeline's layers, bottom to top (ADR 0033); missing → one layer if there are transforms */
+  layers?: TransformLayer[];
+}
+
+export interface DisplayLayout {
+  style: "standard" | "abstract";
+  /** the last preset applied in Arrangement */
+  preset: ArrangementPresetId;
+  confirmed: boolean;
 }
 
 export type AudioSource = "uploaded" | "generated";
@@ -50,7 +75,7 @@ export interface ProjectFile {
   infoMap?: InfoMap;
   sync: SyncState | null;
   display: DisplaySettings;
-  /** motifs and the user's decisions about them (ADR 0027); null when detection never ran (added in version 2) */
+  /** motifs and the user's decisions about them (ADR 0035); null when detection never ran (added in version 2) */
   motifs: MotifMap | null;
 }
 

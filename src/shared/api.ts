@@ -1,3 +1,4 @@
+import { DEFAULT_PALETTE_ID, type Palette } from "./palettes";
 /**
  * HTTP API contracts shared by the Hono server (src/server) and the browser
  * client (src/lib/api/http.ts). Every route in docs/plan/backend-integration.md
@@ -51,8 +52,12 @@ export interface Preferences {
   exportResolution: "720p" | "1080p" | "4k";
   exportFrameRate: 30 | 60;
   emailOnExport: boolean;
-  /** effect types inserted most recently, newest first (ADR 0029) */
+  /** effect types inserted most recently, newest first (ADR 0037) */
   recentEffects: EffectType[];
+  /** the user's own color palettes (ADR 0034) */
+  palettes: Palette[];
+  /** the palette the color pickers offer (a preset or one of `palettes`) */
+  activePalette: string;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -63,6 +68,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   exportFrameRate: 60,
   emailOnExport: false,
   recentEffects: [],
+  palettes: [],
+  activePalette: DEFAULT_PALETTE_ID,
 };
 
 export interface ProfileDto extends Director {
@@ -108,7 +115,7 @@ export interface ProjectDto extends ProjectSummary {
   parseJobId: string | null;
   sync: SyncState | null;
   display: DisplaySettings | null;
-  /** motif detection results and the user's decisions (ADR 0027); null until first run */
+  /** motif detection results and the user's decisions (ADR 0035); null until first run */
   motifs: MotifMap | null;
 }
 

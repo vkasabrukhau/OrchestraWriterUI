@@ -64,7 +64,11 @@ describe("insertEffect", () => {
   it("gives a whole-stage effect no parts, and a parts effect the selected part", () => {
     useEditor.setState({ selectedId: "Vc" });
     expect(insertEffect("rhythm-line", { at: 0 })).toMatchObject({ effect: "rhythm-line", parts: [], end: { bar: 7, beat: 1 } }) // 8 bars, cut at the end of this 6-bar score;
+    // the new clip is selected, and its settings replace the part in the Editor panel (ADR 0039)
+    expect(useEditor.getState().selectedId).toBeNull();
+    useEditor.setState({ selectedId: "Vc" });
     expect(insertEffect("spotlight", { at: 0 })).toMatchObject({ effect: "spotlight", parts: ["Vc"], darkness: 0.6 });
+    useEditor.setState({ selectedId: "Vc" });
     expect(insertEffect("pitch-trail", { at: 0 })).toMatchObject({ effect: "pitch-trail", parts: ["Vc"], heads: {} });
     expect(usePreferences.getState().recentEffects.slice(0, 3)).toEqual(["pitch-trail", "spotlight", "rhythm-line"]);
   });

@@ -8,7 +8,7 @@ import {
   RING_FADE_OUT,
   buildMotifFx,
   buildMotifRingIndex,
-  buildScene,
+  effectSprites,
   motifCharacter,
   motifKeyAt,
   motifRingsAt,
@@ -19,6 +19,7 @@ import {
   unitPoint,
 } from "@/lib/visualizer";
 import { defaultDisplay } from "@/lib/store/display-defaults";
+import { fakeComposed } from "./composed";
 import { makeInfoMap, place, MOTIF } from "../motifs/helpers";
 
 // MOTIF onsets from 0: 0, 1, 1.5, 2, 3, 4 (last note 2 s) → ends at 6; at 0.125× stretch it is 8× faster (8 notes/s)
@@ -213,21 +214,28 @@ describe("motif key", () => {
   });
 });
 
-describe("buildScene with motifs", () => {
+describe("effects placed on the stage (ADR 0039)", () => {
   const fx = buildMotifFx(infoMap, slow);
+  const src = { fx, layers: null };
+  const at = (display: ReturnType<typeof defaultDisplay>, time: number, reducedMotion = false, offset?: { x: number; y: number }) =>
+    effectSprites(infoMap, display, src, fakeComposed(infoMap, display, { offset }), { time, reducedMotion });
 
-  it("adds rings at the part's seat", () => {
+  it("adds rings where the part's glow is drawn", () => {
     const display = defaultDisplay(infoMap);
-    const scene = buildScene(infoMap, display, null, { motifFx: { fx, time: 1.05 } });
-    expect(scene.motifRings).toHaveLength(1);
-    expect(scene.motifRings![0]).toMatchObject({ partId: "vln", x: display.positions.vln.x, y: display.positions.vln.y });
+    const sprites = at(display, 1.05);
+    expect(sprites.rings).toHaveLength(1);
+    expect(sprites.rings[0]).toMatchObject({ partId: "vln", x: display.positions.vln.x, y: display.positions.vln.y });
+    // a pull or transform moves the glow: the ring follows the drawn position, not the seat
+    const moved = at(display, 1.05, false, { x: 0.1, y: -0.05 });
+    expect(moved.rings[0].x).toBeCloseTo(display.positions.vln.x + 0.1);
+    expect(moved.rings[0].y).toBeCloseTo(display.positions.vln.y - 0.05);
   });
 
   it("drops rings for hidden parts and when Show motifs is off, and particles with reduced motion", () => {
     const display = defaultDisplay(infoMap);
-    expect(buildScene(infoMap, { ...display, visibleParts: ["vla"] }, null, { motifFx: { fx, time: 1.05 } }).motifRings).toBeUndefined();
-    expect(buildScene(infoMap, { ...display, showMotifs: false }, null, { motifFx: { fx, time: 1.05 } }).motifRings).toBeUndefined();
-    expect(buildScene(infoMap, display, null, { motifFx: { fx, time: 6.05 } }).motifParticles?.length).toBeGreaterThan(0);
-    expect(buildScene(infoMap, display, null, { motifFx: { fx, time: 6.05, reducedMotion: true } }).motifParticles).toBeUndefined();
+    expect(at({ ...display, visibleParts: ["vla"] }, 1.05).rings).toHaveLength(0);
+    expect(at({ ...display, showMotifs: false }, 1.05).rings).toHaveLength(0);
+    expect(at(display, 6.05).particles.length).toBeGreaterThan(0);
+    expect(at(display, 6.05, true).particles).toHaveLength(0);
   });
 });

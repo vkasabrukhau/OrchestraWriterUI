@@ -16,7 +16,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import { EditorButton, PropLabel, PropSection } from "@/components/editor/parts";
 
 /**
- * Settings for the spotlight, rhythm line and pitch trail clips (ADR 0030).
+ * Settings for the spotlight, rhythm line and pitch trail clips (ADR 0038).
  * Each slider passes a merge key, so one drag is one undo step.
  */
 

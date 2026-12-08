@@ -4,7 +4,7 @@ import { DEFAULT_MOTIF_EFFECTS, type MotifEffects, type MotifParticlePreset, typ
 import { buildMotifRingIndex, envelopeAt, segmentProgress, unitPoint, type MotifRingIndex, type RingEntry } from "./motif-rings";
 
 /**
- * Motif particles (ADR 0027, "Stage display"). Where the beam lands on each
+ * Motif particles (ADR 0035, "Stage display"). Where the beam lands on each
  * note, a burst flies out in the motif's color and particle preset; lyrical
  * motifs shed a trail behind the beam instead and burst only on the last
  * note. When 3 or more parts play the same statement, their last hits fly to

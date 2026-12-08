@@ -1,12 +1,12 @@
-# 0030. Spotlight, rhythm line and pitch trail effect clips
+# 0038. Spotlight, rhythm line and pitch trail effect clips
 
 Date: 2026-12-07
 Status: proposed
 
 ## Context
 After reviewing the mockups (`docs/mockups/effect-mockups.html`), the team
-chose three more effect types to build next to note rings (ADR 0028), found
-through the registry, quick insert and library (ADR 0029):
+chose three more effect types to build next to note rings (ADR 0036), found
+through the registry, quick insert and library (ADR 0037):
 
 - **Spotlight:** "listen to the horns here".
 - **Rhythm line:** the rhythm actually played, with a sense of the meter.
@@ -62,7 +62,7 @@ themselves stays later phase.
     - Reduced motion shows one marker at the current pitch.
   - The stage key gets a row per pitch trail with a low→high arrow.
 - **Overlap:** clips of one type follow "later wins" with the cross-fade
-  from ADR 0028. Trails stack per part; the spotlight and rhythm line stack
+  from ADR 0036. Trails stack per part; the spotlight and rhythm line stack
   stage-wide. Clips of different types layer.
 - **Editing:** each type has its own settings section.
   - Spotlight: parts, darkness, feather.

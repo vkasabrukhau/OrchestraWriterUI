@@ -18,7 +18,7 @@ import { partLine } from "./effect-clips";
 import type { MotifParticle } from "./motif-particles";
 
 /**
- * Spotlight, rhythm line and pitch trail clips (ADR 0030). Built once from the
+ * Spotlight, rhythm line and pitch trail clips (ADR 0038). Built once from the
  * clips (`buildEffectLayers`), then sampled per frame by pure functions of the
  * score time, so Preview and the MP4 export draw the same frame.
  *

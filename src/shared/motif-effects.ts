@@ -1,5 +1,5 @@
 /**
- * How kept motifs look on the stage (ADR 0027, "Stage display"): a neon ring
+ * How kept motifs look on the stage (ADR 0035, "Stage display"): a neon ring
  * around each part that plays one, and particles where the beam lands on each
  * note. Saved inside DisplaySettings (`display.motifEffects`); absent = the
  * defaults below. Every per-motif choice starts as "auto", which the

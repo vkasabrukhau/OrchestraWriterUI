@@ -7,22 +7,45 @@ import type { Dynamic } from "@/shared/dynamics";
 import { usePlayback } from "@/lib/store/playback";
 import type { MotifMap } from "@/shared/motifs";
 import {
-  Canvas2DGlowRenderer,
-  FrameEngine,
   EMPTY_EFFECT_LAYERS,
+  NO_EFFECTS,
   buildEffectFx,
   buildEffectLayers,
-  buildScene,
-  partColor,
-  trailKeyItems,
   computeLabels,
+  drawEffects,
+  drawGuides,
+  effectSprites,
+  hasEffects,
+  measureAtScoreTime,
   motifKeyAt,
+  partColor,
   placeLabels,
-  type GlowRenderer,
+  resolveStagePalette,
+  retargetLeaders,
+  shadeOf,
+  trailKeyItems,
   type MotifKeyItem,
   type StageLabel,
+  type StagePalette,
 } from "@/lib/visualizer";
+import {
+  composeFrame,
+  displayLayer,
+  GlowRendererError,
+  GlowTrack,
+  NEUTRAL_DRIVE,
+  prepareEvents,
+  legendNotes,
+  seatFor,
+  WebGLGlowRenderer,
+  type DisplayLayer,
+  type PartPull,
+  type RenderedPart,
+  type TrackSample,
+} from "@/lib/visualizer/glow";
+import type { GlowSources } from "@/lib/visualizer/glow/useGlowSources";
 import { cx } from "@/lib/utils/format";
+import { NUDGE_STEP, clampPosition } from "@/lib/editor/commands";
 import { Dyn } from "@/components/music/Dyn";
 import { LadderDots } from "@/components/music/DynamicLegend";
 import { MotifKey } from "./MotifKey";
@@ -32,8 +55,14 @@ export type { StageLabel } from "@/lib/visualizer";
 export interface StageProps {
   infoMap: InfoMap;
   display: DisplaySettings;
-  /** seconds; default reads the playback store */
+  /** score-time clock (bar counter, captions); default: the transport time */
   clock?: () => number;
+  /**
+   * Note events on the transport clock and the recording's features
+   * (useGlowSources). Without them the stage plays the score on `clock` with
+   * neutral recording intensity (the sign-in demo).
+   */
+  sources?: GlowSources;
   className?: string;
   /** customize mode: drag glows, click to select */
   interactive?: boolean;
@@ -41,13 +70,13 @@ export interface StageProps {
   onSelect?: (id: string | null) => void;
   onMove?: (id: string, pos: { x: number; y: number }) => void;
   /** a drag started / ended (Customize groups the moves into one undo step) */
-  onMoveStart?: (id: string) => void;
+  onMoveStart?: (id: string, stop: () => void) => void;
   onMoveEnd?: (id: string) => void;
   /** select only; dragging is off (the editor's "Lock layout") */
   locked?: boolean;
   /** accessible name; with `interactive` the stage is focusable so the editor can scope arrow-key nudging to it */
   ariaLabel?: string;
-  /** show a constant mid level for every visible part (Customize when paused) */
+  /** steady arrangement view: every visible part lit at 0.55 at its base position (Customize when paused) */
   previewAll?: boolean;
   showLegend?: boolean;
   showSeating?: boolean;
@@ -56,20 +85,28 @@ export interface StageProps {
   onFrame?: (parts: Array<{ id: string; playing: boolean; dynamic: Dynamic; level: number }>) => void;
   /** force label mode */
   labelMode?: DisplaySettings["labelMode"] | "none";
-  /** kept motifs draw progress rings around their parts' glows (ADR 0027) */
+  /** kept motifs draw progress rings around their parts' glows (ADR 0035) */
   motifs?: MotifMap | null;
-  /** draw motif rings and particles, or the effect clips' (ADR 0028); default true */
+  /** draw motif rings and particles, or the effect clips' (ADR 0036, 0039); default true */
   motifEffects?: boolean;
   /** drawn above the canvas in the stage frame (Customize: pitch trail head handles) */
   overlay?: React.ReactNode;
+  /** false: labels show names only, no dynamic marking (setup's Arrangement, where only seating matters) */
+  showDynamics?: boolean;
+  /** canvas resolution as a fraction of the device's (the Viewer's ½ and ¼ for speed); default 1. Pixels only. */
+  renderScale?: number;
+  /** false: keep the clock, bar counter and part activity running without drawing (a collapsed panel) */
+  draw?: boolean;
 }
 
 const LABEL_HZ = 10;
+const MAX_DPR = 2;
 
 export function Stage({
   infoMap,
   display,
   clock,
+  sources,
   className,
   interactive,
   selectedId,
@@ -88,16 +125,36 @@ export function Stage({
   motifs,
   motifEffects = true,
   overlay,
+  showDynamics = true,
+  renderScale = 1,
+  draw = true,
 }: StageProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const rendererRef = useRef<GlowRenderer | null>(null);
-  const engineRef = useRef<FrameEngine | null>(null);
+  const overlayRef = useRef<HTMLCanvasElement>(null);
+  // effects overlay (ADR 0039): between the glows and the guides, blended additively
+  const effectsRef = useRef<HTMLCanvasElement>(null);
+  const rendererRef = useRef<WebGLGlowRenderer | null>(null);
+  const paletteRef = useRef<StagePalette | null>(null);
   const displayRef = useRef(display);
-  const [labels, setLabels] = useState<StageLabel[]>([]);
   const [motifKey, setMotifKey] = useState<MotifKeyItem[]>([]);
   const [conductorHidden, setConductorHidden] = useState(false);
+  // labels with the rendered centers they were computed against (leader lines end at the drawn glow)
+  const [labels, setLabels] = useState<{ list: StageLabel[]; rendered: ReadonlyMap<string, RenderedPart> }>({ list: [], rendered: new Map() });
+  // legend lines for rules and transforms that change what color or brightness means (ADR 0030)
+  const [notes, setNotes] = useState<string[]>([]);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  // the on-stage legend's corner box, so the left label column starts below it (as in export)
+  const legendRef = useRef<HTMLDivElement>(null);
+  const [legendBox, setLegendBox] = useState<{ right: number; bottom: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const scaleRef = useRef(renderScale);
+  const fitRef = useRef<(() => void) | null>(null);
+  const renderedRef = useRef<Map<string, RenderedPart>>(new Map());
+  const offsetsRef = useRef<Map<string, { dx: number; dy: number }>>(new Map());
+  const heldRef = useRef<Map<string, { dx: number; dy: number }>>(new Map());
+  // parts a pull moves this frame: drawn base = a·seat + b (ADR 0030), so a drag can place the seat under the pointer
+  const pullsRef = useRef<Map<string, PartPull>>(new Map());
   const mode = labelMode ?? (display.showLabels ? display.labelMode : "none");
   const propsRef = useRef({ clock, interactive, selectedId, previewAll, showSeating, onMeasure, onFrame, mode });
   useEffect(() => {
@@ -105,9 +162,19 @@ export function Stage({
     propsRef.current = { clock, interactive, selectedId, previewAll, showSeating, onMeasure, onFrame, mode };
   });
 
+  // score-only fallback (no project sources): events on the score clock, neutral recording intensity
+  const fallback = useMemo(() => {
+    if (sources) return null;
+    const events = prepareEvents(infoMap, null);
+    return { events, drive: NEUTRAL_DRIVE, track: new GlowTrack(events, NEUTRAL_DRIVE) };
+  }, [infoMap, sources]);
+  const scene = sources ?? fallback!;
+  const sceneRef = useRef(scene);
+  const hasSourcesRef = useRef(!!sources);
   useEffect(() => {
-    engineRef.current = new FrameEngine(infoMap);
-  }, [infoMap]);
+    sceneRef.current = scene;
+    hasSourcesRef.current = !!sources;
+  }, [scene, sources]);
 
   // rings and particle events for kept motifs or effect clips; rebuilt when they or their look change, not on every display edit
   const motifFx = useMemo(
@@ -119,7 +186,7 @@ export function Stage({
     motifFxRef.current = motifFx;
   }, [motifFx]);
 
-  // spotlight, rhythm line and pitch trail clips (ADR 0030)
+  // spotlight, rhythm line and pitch trail clips (ADR 0038)
   const effectLayers = useMemo(
     () =>
       motifEffects
@@ -132,133 +199,290 @@ export function Stage({
     effectLayersRef.current = effectLayers;
   }, [effectLayers]);
 
-  // mount renderer + resize
+  // mount renderer + resize (only while drawing)
   useEffect(() => {
+    if (!draw) return;
     const canvas = canvasRef.current;
+    const overlay = overlayRef.current;
     const wrap = wrapRef.current;
-    if (!canvas || !wrap) return;
-    const renderer = new Canvas2DGlowRenderer();
-    renderer.mount(canvas);
+    if (!canvas || !overlay || !wrap) return;
+    const renderer = new WebGLGlowRenderer({ onError: setError, onRestored: () => setError(null) });
+    try {
+      renderer.mount(canvas);
+    } catch (err) {
+      const message = err instanceof GlowRendererError ? err.message : `The visualizer could not start: ${String(err)}`;
+      renderer.destroy();
+      queueMicrotask(() => setError(message));
+      return;
+    }
     rendererRef.current = renderer;
+    paletteRef.current = resolveStagePalette();
+    let resizeFailed = false;
     const fit = () => {
       const r = wrap.getBoundingClientRect();
-      renderer.resize(r.width, r.height, window.devicePixelRatio || 1);
+      // a reduced editing resolution never applies in full screen, where it would show as blocky
+      const full = !!document.fullscreenElement?.contains(wrap);
+      const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1) * (full ? 1 : scaleRef.current);
+      try {
+        renderer.resize(r.width * dpr, r.height * dpr);
+        // the effects overlay matches the glow canvas, so a ½ or ¼ render scale saves its pixels too
+        const fxCanvas = effectsRef.current;
+        if (fxCanvas) {
+          fxCanvas.width = Math.max(1, Math.round(r.width * dpr));
+          fxCanvas.height = Math.max(1, Math.round(r.height * dpr));
+        }
+        // a smaller size can succeed where a larger one could not allocate
+        if (resizeFailed) setError(null);
+        resizeFailed = false;
+      } catch (err) {
+        resizeFailed = true;
+        setError(err instanceof Error ? err.message : String(err));
+      }
+      const odpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
+      overlay.width = Math.max(1, Math.round(r.width * odpr));
+      overlay.height = Math.max(1, Math.round(r.height * odpr));
+      // the guides read the stage tokens; re-read them when ThemeSync switches Direction A/B
+      paletteRef.current = resolveStagePalette();
       setSize({ w: r.width, h: r.height });
     };
+    fitRef.current = fit;
+    fit();
     const ro = new ResizeObserver(fit);
     ro.observe(wrap);
-    // the renderer reads the stage tokens on resize; re-read them when ThemeSync switches Direction A/B
     const themeObserver = new MutationObserver(fit);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    // moving to a screen with another pixel ratio changes no element size
+    let dprQuery: MediaQueryList | null = null;
+    const watchDpr = () => {
+      dprQuery?.removeEventListener("change", onDpr);
+      dprQuery = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+      dprQuery.addEventListener("change", onDpr);
+    };
+    const onDpr = () => {
+      fit();
+      watchDpr();
+    };
+    watchDpr();
+    document.addEventListener("fullscreenchange", fit);
     return () => {
+      document.removeEventListener("fullscreenchange", fit);
+      dprQuery?.removeEventListener("change", onDpr);
       ro.disconnect();
       themeObserver.disconnect();
       renderer.destroy();
       rendererRef.current = null;
+      fitRef.current = null;
     };
-  }, []);
+  }, [draw]);
 
-  // render loop
+  useEffect(() => {
+    scaleRef.current = renderScale;
+    fitRef.current?.();
+  }, [renderScale]);
+
+  // frame loop: evaluate on the transport clock, draw, publish activity
   useEffect(() => {
     let raf = 0;
-    let last = performance.now();
     let labelAt = 0;
     let lastMeasure = -1;
+    let layer: DisplayLayer | null = null;
+    let layerFor: DisplaySettings | null = null;
+    let scratch: TrackSample | undefined;
+    let scratchFor: GlowTrack | null = null;
+    // the effects canvas has something on it to clear
+    let fxDrawn = true;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      const renderer = rendererRef.current;
-      const engine = engineRef.current;
-      if (!renderer || !engine) return;
       const p = propsRef.current;
       const d = displayRef.current;
-      const t = p.clock ? p.clock() : usePlayback.getState().time;
-      const dt = now - last;
-      last = now;
-      const frame = engine.compute(t, dt, d.reducedMotion);
-      if (p.onMeasure && frame.measure !== lastMeasure) {
-        lastMeasure = frame.measure;
-        p.onMeasure(frame.measure);
+      const sc = sceneRef.current;
+      // actual transport time; the score clock is separate (bars, captions)
+      const transport = hasSourcesRef.current ? usePlayback.getState().time : p.clock ? p.clock() : usePlayback.getState().time;
+      const scoreTime = p.clock ? p.clock() : transport;
+      const measure = measureAtScoreTime(infoMap, scoreTime);
+      if (p.onMeasure && measure !== lastMeasure) {
+        lastMeasure = measure;
+        p.onMeasure(measure);
       }
-      const fx = motifFxRef.current;
-      const layers = effectLayersRef.current;
-      const hasLayers = layers.spotlights.length > 0 || layers.rhythm.length > 0 || layers.trails.length > 0;
-      const showMotifs = !!fx && (fx.index.entries.length > 0 || hasLayers) && d.showMotifs !== false;
-      const scene = buildScene(infoMap, d, frame, {
-        showSeating: p.showSeating,
-        selectedId: p.selectedId,
-        forceLevel: p.previewAll ? 0.55 : undefined,
-        motifFx: showMotifs ? { fx: fx!, time: t, reducedMotion: d.reducedMotion } : undefined,
-        effectLayers: hasLayers ? layers : undefined,
-      });
-      renderer.render(scene);
+      if (layerFor !== d) {
+        layer = displayLayer(infoMap, d);
+        layerFor = d;
+      }
+      if (scratchFor !== sc.track) {
+        scratch = undefined;
+        scratchFor = sc.track;
+      }
+      const composed = composeFrame(sc.events, sc.drive, sc.track, layer!, { time: transport, scoreTime, reducedMotion: d.reducedMotion, previewAll: p.previewAll, held: heldRef.current }, scratch);
+      scratch = composed.sample;
+      renderedRef.current = new Map(composed.rendered.map((r) => [r.id, r]));
+      offsetsRef.current = composed.offsets;
+      pullsRef.current = composed.pulls;
+
+      // effects at score time, placed where the glows are drawn (ADR 0039)
+      const src = { fx: motifFxRef.current, layers: effectLayersRef.current };
+      const sprites = draw && hasEffects(src) ? effectSprites(infoMap, d, src, composed, { time: scoreTime, reducedMotion: d.reducedMotion }) : NO_EFFECTS;
+      composed.frame.shade = shadeOf(sprites.spotlights);
+
+      const renderer = rendererRef.current;
+      if (draw && renderer?.ready) {
+        renderer.render(composed.frame);
+        const fxCanvas = effectsRef.current;
+        const fctx = fxCanvas?.getContext("2d");
+        if (fxCanvas && fctx) {
+          const w = fxCanvas.clientWidth || 1;
+          const h = fxCanvas.clientHeight || 1;
+          fctx.setTransform(fxCanvas.width / w, 0, 0, fxCanvas.height / h, 0, 0);
+          if (fxDrawn || sprites.rings.length > 0 || sprites.particles.length > 0) fctx.clearRect(0, 0, w, h);
+          drawEffects(fctx, sprites, { w, h });
+          fxDrawn = sprites.rings.length > 0 || sprites.particles.length > 0;
+        }
+        const overlay = overlayRef.current;
+        const ctx = overlay?.getContext("2d");
+        if (overlay && ctx && paletteRef.current) {
+          const w = overlay.clientWidth || 1;
+          const h = overlay.clientHeight || 1;
+          ctx.setTransform(overlay.width / w, 0, 0, overlay.height / h, 0, 0);
+          ctx.clearRect(0, 0, w, h);
+          const sel = p.selectedId ? renderedRef.current.get(p.selectedId) : undefined;
+          drawGuides(ctx, {
+            width: w,
+            height: h,
+            palette: paletteRef.current,
+            seating: !!p.showSeating,
+            conductor: true,
+            conductorOpacity: 1 - sprites.conductorFade,
+            selection: sel ? [{ x: sel.x, y: sel.y, r: Math.max(0.018, sel.r * 1.35) }] : [],
+          });
+        }
+      }
       if (now - labelAt > 1000 / LABEL_HZ) {
         labelAt = now;
-        if (p.mode !== "none") setLabels(computeLabels(infoMap, d, frame.parts, p.mode, p.previewAll));
-        const key = showMotifs ? [...motifKeyAt(fx!.index, t), ...trailKeyItems(layers, t, (id) => partColor(infoMap, d, id))] : [];
+        if (p.mode !== "none") setLabels({ list: computeLabels(infoMap, d, composed.activity, p.mode, p.previewAll, composed.remapped, composed.colors), rendered: renderedRef.current });
+        const lines = legendNotes(infoMap, d, scoreTime);
+        setNotes((prev) => (prev.length === lines.length && prev.every((l, i) => l === lines[i]) ? prev : lines));
+        const fx = motifFxRef.current;
+        const shown = d.showMotifs !== false && hasEffects(src);
+        const key = shown ? [...(fx ? motifKeyAt(fx.index, scoreTime) : []), ...trailKeyItems(effectLayersRef.current, scoreTime, (id) => partColor(infoMap, d, id))] : [];
         setMotifKey((prev) => (sameKey(prev, key) ? prev : key));
         // the rhythm line takes the conductor point's place while it shows
-        const hide = (scene.conductorFade ?? 0) > 0.5;
+        const hide = sprites.conductorFade > 0.5;
         setConductorHidden((prev) => (prev === hide ? prev : hide));
-        p.onFrame?.(frame.parts);
+        p.onFrame?.(composed.activity);
+        // compute the next block ahead of the playhead while the browser is idle
+        const ahead = transport + 2;
+        const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
+        if (idle) idle(() => sc.track.prefetch(ahead));
+        else setTimeout(() => sc.track.prefetch(ahead), 0); // Safari has no requestIdleCallback
       }
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [infoMap]);
+  }, [infoMap, draw]);
 
-  // dragging
-  const dragRef = useRef<{ id: string; ox: number; oy: number } | null>(null);
-  const hit = useCallback(
-    (nx: number, ny: number) => {
-      const d = displayRef.current;
-      let best: string | null = null;
-      let bestD = 0.09;
-      for (const inst of infoMap.instruments) {
-        if (!d.visibleParts.includes(inst.id)) continue;
-        const pos = d.positions[inst.id];
-        if (!pos) continue;
-        const dist = Math.hypot((pos.x - nx) * 1.6, pos.y - ny);
-        if (dist < bestD) {
-          bestD = dist;
-          best = inst.id;
-        }
-      }
-      return best;
-    },
-    [infoMap],
-  );
+  // dragging: hits use the rendered centers; the grabbed part's animation offset is held until release.
+  // A press only becomes a drag after DRAG_SLOP px, so a click never moves a part (or adds an undo step).
+  const dragRef = useRef<{ id: string; ox: number; oy: number; sx: number; sy: number; started: boolean; wasSelected: boolean; hits: string[] } | null>(null);
+  /** parts within HIT_RADIUS of the point, nearest first (x weighted 1.6 for 16:9) */
+  const hits = useCallback((nx: number, ny: number) => {
+    const found: Array<{ id: string; d: number }> = [];
+    for (const r of renderedRef.current.values()) {
+      const d = Math.hypot((r.x - nx) * 1.6, r.y - ny);
+      if (d < HIT_RADIUS) found.push({ id: r.id, d });
+    }
+    return found.sort((a, b) => a.d - b.d).map((f) => f.id);
+  }, []);
 
   const toNorm = (e: React.PointerEvent) => {
     const r = wrapRef.current!.getBoundingClientRect();
     return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
   };
 
-  const layout = useMemo(() => placeLabels(labels, size.w, size.h), [labels, size]);
+  const legendShown = draw && (!!showLegend || notes.length > 0 || motifKey.length > 0);
+  useEffect(() => {
+    const el = legendRef.current;
+    if (!legendShown || !el) {
+      setLegendBox(null);
+      return;
+    }
+    const measure = () => setLegendBox({ right: el.offsetLeft + el.offsetWidth, bottom: el.offsetTop + el.offsetHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [legendShown]);
+
+  const layout = useMemo(() => {
+    const placed = placeLabels(labels.list, size.w, size.h, { avoidTopLeft: legendBox ?? undefined });
+    return retargetLeaders(placed, labels.rendered, size.w, size.h);
+  }, [labels, size, legendBox]);
 
   const endDrag = () => {
     const drag = dragRef.current;
     dragRef.current = null;
-    if (drag) onMoveEnd?.(drag.id);
+    if (drag?.started) {
+      heldRef.current.delete(drag.id);
+      onMoveEnd?.(drag.id);
+    }
   };
+
+  /**
+   * Keyboard on the focused stage: Tab-free part picking with [ and ] (seating
+   * order, left to right), and arrow-key nudging of the selected part. The
+   * editor's own shortcut handler nudges first (with undo merging); this covers
+   * places without it, such as setup's Arrangement.
+   */
+  const onStageKey = (e: React.KeyboardEvent) => {
+    if (e.defaultPrevented || e.metaKey || e.ctrlKey) return;
+    // by key position too, for layouts that type brackets with AltGr
+    const bracket = e.key === "[" || e.code === "BracketLeft" ? "[" : e.key === "]" || e.code === "BracketRight" ? "]" : null;
+    if (bracket) {
+      const order = [...renderedRef.current.values()].sort((a, b) => a.x - b.x || a.y - b.y).map((r) => r.id);
+      if (order.length === 0) return;
+      const i = selectedId ? order.indexOf(selectedId) : -1;
+      const next = i < 0 ? (bracket === "]" ? 0 : order.length - 1) : (i + (bracket === "]" ? 1 : order.length - 1)) % order.length;
+      onSelect?.(order[next]);
+      e.preventDefault();
+      return;
+    }
+    if (e.altKey) return;
+    // a hidden part isn't drawn: don't move it unseen
+    if (e.key.startsWith("Arrow") && selectedId && !locked && onMove && displayRef.current.visibleParts.includes(selectedId)) {
+      const p = displayRef.current.positions[selectedId] ?? { x: 0.5, y: 0.5 };
+      const f = e.shiftKey ? NUDGE_STEP.bigFactor : 1;
+      const dx = e.key === "ArrowLeft" ? -NUDGE_STEP.x : e.key === "ArrowRight" ? NUDGE_STEP.x : 0;
+      const dy = e.key === "ArrowUp" ? -NUDGE_STEP.y : e.key === "ArrowDown" ? NUDGE_STEP.y : 0;
+      onMove(selectedId, clampPosition({ x: p.x + dx * f, y: p.y + dy * f }));
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+  const selectedName = selectedId ? infoMap.instruments.find((i) => i.id === selectedId)?.name : undefined;
 
   return (
     <div
       ref={wrapRef}
-      className={cx("stage-frame aspect-video w-full", interactive && (locked ? "cursor-default" : "cursor-grab"), className)}
+      className={cx("stage-frame aspect-video w-full", interactive && (locked ? "cursor-default" : "cursor-grab touch-none"), className)}
       tabIndex={interactive ? 0 : undefined}
       role={interactive ? "group" : undefined}
       aria-label={interactive ? ariaLabel : undefined}
       data-editor-stage={interactive ? "" : undefined}
+      data-glow-audio={sources?.audio ?? "neutral"}
       onPointerDown={
         interactive
           ? (e) => {
+              if (e.button !== 0) return;
               const { x, y } = toNorm(e);
-              const id = hit(x, y);
-              onSelect?.(id);
-              if (id && !locked) {
-                const pos = displayRef.current.positions[id];
-                dragRef.current = { id, ox: pos.x - x, oy: pos.y - y };
-                onMoveStart?.(id);
+              const under = hits(x, y);
+              // a press on the part that is already selected keeps it (it may be dragged);
+              // a click without dragging then moves on to the next part under the pointer
+              const id = under.includes(selectedId ?? "") ? selectedId! : (under[0] ?? null);
+              if (id !== selectedId) onSelect?.(id);
+              if (id) {
+                const seat = displayRef.current.positions[id] ?? { x: 0.5, y: 0.5 };
+                const pull = pullsRef.current.get(id);
+                // grab the drawn (pulled) base, not the seat, so the glow stays under the pointer
+                const pos = pull ? { x: pull.a * seat.x + pull.bx, y: pull.a * seat.y + pull.by } : seat;
+                dragRef.current = { id, ox: pos.x - x, oy: pos.y - y, sx: e.clientX, sy: e.clientY, started: false, wasSelected: id === selectedId, hits: under };
                 (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
               }
             }
@@ -268,19 +492,58 @@ export function Stage({
         interactive
           ? (e) => {
               const drag = dragRef.current;
-              if (!drag) return;
+              if (!drag || locked) return;
+              if (!drag.started) {
+                if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < DRAG_SLOP) return;
+                drag.started = true;
+                heldRef.current.set(drag.id, offsetsRef.current.get(drag.id) ?? { dx: 0, dy: 0 });
+                const live = drag;
+                // the editor can cancel the drag (Esc, ⌘Z): later moves are ignored
+                onMoveStart?.(drag.id, () => {
+                  if (dragRef.current === live) dragRef.current = null;
+                  heldRef.current.delete(live.id);
+                });
+              }
               const { x, y } = toNorm(e);
-              onMove?.(drag.id, { x: clamp(x + drag.ox, 0.03, 0.97), y: clamp(y + drag.oy, 0.05, 0.9) });
+              const want = { x: x + drag.ox, y: y + drag.oy };
+              const pull = pullsRef.current.get(drag.id);
+              const seat = pull ? seatFor(want, pull.a, pull.bx, pull.by) : want;
+              onMove?.(drag.id, { x: clamp(seat.x, 0.03, 0.97), y: clamp(seat.y, 0.05, 0.9) });
             }
           : undefined
       }
-      onPointerUp={interactive ? endDrag : undefined}
+      onPointerUp={
+        interactive
+          ? () => {
+              const drag = dragRef.current;
+              // clicking again on a selected part that overlaps others steps to the next one
+              if (drag && !drag.started && drag.wasSelected && drag.hits.length > 1) {
+                const i = drag.hits.indexOf(drag.id);
+                onSelect?.(drag.hits[(i + 1) % drag.hits.length]);
+              }
+              endDrag();
+            }
+          : undefined
+      }
       onPointerCancel={interactive ? endDrag : undefined}
+      onKeyDown={interactive ? onStageKey : undefined}
     >
-      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%" }} aria-hidden />
+      {draw && (
+        <>
+          <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%" }} aria-hidden />
+          <canvas ref={effectsRef} className="pointer-events-none absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%", mixBlendMode: "plus-lighter" }} aria-hidden />
+          <canvas ref={overlayRef} className="pointer-events-none absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%" }} aria-hidden />
+        </>
+      )}
+
+      {error && (
+        <div role="alert" className="absolute inset-0 grid place-items-center p-6 text-center text-[12px] text-stage-text-2">
+          {error}
+        </div>
+      )}
 
       {/* leader lines */}
-      {mode !== "none" && size.w > 0 && (
+      {draw && mode !== "none" && size.w > 0 && (
         <svg className="pointer-events-none absolute inset-0 h-full w-full" width={size.w} height={size.h} aria-hidden>
           {layout.map((l) => (
             <polyline
@@ -296,7 +559,8 @@ export function Stage({
       )}
 
       {/* labels */}
-      {mode !== "none" &&
+      {draw &&
+        mode !== "none" &&
         layout.map((l) => (
           <div
             key={l.key}
@@ -314,7 +578,7 @@ export function Stage({
             }}
           >
             <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-stage-text-2">{l.text}</span>
-            {l.dynamic ? (
+            {!showDynamics ? null : l.dynamic ? (
               <Dyn value={l.dynamic} size="md" className="mt-1" style={{ color: l.color }} />
             ) : (
               // nothing in the group is playing: no glyph, same block height so the name doesn't jump
@@ -323,21 +587,34 @@ export function Stage({
           </div>
         ))}
 
-      {/* conductor caption */}
-      {!conductorHidden && (
+      {/* conductor caption (a rhythm line takes its place) */}
+      {draw && !conductorHidden && (
         <span className="pointer-events-none absolute bottom-[2.5%] left-1/2 -translate-x-1/2 text-[9px] font-semibold uppercase tracking-[0.2em] text-stage-text-3">
           Conductor
         </span>
       )}
 
-      {overlay}
+      {interactive && (
+        <span className="sr-only" aria-live="polite">
+          {selectedName ? `${selectedName} selected${display.visibleParts.includes(selectedId!) ? "" : " (hidden)"}` : ""}
+        </span>
+      )}
 
-      {(showLegend || motifKey.length > 0) && (
-        <div className="pointer-events-none absolute left-4 top-4 flex flex-col items-start gap-2">
+      {legendShown && (
+        <div ref={legendRef} className="pointer-events-none absolute left-4 top-4">
           {showLegend && <LadderDots />}
-          <MotifKey items={motifKey} reducedMotion={display.reducedMotion} />
+          {notes.length > 0 && (
+            <ul aria-label="What color and brightness show here" className="mt-2 max-w-[22rem] space-y-0.5 rounded-[10px] border border-white/10 bg-black/45 px-2.5 py-1.5 text-[11.5px] leading-snug text-stage-text backdrop-blur-sm">
+              {notes.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          )}
+          {motifKey.length > 0 && <MotifKey items={motifKey} reducedMotion={display.reducedMotion} className="mt-2" />}
         </div>
       )}
+
+      {overlay}
     </div>
   );
 }
@@ -345,6 +622,11 @@ export function Stage({
 function sameKey(a: MotifKeyItem[], b: MotifKeyItem[]) {
   return a.length === b.length && a.every((x, i) => x.motifId === b[i].motifId && x.trailAngle === b[i].trailAngle && x.active === b[i].active && x.count === b[i].count && x.name === b[i].name && x.color === b[i].color && x.preset === b[i].preset);
 }
+
+/** hit radius in the stage's height units (see `hits`) */
+const HIT_RADIUS = 0.09;
+/** px a press must travel before it drags */
+const DRAG_SLOP = 4;
 
 function clamp(v: number, a: number, b: number) {
   return Math.max(a, Math.min(b, v));

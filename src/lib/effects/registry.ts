@@ -2,7 +2,7 @@ import { EFFECT_TYPES, newClip, newEffectClip, type EffectClip, type EffectType,
 import type { MotifColorId } from "@/shared/motif-effects";
 
 /**
- * The effect registry (ADR 0029): one entry per effect type a user can put on
+ * The effect registry (ADR 0037): one entry per effect type a user can put on
  * the timeline. The quick-insert popover, the effect library and the track
  * all read it, so adding an effect is one entry here plus its renderer and
  * its settings; the pickers need no change. List only effects that are

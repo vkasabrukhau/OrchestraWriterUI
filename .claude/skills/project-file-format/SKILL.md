@@ -22,10 +22,10 @@ description: Schema, versioning, and packaging rules for the importable Orchestr
 the stage, `src/shared/motif-effects.ts`). Both are optional and absent means
 the defaults, so they need no version bump; the server checks `motifEffects`
 when the project is re-created. `motifMode` ("auto" | "clips") and
-`effectClips` (ADR 0028, `src/shared/effect-clips.ts`) are optional the same
+`effectClips` (ADR 0036, `src/shared/effect-clips.ts`) are optional the same
 way and checked by `parseEffectClips` on the server and on open.
 
-Version history: 1 → 2 added `motifs` (ADR 0027; a v1 file migrates to
+Version history: 1 → 2 added `motifs` (ADR 0035; a v1 file migrates to
 `motifs: null`). On open, motif occurrences are checked against the freshly
 parsed info map (`reconcileMotifs`); passages that no longer match are
 dropped with a warning.

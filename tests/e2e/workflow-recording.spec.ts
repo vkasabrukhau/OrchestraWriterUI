@@ -1,4 +1,4 @@
-import { AUDIO_FILE, DEMO, SCORE_FILE, api, expect, open, pickColor, previewBar, projectIdFrom, reload, stepUrl, test, startSync } from "./helpers";
+import { AUDIO_FILE, DEMO, SCORE_FILE, api, expect, open, openSectionGroup, pickColor, previewBar, projectIdFrom, reload, stepUrl, test, startSync, passCustomizeSetup } from "./helpers";
 
 /** Violin I's part id in the demo score. */
 const VIOLIN_I = "P10";
@@ -78,11 +78,11 @@ test("a recording goes from upload through sync, display, preview and both expor
   await test.step("Customize: a new Strings color and a dragged glow both persist", async () => {
     await page.getByRole("button", { name: "Continue to Customize" }).click();
     await expect(page).toHaveURL(stepUrl("customize"));
-    await expect(page.getByRole("heading", { name: "Customize the display", level: 1 })).toBeVisible();
+    await passCustomizeSetup(page);
 
-    const sectionColors = page.getByRole("region", { name: "Section colors" });
-    await pickColor(page, "Strings color", NEW_STRINGS, sectionColors);
-    await expect(sectionColors.getByLabel("Strings color")).toHaveValue(NEW_STRINGS);
+    const stringsRule = await openSectionGroup(page, "Strings");
+    await pickColor(page, "Hue color", NEW_STRINGS, stringsRule);
+    await expect(stringsRule.getByLabel("Hue color", { exact: true })).toHaveValue(NEW_STRINGS);
 
     // Violin I's seat comes from the saved display settings; drop it on an empty spot
     const { display } = await api(page.request).getProject(projectId);
@@ -107,14 +107,14 @@ test("a recording goes from upload through sync, display, preview and both expor
     await page.mouse.move(px(target).x, px(target).y, { steps: 12 });
     await page.mouse.up();
 
-    const selected = page.getByRole("region", { name: "Selected part" }).getByRole("heading", { level: 2 });
+    const selected = page.locator("#editor-panel-title");
     await expect(selected).toHaveText("Violin I");
 
     // autosave clears "Unsaved changes" only once the last edit is on the server
     await expect(page.getByText("Unsaved changes")).toBeHidden({ timeout: 15_000 });
     await reload(page);
     await expect(page.getByRole("heading", { name: "Customize the display", level: 1 })).toBeVisible({ timeout: 30_000 });
-    await expect(sectionColors.getByLabel("Strings color")).toHaveValue(NEW_STRINGS);
+    await expect((await openSectionGroup(page, "Strings")).getByLabel("Hue color", { exact: true })).toHaveValue(NEW_STRINGS);
 
     const after = (await api(page.request).getProject(projectId)).display!.positions[VIOLIN_I];
     expect(after.x).toBeCloseTo(target.x, 1);

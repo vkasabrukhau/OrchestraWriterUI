@@ -12,7 +12,7 @@ import { EffectIcon } from "@/components/effects/EffectIcon";
 import { FieldBox, bareInput } from "@/components/editor/parts";
 
 /**
- * The effect library (ADR 0029), at the top of the Effects tab: every effect
+ * The effect library (ADR 0037), at the top of the Effects section: every effect
  * by category, recently used first, with a search box. Click a card to add
  * the effect at the playhead, or drag it onto the effects row to add it at
  * that bar. Same registry and search as the quick-insert popover.

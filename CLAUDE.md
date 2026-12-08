@@ -28,7 +28,7 @@ not the loudness of the recording.** Brightness = dynamic, color = section.
 |---|---|---|
 | Input | MusicXML, optional MP3 | Sibelius, PDF, other audio formats |
 | Sync | Auto alignment + manual markers, confidence per measure | — |
-| Display | One style, labeled seating layout, adjustable colors/positions, up to 64 parts, brightness follows dynamics | Custom mappings, color/saturation/brightness gradients, pitch on the glows, articulation, ramps, look-ahead ring (the user-placed Pitch trail effect is in scope since 2026-12-07, ADR 0030) |
+| Display | One style, labeled seating layout, adjustable colors/positions, up to 64 parts, brightness follows dynamics | Custom mappings, color/saturation/brightness gradients, pitch on the glows, articulation, ramps, look-ahead ring (the user-placed Pitch trail effect is in scope since 2026-12-07, ADR 0038) |
 | Playback | Controls, current-measure highlight, click a measure to start | — |
 | Saving/export | Project file or MP4; accounts and server-side projects (ADR 0013) | Account-free mode, public share pages |
 

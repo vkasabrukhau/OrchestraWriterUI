@@ -1,5 +1,6 @@
 "use client";
 
+import { membersColor } from "@/lib/visualizer/scene";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Maximize2, Music2, SlidersHorizontal, Users, Waves } from "lucide-react";
@@ -15,6 +16,7 @@ import { partColor } from "@/lib/visualizer";
 import { cx } from "@/lib/utils/format";
 import { Stage } from "@/components/visualizer/Stage";
 import { useWaveform } from "@/components/visualizer/useWaveform";
+import { useGlowSources } from "@/lib/visualizer/glow/useGlowSources";
 import { Transport } from "@/components/music/Transport";
 import { ScoreView } from "@/components/music/ScoreView";
 import { Dyn } from "@/components/music/Dyn";
@@ -49,10 +51,11 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
   const motifs = useProject((s) => s.motifs);
   const clipMode = useProject((s) => s.display?.motifMode === "clips");
   const hasClips = useProject((s) => (s.display?.effectClips ?? []).some((c) => c.enabled && c.parts.length > 0));
-  // the toggle covers whatever drives the effect: kept motifs, or effect clips (ADR 0028)
+  // the toggle covers whatever drives the effect: kept motifs, or effect clips (ADR 0036)
   const hasKeptMotifs = clipMode ? hasClips : (motifs?.motifs.some((m) => m.status === "accepted") ?? false);
   const { clock, measureAt, seekMeasure, toScore, hasRecording, aligned } = useProjectTiming();
   const peaks = useWaveform({ peaks: storePeaks, infoMap });
+  const sources = useGlowSources(infoMap);
 
   const [measure, setMeasure] = useState(() => measureAt(usePlayback.getState().time));
   const [frame, setFrame] = useState<PartFrame[]>([]);
@@ -88,7 +91,7 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
           if (f?.playing && (dyn === null || DYNAMIC_INDEX[f.dynamic] > DYNAMIC_INDEX[dyn])) dyn = f.dynamic;
           level = Math.max(level, f?.level ?? 0);
         }
-        out.push({ key: section, label: section, color: display.sectionColors[section], dynamic: dyn, playing: dyn !== null, level });
+        out.push({ key: section, label: section, color: membersColor(infoMap, display, members.map((m) => m.id)), dynamic: dyn, playing: dyn !== null, level });
       }
     }
     return out;
@@ -175,14 +178,15 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
               </div>
             }
           >
-            <div ref={stageRef} className="relative [&:fullscreen]:flex [&:fullscreen]:items-center [&:fullscreen]:bg-stage">
-              <Stage infoMap={infoMap} display={display} clock={clock} onFrame={onFrame} onMeasure={onMeasure} motifs={motifs} />
+            {/* no wider than lets the stage and the transport under it fit in the window (full screen lifts the cap) */}
+            <div ref={stageRef} className="relative mx-auto max-w-[max(36rem,calc((100dvh-21rem)*16/9))] [&:fullscreen]:flex [&:fullscreen]:items-center [&:fullscreen]:bg-stage">
+              <Stage infoMap={infoMap} display={display} clock={clock} sources={sources} onFrame={onFrame} onMeasure={onMeasure} motifs={motifs} />
             </div>
           </Panel>
           {!panels.stage && (
-            // keeps the frame clock (bar counter, What's playing) running while the panel is collapsed
+            // keeps the frame clock (bar counter, What's playing) running while the panel is collapsed, without drawing
             <div className="hidden" aria-hidden>
-              <Stage infoMap={infoMap} display={display} clock={clock} onFrame={onFrame} onMeasure={onMeasure} labelMode="none" showSeating={false} />
+              <Stage infoMap={infoMap} display={display} clock={clock} sources={sources} onFrame={onFrame} onMeasure={onMeasure} labelMode="none" draw={false} />
             </div>
           )}
 
@@ -254,7 +258,7 @@ function OrchestraViewer({ frame, infoMap, display }: { frame: PartFrame[]; info
         return (
           <div key={section}>
             <h3 className="mb-2 flex items-center gap-2 text-[12px] font-medium text-ink-2">
-              <span className="h-2 w-2 rounded-full" style={{ background: display.sectionColors[section] }} aria-hidden />
+              <span className="h-2 w-2 rounded-full" style={{ background: membersColor(infoMap, display, members.map((m) => m.id)) }} aria-hidden />
               {section}
             </h3>
             <ul className="space-y-1">

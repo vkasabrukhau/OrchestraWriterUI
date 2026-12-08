@@ -1,4 +1,4 @@
-# 0027. Motif detection on the info map
+# 0035. Motif detection on the info map
 
 Date: 2026-11-19
 Status: proposed

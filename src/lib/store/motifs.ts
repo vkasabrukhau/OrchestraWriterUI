@@ -5,13 +5,14 @@ import { addMotif, emptyMotifMap, findSimilar, rediscover, selectionFromMeasures
 import { rediscoverInWorker } from "@/lib/motifs/worker-client";
 import { errorMessage } from "@/lib/api";
 import { useProject } from "./project";
-import { useEditor } from "./editor";
+import { useCustomizeUi } from "./customize-ui";
+import { useEditorLayout } from "./editor-layout";
 
 /**
- * Motif editing state on the Customize page (ADR 0027): which tab the
- * properties panel shows, which motif the part lanes outline, the bar range
- * picked on a lane for "Find similar", and whether discovery is running.
- * The motifs themselves live in the project store and are saved with it.
+ * Motif editing state on the Customize page (ADR 0035, 0039): which motif the
+ * Timeline outlines, the part and bars picked for "Find similar", and whether
+ * discovery is running. The Motifs list is a section of the Editor panel's
+ * Display view. The motifs themselves live in the project store.
  */
 
 export type InspectorTab = "properties" | "motifs" | "effects";
@@ -25,7 +26,7 @@ export interface LaneSelection {
 
 interface MotifUiState {
   tab: InspectorTab;
-  /** the motif outlined on the part lanes */
+  /** the motif outlined on the Timeline */
   activeId: string | null;
   /** lane drag selects bars instead of seeking */
   selecting: boolean;
@@ -50,9 +51,9 @@ export const useMotifUi = create<MotifUiState>((set) => ({
   setSelecting: (selecting) => set({ selecting }),
   setSelection: (selection) => {
     if (!selection) return set({ selection: null });
-    // show the result: the Motifs tab of the properties panel
-    const editor = useEditor.getState();
-    if (!editor.panels.properties) editor.togglePanel("properties");
+    // show the result: the Motifs section of the Editor panel
+    useEditorLayout.getState().showPanel("editor");
+    useCustomizeUi.getState().openSection("motifs");
     set({ selection, selecting: false, tab: "motifs", error: null });
   },
   clearError: () => set({ error: null }),

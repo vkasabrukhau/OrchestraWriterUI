@@ -15,11 +15,11 @@ import { cx } from "@/lib/utils/format";
 import { EffectIcon } from "./EffectIcon";
 
 /**
- * Quick insert (ADR 0029): the `+` on the effects row, or E anywhere in the
+ * Quick insert (ADR 0037): the `+` on the effects row, or E anywhere in the
  * editor, opens a search box over every effect. Type to filter, arrows to
  * move, Enter adds the effect at the playhead. Recently used effects come
  * first while the box is empty. Open state lives in the editor store so the
- * "Insert effect" command can open it after showing the part lanes.
+ * "Insert effect" command can open it after showing the Timeline.
  */
 export function QuickInsertEffect({ infoMap }: { infoMap: InfoMap }) {
   const open = useEditor((s) => s.effectPicker);

@@ -3,9 +3,9 @@ import type { DisplaySettings } from "@/shared/project-file";
 import { BRAVURA_DYNAMICS, DYNAMICS, louder, type Dynamic } from "@/shared/dynamics";
 import { SECTION_ORDER, type Section } from "@/shared/sections";
 import { mix } from "@/lib/utils/color";
-import { partColor } from "./scene";
 import type { MotifKeyItem } from "./motif-rings";
 import type { MotifParticlePreset } from "@/shared/motif-effects";
+import { MIXED_COLOR, membersColor, partColor } from "./scene";
 
 /**
  * Part / section labels beside each glow, with leader lines. The same layout
@@ -80,6 +80,10 @@ export function computeLabels(
   parts: LabelPart[],
   mode: LabelMode,
   previewAll?: boolean,
+  /** parts whose brightness isn't the written dynamic right now (ADR 0030): their dynamic isn't shown */
+  remapped?: ReadonlySet<string>,
+  /** each glow's color this frame (sRGB 0–1), so a label matches its glow when color follows pitch (ADR 0032) */
+  liveColors?: ReadonlyMap<string, readonly number[]>,
 ): StageLabel[] {
   const visible = new Set(display.visibleParts);
   const byId = new Map(parts.map((p) => [p.id, p]));
@@ -109,14 +113,14 @@ export function computeLabels(
       const pf = byId.get(id);
       const lv = previewAll ? 0.55 : (pf?.level ?? 0);
       level = Math.max(level, lv);
-      if (pf && (pf.playing || previewAll)) dyn = dyn ? louder(dyn, pf.dynamic) : pf.dynamic;
+      if (pf && (pf.playing || previewAll) && !remapped?.has(id)) dyn = dyn ? louder(dyn, pf.dynamic) : pf.dynamic;
     }
     const n = g.ids.length;
     const x = sx / n;
     const y = sy / n;
     const inst = instById.get(g.ids[0])!;
     const text = g.ids.length === 1 && (mode === "parts" || g.section === "Strings") ? inst.name : g.section;
-    const color = g.ids.length === 1 ? partColor(infoMap, display, g.ids[0]) : display.sectionColors[g.section];
+    const color = labelColor(infoMap, display, g.ids, liveColors);
     const side: StageLabel["side"] = g.section === "Percussion" && g.ids.length > 1 ? "top" : x < 0.5 ? "left" : "right";
     out.push({ key, text, dynamic: dyn, color, x, y, side, level, partIds: g.ids });
   }
@@ -457,6 +461,8 @@ export interface DrawLegendOptions {
   sectionColors: Record<Section, string>;
   /** sections listed in the color key, in display order; empty draws the ladder only */
   sectionsPresent: Section[];
+  /** color key entries; when given, replaces the per-section key (color groups, ADR 0030) */
+  key?: { name: string; color: string }[];
   style?: LabelStyle;
 }
 
@@ -536,14 +542,14 @@ export function drawLegend(ctx: LegendCtx, options: DrawLegendOptions): LegendBo
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.font = `600 ${m.keyTextSize}px ${style.sans}`;
-    options.sectionsPresent.forEach((section, i) => {
+    keyEntries(options).forEach(({ name, color }, i) => {
       const y = k.y + m.keyPadY + m.keyRow * i + m.keyRow / 2;
-      ctx.fillStyle = options.sectionColors[section];
+      ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(m.x + m.keyPadX + m.keyDot / 2, y, m.keyDot / 2, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = style.text;
-      withTracking(ctx, m.keyTracking, () => ctx.fillText(section.toUpperCase(), m.x + m.keyPadX + m.keyDot + 8, y));
+      withTracking(ctx, m.keyTracking, () => ctx.fillText(name.toUpperCase(), m.x + m.keyPadX + m.keyDot + 8, y));
     });
   }
   ctx.restore();
@@ -559,7 +565,7 @@ function legendLayout(ctx: LegendCtx, options: DrawLegendOptions) {
   ctx.font = `600 ${m.captionSize}px ${style.sans}`;
   const captionW = ctx.measureText(LEGEND_CAPTION).width + m.captionTracking * LEGEND_CAPTION.length;
   ctx.font = `600 ${m.keyTextSize}px ${style.sans}`;
-  const keyTextW = Math.max(0, ...options.sectionsPresent.map((s) => ctx.measureText(s.toUpperCase()).width + m.keyTracking * s.length));
+  const keyTextW = Math.max(0, ...keyEntries(options).map(({ name }) => ctx.measureText(name.toUpperCase()).width + m.keyTracking * name.length));
   ctx.restore();
 
   const rowWidth = colWidths.reduce((a, b) => a + b, 0) + m.colGap * (DYNAMICS.length - 1);
@@ -568,7 +574,7 @@ function legendLayout(ctx: LegendCtx, options: DrawLegendOptions) {
     height: m.padY * 2 + m.dot + m.dotGap + m.dynSize + m.captionGap + m.captionSize,
   };
   const captionTop = m.y + m.padY + m.dot + m.dotGap + m.dynSize + m.captionGap;
-  const n = options.sectionsPresent.length;
+  const n = keyEntries(options).length;
   const key = n
     ? { y: m.y + ladder.height + m.keyGap, width: m.keyPadX * 2 + m.keyDot + 8 + keyTextW, height: m.keyPadY * 2 + m.keyRow * n }
     : null;
@@ -765,4 +771,80 @@ function withTracking(ctx: LabelCtx, px: number, draw: () => void) {
 
 function clamp01(v: number) {
   return Math.max(0, Math.min(1, v));
+}
+
+/**
+ * Point each leader line at where its glow is drawn now. Label columns stay
+ * where `placeLabels` put them (laid out from the saved base positions, so
+ * they don't wander with the animation); only the line's last point follows
+ * the rendered centers of the label's shown parts.
+ */
+export function retargetLeaders(layout: PlacedLabel[], rendered: ReadonlyMap<string, { x: number; y: number }>, w: number, h: number): PlacedLabel[] {
+  return layout.map((l) => {
+    let sx = 0;
+    let sy = 0;
+    let n = 0;
+    for (const id of l.partIds) {
+      const r = rendered.get(id);
+      if (!r) continue;
+      sx += r.x;
+      sy += r.y;
+      n++;
+    }
+    if (n === 0 || l.line.length === 0) return l;
+    const dx = (sx / n - l.x) * w;
+    const dy = (sy / n - l.y) * h;
+    const line = l.line.slice();
+    const last = line[line.length - 1];
+    line[line.length - 1] = [last[0] + dx, last[1] + dy];
+    return { ...l, line };
+  });
+}
+
+/**
+ * Legend lines for color rules and transforms that change what color or
+ * brightness means (ADR 0030), drawn under the legend in a glass panel.
+ * Returns the panel's box (zero-size when there are no lines).
+ */
+export function drawLegendNotes(ctx: LegendCtx, x: number, y: number, lines: string[], style: LabelStyle = FALLBACK_LABEL_STYLE, draw = true): LegendBox {
+  if (lines.length === 0) return { x, y, width: 0, height: 0 };
+  const size = 12;
+  const row = 17;
+  const padX = 10;
+  const padY = 7;
+  ctx.save();
+  ctx.font = `500 ${size}px ${style.sans}`;
+  const width = Math.min(360, Math.max(...lines.map((l) => ctx.measureText(l).width))) + padX * 2;
+  const height = padY * 2 + row * lines.length;
+  if (draw) {
+    glassPanel(ctx, x, y, width, height, 10);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = style.text;
+    lines.forEach((l, i) => ctx.fillText(l, x + padX, y + padY + row * i + row / 2, width - padX * 2));
+  }
+  ctx.restore();
+  return { x, y, width, height };
+}
+
+function keyEntries(options: DrawLegendOptions): { name: string; color: string }[] {
+  return options.key ?? options.sectionsPresent.map((s) => ({ name: s, color: options.sectionColors[s] }));
+}
+
+const hex2 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0");
+
+/**
+ * A label's color: its glow's color this frame. A label for several parts
+ * shows the average of their glows (in linear light) when they share a base
+ * color, and a neutral when they don't (never a color that's wrong for some).
+ */
+export function labelColor(infoMap: InfoMap, display: DisplaySettings, ids: readonly string[], live?: ReadonlyMap<string, readonly number[]>): string {
+  const base = ids.length === 1 ? partColor(infoMap, display, ids[0]) : membersColor(infoMap, display, ids);
+  if (!live || (ids.length > 1 && base === MIXED_COLOR)) return base;
+  const got = ids.map((id) => live.get(id)).filter((c): c is readonly number[] => Boolean(c));
+  if (got.length === 0) return base;
+  const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const enc = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+  const mean = [0, 1, 2].map((k) => enc(got.reduce((a, c) => a + lin(c[k]), 0) / got.length));
+  return `#${mean.map(hex2).join("")}`;
 }

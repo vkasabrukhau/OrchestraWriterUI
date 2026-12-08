@@ -6,15 +6,16 @@ import type { InfoMap } from "@/shared/info-map";
 import { DEFAULT_EFFECT, effectDef, isEffectType } from "@/lib/effects/registry";
 import { useProject, type EditOptions } from "./project";
 import { useEditor } from "./editor";
-import { useMotifUi } from "./motifs";
+import { useCustomizeUi } from "./customize-ui";
+import { useEditorLayout } from "./editor-layout";
 import { usePreferences } from "./preferences";
 
 /**
- * Effect clip editing on Customize (ADR 0028): which clip is selected, and the
- * commands the placeholder effects track and the Effects tab share. The clips
- * live in `display.effectClips` (project store), so every change is undoable
- * and autosaved with display. When the team's timeline lands it can call these
- * same commands.
+ * Effect clip editing on Customize (ADR 0036, 0039): which clip is selected,
+ * and the commands the Timeline's effects row, the Effects library and the
+ * Editor panel share. The clips live in `display.effectClips` (project store),
+ * so every change is undoable and autosaved with display. A selected clip is
+ * the Editor panel's `effect` context; leaving that context deselects it.
  */
 
 interface ClipUiState {
@@ -31,17 +32,26 @@ export const useClipUi = create<ClipUiState>((set) => ({
   dragging: null,
   select: (selectedId) => {
     set({ selectedId });
-    if (selectedId) showEffectsTab();
+    const ui = useCustomizeUi.getState();
+    if (selectedId) {
+      // the clip's settings open in the Editor panel
+      useEditor.getState().select(null);
+      ui.setContext({ kind: "effect", id: selectedId });
+      useEditorLayout.getState().showPanel("editor");
+    } else if (ui.context.kind === "effect") {
+      ui.setContext({ kind: "global" });
+    }
   },
   setDragging: (dragging) => set({ dragging }),
   reset: () => set({ selectedId: null, dragging: null }),
 }));
 
-function showEffectsTab() {
-  const editor = useEditor.getState();
-  if (!editor.panels.properties) editor.togglePanel("properties");
-  useMotifUi.getState().setTab("effects");
-}
+// another context in the Editor panel (a part, a transform, Display) deselects the clip
+useCustomizeUi.subscribe((s, prev) => {
+  if (s.context === prev.context) return;
+  const id = useClipUi.getState().selectedId;
+  if (id && !(s.context.kind === "effect" && s.context.id === id)) useClipUi.setState({ selectedId: null });
+});
 
 function clipId(): string {
   return `clip-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -90,7 +100,7 @@ export function clipSpanFor(infoMap: InfoMap, place: ClipPlace, bars: number): {
 }
 
 /**
- * Put a new `type` clip on the timeline, on top of the others (ADR 0029). The
+ * Put a new `type` clip on the timeline, on top of the others (ADR 0037). The
  * one command every picker, the track and the team's timeline call. It
  * snaps to beats, starts with the part selected on the stage (part effects
  * only), turns clips mode on, since a clip you just added should show,

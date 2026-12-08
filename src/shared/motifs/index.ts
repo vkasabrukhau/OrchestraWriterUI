@@ -1,5 +1,5 @@
 /**
- * Motif engine (ADR 0027): finds recurring motifs in the info map and every
+ * Motif engine (ADR 0035): finds recurring motifs in the info map and every
  * part that plays them. Isomorphic and deterministic (no DOM, no training
  * data), so it runs in a Web Worker, on the server, or in tests.
  */

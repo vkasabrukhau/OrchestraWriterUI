@@ -1,11 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, LoaderCircle, Play, RotateCcw, Sparkles, SquareDashedMousePointer, Trash2, X } from "lucide-react";
+import { Check, LoaderCircle, Play, RotateCcw, Sparkles, Trash2, X } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import { setMotifStatus, setOccurrenceStatus, renameMotif, MAX_NAME_LENGTH, type Motif, type MotifMap, type MotifOccurrence } from "@/shared/motifs";
 import { useProject } from "@/lib/store/project";
 import { useEditor } from "@/lib/store/editor";
+import { useCustomizeUi } from "@/lib/store/customize-ui";
+import { barAt } from "@/lib/score/navigation";
 import { usePlayback } from "@/lib/store/playback";
 import { scoreToRecordingTime, useProjectTiming } from "@/lib/store/useProjectTiming";
 import { findMotifs, findSimilarToSelection, restoredStatus, useMotifUi, type LaneSelection } from "@/lib/store/motifs";
@@ -30,10 +32,10 @@ import { barNumber } from "@/components/music/bars";
 import { EditorButton, FieldBox, PropLabel, PropSection, bareInput } from "@/components/editor/parts";
 
 /**
- * The Motifs tab of the properties panel (ADR 0027): find recurring motifs in
- * the score, search for passages like a picked bar range, and keep, rename or
- * delete what was found. The active motif is outlined on the part lanes.
- * Everything here reads the score only, never the recording.
+ * The Motifs section of the Editor panel (ADR 0035, 0039): find recurring
+ * motifs in the score, search for passages like a picked bar range, and keep,
+ * rename or delete what was found. The open motif's passages are outlined on
+ * the Timeline. Everything here reads the score only, never the recording.
  */
 export function MotifsPanel({ infoMap }: { infoMap: InfoMap }) {
   const motifs = useProject((s) => s.motifs);
@@ -114,9 +116,9 @@ export function MotifsPanel({ infoMap }: { infoMap: InfoMap }) {
 
 function FindSimilar({ infoMap }: { infoMap: InfoMap }) {
   const selection = useMotifUi((s) => s.selection);
-  const selecting = useMotifUi((s) => s.selecting);
   const selectedPart = useEditor((s) => s.selectedId);
-  const lanesOpen = useEditor((s) => s.panels.lanes);
+  // a passage marked on the Timeline (drag across bars on the ruler or the pitch map)
+  const marked = useCustomizeUi((s) => s.range);
   const bars = infoMap.measures.length;
   const fallbackPart = selectedPart ?? infoMap.instruments[0]?.id ?? "";
   const sel: LaneSelection = selection ?? { partId: fallbackPart, fromBar: 1, toBar: Math.min(2, bars) };
@@ -129,8 +131,7 @@ function FindSimilar({ infoMap }: { infoMap: InfoMap }) {
   return (
     <PropSection title="Find similar" labelledBy="motif-similar-title">
       <p className="text-[10.5px] leading-relaxed text-ink-3">
-        Pick a passage in one part and find every place in the score that plays something like it.
-        {lanesOpen && " Or use the select tool on the part lanes and drag across a lane."}
+        Pick a passage in one part and find every place in the score that plays something like it. To pick bars on the Timeline, drag across them on the ruler, then use the marked bars.
       </p>
       <div>
         <PropLabel htmlFor="motif-part">Part</PropLabel>
@@ -152,15 +153,17 @@ function FindSimilar({ infoMap }: { infoMap: InfoMap }) {
         <EditorButton className="flex-1" variant="primary" disabled={!valid} onClick={() => findSimilarToSelection(sel)}>
           Find similar
         </EditorButton>
-        {lanesOpen && (
+        {marked && (
           <EditorButton
-            aria-pressed={selecting}
-            className={cx(selecting && "border-brass bg-brass-soft text-brass-3")}
-            onClick={() => useMotifUi.getState().setSelecting(!selecting)}
-            title="Drag across a part lane to pick bars"
+            onClick={() => {
+              const fromBar = barAt(infoMap.measures, marked.start);
+              // the range ends on a bar line: its last bar is the one before
+              const toBar = Math.max(fromBar, barAt(infoMap.measures, Math.max(marked.start, marked.end - 1e-3)));
+              edit({ fromBar, toBar });
+            }}
+            title="Use the bars marked on the Timeline"
           >
-            <SquareDashedMousePointer size={13} aria-hidden />
-            {selecting ? "Selecting…" : "Select on lanes"}
+            Use marked bars
           </EditorButton>
         )}
       </div>
@@ -420,8 +423,8 @@ function StageEffects() {
       {display.motifMode === "clips" && (
         <p className="rounded-[var(--radius-sm)] bg-paper-3 px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-2">
           The stage is showing effect clips, so the settings below apply only when you switch back to kept motifs. Each clip has its own look in the{" "}
-          <button type="button" className="font-semibold text-brass-3 hover:underline" onClick={() => useMotifUi.getState().setTab("effects")}>
-            Effects tab
+          <button type="button" className="font-semibold text-brass-3 hover:underline" onClick={() => useCustomizeUi.getState().openSection("effects")}>
+            Effects section
           </button>
           .
         </p>

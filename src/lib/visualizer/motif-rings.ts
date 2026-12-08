@@ -11,7 +11,7 @@ import {
 } from "@/shared/motif-effects";
 
 /**
- * Motif rings (ADR 0027, "Stage display"). While a part plays a kept motif,
+ * Motif rings (ADR 0035, "Stage display"). While a part plays a kept motif,
  * a neon ring around its glow fills one segment per note, each sized by the
  * rhythm. Calm motifs get a round ring and a steady beam; energetic ones get
  * a corner on every note and a beam that accelerates into each corner and
@@ -82,7 +82,7 @@ export function motifCharacter(motif: Motif): MotifCharacter {
 }
 
 /**
- * The character of plain notes (effect clips, ADR 0028): each phrase is one
+ * The character of plain notes (effect clips, ADR 0036): each phrase is one
  * statement, steps between neighbouring notes give the leaps and the log2
  * ratios of neighbouring onset gaps give the rhythm, as for a motif.
  */
@@ -121,7 +121,7 @@ function characterOf(rawRates: number[], leaps: number[], rh: number[]): MotifCh
 
 /** A motif's look with every "auto" decided. */
 export interface ResolvedMotifStyle {
-  /** the motif id, or the effect clip id (ADR 0028) */
+  /** the motif id, or the effect clip id (ADR 0036) */
   motifId: string;
   /** the stage key row this look belongs to: the motif or clip id, or `clip::part` for a part override with its own color or particles */
   keyId: string;
@@ -230,7 +230,7 @@ export interface RingEntry {
   /** the motif's first statement in the score */
   firstTime: boolean;
   style: ResolvedMotifStyle;
-  /** effect clips (ADR 0028): the clip's span and edge fades; the ring and its particles show only inside it */
+  /** effect clips (ADR 0036): the clip's span and edge fades; the ring and its particles show only inside it */
   envelope?: ClipEnvelope;
 }
 
@@ -241,7 +241,7 @@ export interface ClipEnvelope {
   fadeIn: number;
   fadeOut: number;
   /**
-   * Later clips that take this part over (ADR 0028). This clip shows
+   * Later clips that take this part over (ADR 0036). This clip shows
    * 1 − their edge envelope, so it cross-fades into a later clip over that
    * clip's fade-in, and back out of it over its fade-out.
    */
@@ -650,7 +650,7 @@ export interface MotifKeyItem {
   active: boolean;
   /** statements started so far */
   count: number;
-  /** a pitch trail row (ADR 0030): the glyph is an arrow from low to high notes, for a trail drifting at this angle (degrees) */
+  /** a pitch trail row (ADR 0038): the glyph is an arrow from low to high notes, for a trail drifting at this angle (degrees) */
   trailAngle?: number;
 }
 

@@ -64,7 +64,7 @@ export interface ApiClient {
   saveSync(id: string, sync: SyncState, options?: { keepalive?: boolean }): Promise<ProjectDto>;
   /** PUT the whole display settings; resolves with the project (updatedAt) */
   saveDisplay(id: string, display: DisplaySettings, options?: { keepalive?: boolean }): Promise<ProjectDto>;
-  /** PUT the whole motif map (ADR 0027); resolves with the project (updatedAt) */
+  /** PUT the whole motif map (ADR 0035); resolves with the project (updatedAt) */
   saveMotifs(id: string, motifs: MotifMap, options?: { keepalive?: boolean }): Promise<ProjectDto>;
 
   // processing (browser-side jobs that persist through the API)

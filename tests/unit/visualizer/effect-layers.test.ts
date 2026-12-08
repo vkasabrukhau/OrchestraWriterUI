@@ -6,7 +6,8 @@ import {
   TRAIL_PARTICLE_CAP,
   beatStrength,
   buildEffectLayers,
-  buildScene,
+  effectSprites,
+  shadeOf,
   pitchTrailsAt,
   rhythmLineAt,
   spotlightAt,
@@ -15,6 +16,7 @@ import {
   type EffectStage,
 } from "@/lib/visualizer";
 import { makeInfoMap, type N } from "../motifs/helpers";
+import { fakeComposed } from "./composed";
 
 // 4/4 at 60 bpm: one beat = 1 s, one bar = 4 s
 const scale = (start: number, pitches: number[], step = 1): N[] => pitches.map((p, i) => [p, start + i * step, step]);
@@ -79,14 +81,21 @@ describe("spotlight", () => {
       glowScale: 1,
       showMotifs: true,
     } as unknown as DisplaySettings;
-    const frame = { time: 2.1, measure: 1, parts: ["vln", "hn", "cb"].map((id) => ({ id, playing: true, dynamic: "mf" as const, level: 0.6 })) };
-    const fx = { fx: { index: { entries: [], styles: new Map() }, events: [] }, time: 2.1 } as never;
-    const plain = buildScene(infoMap, d, frame, { motifFx: fx });
-    const withFx = buildScene(infoMap, d, frame, { motifFx: fx, effectLayers: buildEffectLayers(infoMap, d) });
-    expect(withFx.sprites).toEqual(plain.sprites);
-    expect(withFx.spotlights?.length).toBe(1);
-    expect(withFx.effectParticles?.length).toBeGreaterThan(0);
+    const composed = fakeComposed(infoMap, d, { level: 0.6 });
+    const before = structuredClone(composed);
+    const withFx = effectSprites(infoMap, d, { fx: null, layers: buildEffectLayers(infoMap, d) }, composed, { time: 2.1, reducedMotion: false });
+    // the composed glow frame is read, never changed; the spotlight goes to the renderer as a shade pass
+    expect(composed).toEqual(before);
+    expect(withFx.spotlights).toHaveLength(1);
+    expect(withFx.particles.length).toBeGreaterThan(0);
     expect(withFx.conductorFade).toBe(1);
+    const shade = shadeOf(withFx.spotlights)!;
+    expect(shade).toHaveLength(1);
+    expect(shade[0].alpha).toBe(withFx.spotlights[0].alpha);
+    // x, y, radius in the renderer's 1920 × 1080 design pixels
+    const hole = withFx.spotlights[0].holes[0];
+    expect(shade[0].holes.slice(0, 3)).toEqual([hole.x * 1920, hole.y * 1080, hole.r * 1920]);
+    expect(shadeOf([])).toBeUndefined();
   });
 });
 

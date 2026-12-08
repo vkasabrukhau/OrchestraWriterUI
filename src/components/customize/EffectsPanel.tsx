@@ -47,23 +47,21 @@ import { effectDef } from "@/lib/effects/registry";
 import { PitchTrailSettings, RhythmLineSettings, SpotlightSettings } from "./ClipTypeSettings";
 
 /**
- * The Effects tab of the properties panel (ADR 0028–0030): choose whether
- * the motif effect follows kept motifs (automatic) or effect clips, list the
- * clips, and edit the selected one: its span, parts and edge fades, then its
- * type's own settings (note rings: phrasing, look and per-part overrides;
- * spotlight, rhythm line, pitch trail: ClipTypeSettings). Clips are drawn and
- * moved on the effects track above the part lanes.
+ * Effects in the Editor panel (ADR 0036–0039). The Display view's Effects
+ * section (`EffectsOverview`): the library, whether the motif effect follows
+ * kept motifs (automatic) or effect clips, and the clip list. A clip selected
+ * on the Timeline or in the list opens `EffectClipContext`: its span, parts
+ * and edge fades, then its type's own settings (note rings: phrasing, look
+ * and per-part overrides; spotlight, rhythm line, pitch trail:
+ * ClipTypeSettings). Clips are drawn and moved on the Timeline's effects row.
  */
-export function EffectsPanel({ infoMap }: { infoMap: InfoMap }) {
+export function EffectsOverview({ infoMap }: { infoMap: InfoMap }) {
   const display = useProject((s) => s.display);
   const selectedId = useClipUi((s) => s.selectedId);
   const clips = useMemo(() => display?.effectClips ?? [], [display?.effectClips]);
   const index = useMemo(() => buildClipRingIndex(infoMap, clips), [infoMap, clips]);
-  // the library folds away while a clip is selected, so its settings keep the room
-  const [libraryOpen, setLibraryOpen] = useState(false);
   if (!display) return null;
   const mode = display.motifMode ?? "auto";
-  const selected = clips.find((c) => c.id === selectedId) ?? null;
 
   return (
     <div role="group" aria-label="Effects">
@@ -71,8 +69,8 @@ export function EffectsPanel({ infoMap }: { infoMap: InfoMap }) {
         Effects draw around the glows: note rings, a spotlight, a rhythm line or pitch trails. They never change a glow&rsquo;s brightness or color.
       </p>
 
-      <PropSection title="Add an effect" labelledBy="effects-library-title" detail={selected ? <button type="button" className="underline-offset-2 hover:underline" onClick={() => setLibraryOpen((o) => !o)} aria-expanded={libraryOpen}>{libraryOpen ? "Hide" : "Show"}</button> : undefined}>
-        {(!selected || libraryOpen) && <EffectLibrary infoMap={infoMap} />}
+      <PropSection title="Add an effect" labelledBy="effects-library-title">
+        <EffectLibrary infoMap={infoMap} />
       </PropSection>
 
       <PropSection title="When it shows" labelledBy="effects-mode-title">
@@ -89,8 +87,8 @@ export function EffectsPanel({ infoMap }: { infoMap: InfoMap }) {
         />
         <p className="text-[10.5px] leading-relaxed text-ink-3">
           {mode === "auto"
-            ? "Note rings show wherever a kept motif plays (Motifs tab). Switch to effect clips to place effects yourself; the spotlight, rhythm line and pitch trail show only as clips."
-            : "Effects show only inside effect clips. Drag on the Effects row of the part lanes to add one."}
+            ? "Note rings show wherever a kept motif plays (Motifs section). Switch to effect clips to place effects yourself; the spotlight, rhythm line and pitch trail show only as clips."
+            : "Effects show only inside effect clips. Drag on the Effects row of the Timeline to add one."}
         </p>
       </PropSection>
 
@@ -100,7 +98,7 @@ export function EffectsPanel({ infoMap }: { infoMap: InfoMap }) {
         labelledBy="effects-clips-title"
       >
         {clips.length === 0 ? (
-          <p className="text-[11.5px] leading-relaxed text-ink-3">No clips yet. Add an effect above, press E, or drag across the Effects row on the part lanes.</p>
+          <p className="text-[11.5px] leading-relaxed text-ink-3">No clips yet. Add an effect above, press E, or drag across the Effects row on the Timeline.</p>
         ) : (
           <ul className="-mx-1.5 space-y-0.5" aria-labelledby="effects-clips-title">
             {[...clips].reverse().map((c) => {
@@ -135,9 +133,16 @@ export function EffectsPanel({ infoMap }: { infoMap: InfoMap }) {
         {clips.length > 1 && <p className="text-[10.5px] leading-relaxed text-ink-3">Where two clips of the same effect overlap on a part, the one higher in the list wins. Different effects draw together.</p>}
       </PropSection>
 
-      {selected && <ClipEditor key={selected.id} clip={selected} infoMap={infoMap} clipStyle={index.styles.get(selected.id)} index={index.styles} position={clips.indexOf(selected)} count={clips.length} />}
     </div>
   );
+}
+
+/** The Editor panel's view of one effect clip (its `effect` context). */
+export function EffectClipContext({ infoMap, clip }: { infoMap: InfoMap; clip: EffectClip }) {
+  const display = useProject((s) => s.display);
+  const clips = useMemo(() => display?.effectClips ?? [], [display?.effectClips]);
+  const index = useMemo(() => buildClipRingIndex(infoMap, clips), [infoMap, clips]);
+  return <ClipEditor key={clip.id} clip={clip} infoMap={infoMap} clipStyle={index.styles.get(clip.id)} index={index.styles} position={clips.findIndex((c) => c.id === clip.id)} count={clips.length} />;
 }
 
 function posText(infoMap: InfoMap, pos: ScorePos): string {
@@ -228,7 +233,7 @@ function ClipEditor({
 
 type Edit<T> = (fn: (c: T) => T, merge?: string) => void;
 
-/** Phrasing, look and per-part looks of a note-rings clip (ADR 0028). */
+/** Phrasing, look and per-part looks of a note-rings clip (ADR 0036). */
 function NoteRingsSettings({
   clip,
   infoMap,

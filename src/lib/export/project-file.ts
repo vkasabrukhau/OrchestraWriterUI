@@ -4,6 +4,7 @@ import { PROJECT_FILE_VERSION, type AudioSource, type DisplaySettings, type Proj
 import type { SyncState } from "@/shared/sync";
 import { MotifShapeError, parseMotifMap, type MotifMap } from "@/shared/motifs";
 import { EffectClipsShapeError, parseEffectClips, parseMotifMode } from "@/shared/effect-clips";
+import { sanitizeDisplayExtras } from "@/shared/display";
 
 /**
  * The .ovproj container: a zip with project.json plus the original score and
@@ -193,9 +194,9 @@ type Json = Record<string, unknown>;
  * MIGRATIONS[old] here, and add a fixture test that opens an old file.
  */
 export const MIGRATIONS: Record<number, (json: Json) => Json> = {
-  // version 2 adds motifs (ADR 0027); a version 1 file has none
+  // version 2 adds motifs (ADR 0035); a version 1 file has none
   1: (json) => ({ ...json, motifs: null }),
-  // version 3 adds the spotlight, rhythm line and pitch trail clip types (ADR 0030); a version 2 file's clips are all note rings, already valid
+  // version 3 adds the spotlight, rhythm line and pitch trail clip types (ADR 0038); a version 2 file's clips are all note rings, already valid
   2: (json) => json,
 };
 
@@ -252,7 +253,7 @@ function assertProjectShape(json: Json): ProjectFile {
     }
   }
 
-  // effect clips (ADR 0028) are optional inside display; checked like the server does
+  // effect clips (ADR 0036) are optional inside display; checked like the server does
   try {
     const d = display as Json;
     if (d.motifMode !== undefined) d.motifMode = parseMotifMode(d.motifMode);
@@ -269,7 +270,8 @@ function assertProjectShape(json: Json): ProjectFile {
     audio: { source: a.source as AudioSource, filename: (a.filename as string | null) ?? null, mp3: (a.mp3 as string | null) ?? null },
     ...(json.infoMap !== undefined ? { infoMap: json.infoMap as InfoMap } : {}),
     sync: (sync as SyncState | null | undefined) ?? null,
-    display: display as unknown as DisplaySettings,
+    // ADR 0030 fields that don't read cleanly are dropped, so the file still opens
+    display: sanitizeDisplayExtras(display as Record<string, unknown>) as unknown as DisplaySettings,
     motifs,
   };
 }

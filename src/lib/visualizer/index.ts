@@ -1,5 +1,5 @@
 export * from "./renderer";
-export * from "./canvas2d";
+export * from "./guides";
 export * from "./frame-state";
 export * from "./scene";
 export * from "./seating";
@@ -8,3 +8,5 @@ export * from "./motif-rings";
 export * from "./motif-particles";
 export * from "./effect-clips";
 export * from "./effect-layers";
+export * from "./effects-frame";
+export * from "./effects-draw";

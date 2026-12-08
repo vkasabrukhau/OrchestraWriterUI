@@ -1,13 +1,24 @@
-import { buildProject, expect, open, reload, test } from "./helpers";
+import type { Page } from "@playwright/test";
+import { buildProject, expect, open, passCustomizeSetup, reload, test } from "./helpers";
 
-/** Effect clips on the Customize page (ADR 0028): draw a clip on the effects track, edit it, saved with display. */
+/** The Editor panel (ADR 0031); its title names the view: "Display", or the open clip. */
+const editorPanel = (page: Page) => page.getByRole("complementary").filter({ has: page.locator("#editor-panel-title") });
+
+/** Open a Display section of the Editor panel (ADR 0039: Effects, Motifs) if it is closed. */
+async function openDisplaySection(page: Page, id: string): Promise<void> {
+  const header = page.locator(`[data-sidebar-section="editor-${id}"]`);
+  if ((await header.getAttribute("aria-expanded")) !== "true") await header.click();
+}
+
+/** Effect clips on the Customize page (ADR 0036, 0039): draw a clip on the Timeline's effects row, edit it in the Editor panel, saved with display. */
 test("draws an effect clip, picks its parts and look, and saves it", async ({ page, account }) => {
   void account;
   const project = await buildProject(page.request);
   await open(page, `/projects/${project.id}/customize`);
+  await passCustomizeSetup(page);
 
-  const panel = page.getByRole("complementary", { name: "Properties panel" });
-  const effects = panel.getByRole("group", { name: "Effects" });
+  const panel = editorPanel(page);
+  const title = page.locator("#editor-panel-title");
   const track = page.getByRole("listbox", { name: /Effect clips/ });
 
   await test.step("dragging on the effects track adds a clip and opens it", async () => {
@@ -18,8 +29,14 @@ test("draws an effect clip, picks its parts and look, and saves it", async ({ pa
     await page.mouse.move(box.x + 160, box.y + box.height / 2, { steps: 6 });
     await page.mouse.up();
     await expect(track.getByRole("option", { name: /Effect 1/ })).toBeVisible();
-    await expect(panel.getByRole("tab", { name: "Effects" })).toHaveAttribute("aria-selected", "true");
-    await expect(effects.getByRole("radio", { name: "Effect clips" })).toHaveAttribute("aria-checked", "true");
+    // the clip opens in the Editor panel, and drawing one turns on clips mode
+    await expect(title).toHaveText("Effect 1");
+    await page.keyboard.press("Escape");
+    await expect(title).toHaveText("Display");
+    await openDisplaySection(page, "effects");
+    await expect(panel.getByRole("group", { name: "Effects" }).getByRole("radio", { name: "Effect clips" })).toHaveAttribute("aria-checked", "true");
+    await track.getByRole("option", { name: /Effect 1/ }).click();
+    await expect(title).toHaveText("Effect 1");
   });
 
   await test.step("the clip's parts, fade and look can be edited", async () => {
@@ -49,14 +66,15 @@ test("draws an effect clip, picks its parts and look, and saves it", async ({ pa
   });
 });
 
-/** Finding an effect (ADR 0029): quick insert with E, and dragging a card from the library onto the track. */
+/** Finding an effect (ADR 0037): quick insert with E, and dragging a card from the library onto the track. */
 test("inserts an effect from quick insert and from the library", async ({ page, account }) => {
   void account;
   const project = await buildProject(page.request);
   await open(page, `/projects/${project.id}/customize`);
+  await passCustomizeSetup(page);
 
   const track = page.getByRole("listbox", { name: /Effect clips/ });
-  const panel = page.getByRole("complementary", { name: "Properties panel" });
+  const panel = editorPanel(page);
 
   await test.step("E opens quick insert; typing and Enter add the effect at the playhead", async () => {
     await expect(track).toBeVisible();
@@ -82,8 +100,9 @@ test("inserts an effect from quick insert and from the library", async ({ page, 
 
   await test.step("a library card dragged onto the track adds a second clip", async () => {
     await track.getByRole("option", { name: /Effect 1/ }).click();
-    await page.keyboard.press("Escape"); // deselect, so the library is open
-    await panel.getByRole("tab", { name: "Effects" }).click();
+    await page.keyboard.press("Escape"); // leave the clip: the panel is Display again
+    await expect(page.locator("#editor-panel-title")).toHaveText("Display");
+    await openDisplaySection(page, "effects");
     const card = panel.getByRole("button", { name: /Note rings/ }).first();
     const box = (await track.boundingBox())!;
     await card.dragTo(track, { targetPosition: { x: Math.min(box.width - 10, 400), y: box.height / 2 } });
@@ -105,14 +124,15 @@ test("inserts an effect from quick insert and from the library", async ({ page, 
   });
 });
 
-/** Spotlight, rhythm line and pitch trail clips (ADR 0030): insert each, change its settings, drag a trail head. */
+/** Spotlight, rhythm line and pitch trail clips (ADR 0038): insert each, change its settings, drag a trail head. */
 test("adds a spotlight, a rhythm line and a pitch trail and edits their settings", async ({ page, account }) => {
   void account;
   const project = await buildProject(page.request);
   await open(page, `/projects/${project.id}/customize`);
+  await passCustomizeSetup(page);
 
   const track = page.getByRole("listbox", { name: /Effect clips/ });
-  const panel = page.getByRole("complementary", { name: "Properties panel" });
+  const panel = editorPanel(page);
   const insert = async (query: string, name: RegExp) => {
     await page.locator("body").click({ position: { x: 1, y: 1 } });
     await page.keyboard.press("e");

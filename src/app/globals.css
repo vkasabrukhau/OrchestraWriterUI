@@ -25,6 +25,8 @@
   --score-range: rgba(181, 132, 44, 0.14);
   --paper: #f6f2ea;
   --paper-2: #fbf9f4;
+  /* Customize's setup card (ADR 0027): white on paper */
+  --card: #ffffff;
   --paper-3: #eee8dc;
   --paper-4: #e3dbcb;
   --paper-glass: rgba(251, 249, 244, 0.72);
@@ -102,6 +104,7 @@
   --score-paper: #ece6d8;
   --paper: #0d1014;
   --paper-2: #14181e;
+  --card: #181c23;
   --paper-3: #1b2028;
   --paper-4: #242a34;
   --paper-glass: rgba(20, 24, 30, 0.72);
@@ -177,6 +180,7 @@
 @theme inline {
   --color-paper: var(--paper);
   --color-paper-2: var(--paper-2);
+  --color-card: var(--card);
   --color-paper-3: var(--paper-3);
   --color-paper-4: var(--paper-4);
   --color-ink: var(--ink);
@@ -524,6 +528,12 @@ html.resizing-col * {
   cursor: col-resize !important;
   user-select: none !important;
 }
+/* moving a Customize panel by its header (ADR 0031) */
+html.dock-moving,
+html.dock-moving * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
 html.resizing-row,
 html.resizing-row * {
   cursor: row-resize !important;
@@ -733,4 +743,21 @@ html.resizing-row * {
 
 :root[data-theme="stage"] {
   --marker-pending: #ecc97a;
+}
+
+/* Customize setup (ADR 0027): the style cards' sample loops play on hover or focus only */
+@keyframes setup-drift {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.55; }
+  50% { transform: translate(6%, -8%) scale(1.25); opacity: 1; }
+}
+.setup-sample > * {
+  animation: setup-drift 2.4s ease-in-out infinite;
+  animation-play-state: paused;
+}
+.group:hover .setup-sample > *,
+.group:focus-visible .setup-sample > * {
+  animation-play-state: running;
+}
+@media (prefers-reduced-motion: reduce) {
+  .setup-sample > * { animation: none; }
 }

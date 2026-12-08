@@ -12,13 +12,13 @@ import { packClipRows, type ClipRows } from "@/lib/effects/rows";
 import { cx } from "@/lib/utils/format";
 
 /**
- * Placeholder effects track (ADR 0028) until the team's timeline lands: one
- * row on the part lanes' time axis. Drag on empty space to draw a clip of the
+ * The effects track (ADR 0036, 0039): the Timeline's effect clip row
+ * (`EffectsRows` places it on the Timeline's time axis). Drag on empty space to draw a clip of the
  * effect used last, drop an effect from the library to add it at that bar
- * (ADR 0029), drag a clip to move it, drag its edges to resize; everything
+ * (ADR 0037), drag a clip to move it, drag its edges to resize; everything
  * snaps to beats. Clips that overlap in time get their own sub-row, the later
  * (winning) one above; the row grows to fit (`useEffectTrackLayout`).
- * Click a clip to edit it in the Effects tab; Delete removes it and Cmd/Ctrl+D
+ * Click a clip to edit it in the Editor panel; Delete removes it and Cmd/Ctrl+D
  * duplicates it. Clips later in the list are drawn on top, and win where they
  * overlap on the same part.
  */
@@ -34,8 +34,8 @@ export interface EffectTrackLayout extends ClipRows {
 }
 
 /**
- * Sub-rows for the clips on the track and the height they need. The part
- * lanes call it to size the sticky row, and pass it to `EffectTrack`. Rows
+ * Sub-rows for the clips on the track and the height they need. The Timeline
+ * calls it to size the row, and passes it to `EffectTrack`. Rows
  * follow the saved spans, so a clip keeps its row while it is dragged.
  */
 export function useEffectTrackLayout(infoMap: InfoMap): EffectTrackLayout {
@@ -89,8 +89,6 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d") {
         e.preventDefault();
         duplicateClip(id);
-      } else if (e.key === "Escape") {
-        useClipUi.getState().select(null);
       }
     };
     el.addEventListener("keydown", onKey);
