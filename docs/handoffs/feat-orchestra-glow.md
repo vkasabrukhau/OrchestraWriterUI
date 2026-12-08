@@ -173,3 +173,42 @@ Append-only. Newest entry at the bottom. Written by `/handoff`.
 - `npx tsc --noEmit` and `npm run lint`: clean apart from `scripts/_tmp_*`.
 - Playwright: customize-editor (now with the dock and layers steps), glow-visualizer (2), open-project, workflow-recording and workflow-score-only all passed.
 - The reviewer agent's findings 1–8 are fixed, with regression tests. Screenshots of the dock and layer rows were checked by eye.
+
+## 2026-12-08 — Timeline tracks and a drifting pull (ADR 0033)
+
+**Done**
+- Timeline as tracks, top to bottom: room for effects, the layers (top first), the whole-piece track (selecting it is Display), and the pitch map.
+- Layers (`display.layers`) hold several transforms that don't overlap, and own on/off, opacity, name and order. A new Layer view in the Editor panel shows them.
+- Transforms: a passage marked on a layer's row goes on that layer. A transform moves along its row and up or down onto another layer where that layer is free (by drag or Alt+↑ / ↓).
+- Pull toward a point now drifts with the music, like the library's harmony links:
+  - the core moves by strength × amplitude;
+  - the halo follows a lagged amplitude (`F.ampLag` in the track);
+  - a silent part sits on its seat.
+- Store: `addLayer`, `updateLayer`, `removeLayer`, `moveLayer` (on layers). `addTransform` places transforms on a layer, and edits that would overlap are refused.
+
+**Decisions**
+- Owner answers this session:
+  - pull drifts like the library;
+  - order is effects, then layers, then base;
+  - on/off, opacity and order live on the layer;
+  - effects: leave room and wait for `feat/motif-detection`.
+- ADR 0033 written; it supersedes the layer model of ADR 0032.
+
+**Open questions / blockers**
+- The pull's 60 % cap is unchanged. Strong pulls only reach it at ff. Check with the owner whether the drift feels strong enough.
+- stash@{0} (the palette experiment) is still there for the owner to drop.
+- The dock and parts-list follow-ups from the previous entry are still open.
+
+**Next steps**
+1. The owner tries:
+   - marking passages on different layers, then moving a transform between layers;
+   - the Layer view (on, opacity, Up/Down);
+   - a pull while playing.
+2. When `feat/motif-detection` merges, add the effects rows above the layers.
+3. At merge: STATE.md row 4 and the CLAUDE.md scope table.
+
+**Verified by**
+- `npx vitest run tests/unit src`: 560 passed.
+- `npx tsc --noEmit` and lint: clean apart from `scripts/_tmp_*`.
+- Playwright: customize-editor (rewritten Timeline step) and glow-visualizer (2), open-project, workflow-recording and workflow-score-only passed.
+- Timeline and Layer view screenshots checked by eye.
