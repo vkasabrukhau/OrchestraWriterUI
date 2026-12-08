@@ -1,6 +1,6 @@
 "use client";
 
-import { sectionColor } from "@/lib/visualizer/scene";
+import { membersColor } from "@/lib/visualizer/scene";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Maximize2, Music2, SlidersHorizontal, Users, Waves } from "lucide-react";
@@ -85,7 +85,7 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
           if (f?.playing && (dyn === null || DYNAMIC_INDEX[f.dynamic] > DYNAMIC_INDEX[dyn])) dyn = f.dynamic;
           level = Math.max(level, f?.level ?? 0);
         }
-        out.push({ key: section, label: section, color: sectionColor(display, section), dynamic: dyn, playing: dyn !== null, level });
+        out.push({ key: section, label: section, color: membersColor(infoMap, display, members.map((m) => m.id)), dynamic: dyn, playing: dyn !== null, level });
       }
     }
     return out;
@@ -251,7 +251,7 @@ function OrchestraViewer({ frame, infoMap, display }: { frame: PartFrame[]; info
         return (
           <div key={section}>
             <h3 className="mb-2 flex items-center gap-2 text-[12px] font-medium text-ink-2">
-              <span className="h-2 w-2 rounded-full" style={{ background: sectionColor(display, section) }} aria-hidden />
+              <span className="h-2 w-2 rounded-full" style={{ background: membersColor(infoMap, display, members.map((m) => m.id)) }} aria-hidden />
               {section}
             </h3>
             <ul className="space-y-1">

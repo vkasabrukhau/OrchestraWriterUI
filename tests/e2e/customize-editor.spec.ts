@@ -145,7 +145,7 @@ test("Customize: setup, then the Viewer, Editor panel and Timeline", async ({ pa
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await expect(panelTitle).toHaveText("Melody");
     await page.getByLabel("Hue varies by").selectOption("pitch");
-    await expect(page.getByRole("list", { name: "What color and brightness show here" })).toContainText("Melody: color follows pitch");
+    await expect(page.getByRole("list", { name: "What color and brightness show here" })).toContainText(/Melody: .*color follows pitch/);
     await expect(page.getByText("Unsaved changes")).toBeHidden({ timeout: 15_000 });
     const { display } = await api(page.request).getProject(projectId);
     const melody = display!.groups!.find((g) => g.name === "Melody")!;

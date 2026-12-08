@@ -3,7 +3,7 @@ import type { DisplaySettings } from "@/shared/project-file";
 import { BRAVURA_DYNAMICS, DYNAMICS, louder, type Dynamic } from "@/shared/dynamics";
 import { SECTION_ORDER, type Section } from "@/shared/sections";
 import { mix } from "@/lib/utils/color";
-import { partColor, sectionColor } from "./scene";
+import { membersColor, partColor } from "./scene";
 
 /**
  * Part / section labels beside each glow, with leader lines. The same layout
@@ -116,7 +116,7 @@ export function computeLabels(
     const y = sy / n;
     const inst = instById.get(g.ids[0])!;
     const text = g.ids.length === 1 && (mode === "parts" || g.section === "Strings") ? inst.name : g.section;
-    const color = g.ids.length === 1 ? partColor(infoMap, display, g.ids[0]) : sectionColor(display, g.section);
+    const color = g.ids.length === 1 ? partColor(infoMap, display, g.ids[0]) : membersColor(infoMap, display, g.ids);
     const side: StageLabel["side"] = g.section === "Percussion" && g.ids.length > 1 ? "top" : x < 0.5 ? "left" : "right";
     out.push({ key, text, dynamic: dyn, color, x, y, side, level, partIds: g.ids });
   }
@@ -457,6 +457,8 @@ export interface DrawLegendOptions {
   sectionColors: Record<Section, string>;
   /** sections listed in the color key, in display order; empty draws the ladder only */
   sectionsPresent: Section[];
+  /** color key entries; when given, replaces the per-section key (color groups, ADR 0030) */
+  key?: { name: string; color: string }[];
   style?: LabelStyle;
 }
 
@@ -536,14 +538,14 @@ export function drawLegend(ctx: LegendCtx, options: DrawLegendOptions): LegendBo
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.font = `600 ${m.keyTextSize}px ${style.sans}`;
-    options.sectionsPresent.forEach((section, i) => {
+    keyEntries(options).forEach(({ name, color }, i) => {
       const y = k.y + m.keyPadY + m.keyRow * i + m.keyRow / 2;
-      ctx.fillStyle = options.sectionColors[section];
+      ctx.fillStyle = color;
       ctx.beginPath();
       ctx.arc(m.x + m.keyPadX + m.keyDot / 2, y, m.keyDot / 2, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = style.text;
-      withTracking(ctx, m.keyTracking, () => ctx.fillText(section.toUpperCase(), m.x + m.keyPadX + m.keyDot + 8, y));
+      withTracking(ctx, m.keyTracking, () => ctx.fillText(name.toUpperCase(), m.x + m.keyPadX + m.keyDot + 8, y));
     });
   }
   ctx.restore();
@@ -559,7 +561,7 @@ function legendLayout(ctx: LegendCtx, options: DrawLegendOptions) {
   ctx.font = `600 ${m.captionSize}px ${style.sans}`;
   const captionW = ctx.measureText(LEGEND_CAPTION).width + m.captionTracking * LEGEND_CAPTION.length;
   ctx.font = `600 ${m.keyTextSize}px ${style.sans}`;
-  const keyTextW = Math.max(0, ...options.sectionsPresent.map((s) => ctx.measureText(s.toUpperCase()).width + m.keyTracking * s.length));
+  const keyTextW = Math.max(0, ...keyEntries(options).map(({ name }) => ctx.measureText(name.toUpperCase()).width + m.keyTracking * name.length));
   ctx.restore();
 
   const rowWidth = colWidths.reduce((a, b) => a + b, 0) + m.colGap * (DYNAMICS.length - 1);
@@ -568,7 +570,7 @@ function legendLayout(ctx: LegendCtx, options: DrawLegendOptions) {
     height: m.padY * 2 + m.dot + m.dotGap + m.dynSize + m.captionGap + m.captionSize,
   };
   const captionTop = m.y + m.padY + m.dot + m.dotGap + m.dynSize + m.captionGap;
-  const n = options.sectionsPresent.length;
+  const n = keyEntries(options).length;
   const key = n
     ? { y: m.y + ladder.height + m.keyGap, width: m.keyPadX * 2 + m.keyDot + 8 + keyTextW, height: m.keyPadY * 2 + m.keyRow * n }
     : null;
@@ -685,4 +687,8 @@ export function drawLegendNotes(ctx: LegendCtx, x: number, y: number, lines: str
   }
   ctx.restore();
   return { x, y, width, height };
+}
+
+function keyEntries(options: DrawLegendOptions): { name: string; color: string }[] {
+  return options.key ?? options.sectionsPresent.map((s) => ({ name: s, color: options.sectionColors[s] }));
 }

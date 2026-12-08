@@ -46,3 +46,25 @@ export function partColor(infoMap: InfoMap, display: DisplaySettings, partId: st
 export function partColors(infoMap: InfoMap, display: DisplaySettings): Record<string, string> {
   return Object.fromEntries(infoMap.instruments.map((i) => [i.id, partColor(infoMap, display, i.id)]));
 }
+
+/** For a label or key standing for several parts whose base colors differ. */
+export const MIXED_COLOR = "#a39e95";
+
+/** One color for a set of parts: theirs if they all share it, else a neutral (never a color that's wrong for some). */
+export function membersColor(infoMap: InfoMap, display: DisplaySettings, partIds: readonly string[]): string {
+  const colors = new Set(partIds.map((id) => partColor(infoMap, display, id).toLowerCase()));
+  return colors.size === 1 ? partColor(infoMap, display, partIds[0]) : MIXED_COLOR;
+}
+
+/**
+ * The color key: one entry per color group with a shown part, in group order
+ * (sections first, in seating order, when nothing was regrouped).
+ */
+export function colorKey(infoMap: InfoMap, display: DisplaySettings): { name: string; color: string }[] {
+  const { groups, groupOf } = groupsOf(infoMap, display);
+  const visible = new Set(display.visibleParts);
+  return groups
+    .map((g) => ({ g, ids: infoMap.instruments.filter((i) => groupOf[i.id] === g.id && visible.has(i.id)).map((i) => i.id) }))
+    .filter((x) => x.ids.length > 0)
+    .map(({ g, ids }) => ({ name: g.name, color: membersColor(infoMap, display, ids) }));
+}

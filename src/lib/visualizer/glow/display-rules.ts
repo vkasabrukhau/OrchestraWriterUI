@@ -157,7 +157,8 @@ export function partLook(rules: DisplayRules, p: number, ts: number, drivers: Dr
         lch = mixLch(current(), ruleLch(rule, base, drivers), e);
         colorTouched = true;
       }
-      if (t.rule?.brightness) {
+      // a brightness row left at the default (the written dynamic) over a dynamic below changes nothing
+      if (t.rule?.brightness && !(brightnessIsDefault(t.rule.brightness) && look.level === null)) {
         const below = look.level ?? dynamicLevel(dyn);
         const mine = ruleLevel({ ...pr.rule, brightness: t.rule.brightness }, drivers) ?? dynamicLevel(dyn);
         look.level = below + (mine - below) * e;
@@ -204,8 +205,11 @@ export function seatFor(pos: { x: number; y: number }, a: number, bx: number, by
 
 const ENDS: Record<By, string> = { none: "", pitch: "low → high", instrument: "across its parts", dynamic: "pp → fff" };
 
-function ruleNote(rule: Partial<ColorRule>): string[] {
+function ruleNote(rule: Partial<ColorRule>, transform = false): string[] {
   const out: string[] = [];
+  // a transform that sets one color, or a fixed saturation, still changes what color means for its passage
+  if (transform && rule.hue && (rule.hue.by === "none" || rule.hue.spread === 0)) out.push("color changed");
+  if (transform && rule.saturation && rule.saturation.by === "none" && rule.saturation.base !== 1) out.push(rule.saturation.base < 1 ? "paler" : "more saturated");
   if (rule.hue && rule.hue.by !== "none" && rule.hue.spread > 0) out.push(`color follows ${rule.hue.by === "instrument" ? "part" : rule.hue.by} (${ENDS[rule.hue.by]})`);
   if (rule.saturation && rule.saturation.by !== "none") out.push(`saturation follows ${rule.saturation.by === "instrument" ? "part" : rule.saturation.by}`);
   if (rule.brightness && !brightnessIsDefault(rule.brightness)) {
@@ -227,13 +231,19 @@ export function legendNotes(infoMap: InfoMap, display: DisplaySettings, ts: numb
   for (const g of groups) {
     if (!infoMap.instruments.some((i) => groupOf[i.id] === g.id && visible.has(i.id))) continue;
     const bits = ruleNote(g.rule);
+    // a group someone made isn't a section, so the key alone can't say who is in it
+    if (!g.section) {
+      const names = infoMap.instruments.filter((i) => groupOf[i.id] === g.id && visible.has(i.id)).map((i) => i.shortName || i.name);
+      bits.unshift(names.length > 3 ? `${names.slice(0, 3).join(", ")} +${names.length - 3}` : names.join(", "));
+    }
     if (bits.length) lines.push(`${g.name}: ${bits.join("; ")}`);
   }
   for (const t of display.transforms ?? []) {
     if (!all && (ts < t.start || ts >= t.end)) continue;
-    const bits = t.combine === "replace" ? ruleNote(t.rule ?? {}) : [];
+    const bits = t.combine === "replace" ? ruleNote(t.rule ?? {}, true) : [];
     if (t.combine === "add" && t.shift) {
       if (t.shift.hue) bits.push(`color turned ${t.shift.hue > 0 ? "+" : ""}${Math.round(t.shift.hue)}°`);
+      if (t.shift.saturation) bits.push(t.shift.saturation < 0 ? "paler" : "more saturated");
       if (t.shift.brightness) bits.push(`brightness ${t.shift.brightness > 0 ? "+" : ""}${Math.round(t.shift.brightness * 100)}%, not the dynamic`);
     }
     if (bits.length) lines.push(`${t.name}: ${bits.join("; ")}`);
