@@ -212,3 +212,39 @@ Append-only. Newest entry at the bottom. Written by `/handoff`.
 - `npx tsc --noEmit` and lint: clean apart from `scripts/_tmp_*`.
 - Playwright: customize-editor (rewritten Timeline step) and glow-visualizer (2), open-project, workflow-recording and workflow-score-only passed.
 - Timeline and Layer view screenshots checked by eye.
+
+## 2026-12-08 — Color ranges by their ends, and palettes (ADR 0034)
+
+**Done**
+- A color group's varying hue is set by two end colors ("At low" / "At high"), with Swap ends, Long way round, and Use ± spread. The ends set the hue only. Parts keep their own shade, and brightness still follows the dynamic.
+- Palettes:
+  - presets Concert, Warm, Cool, Pastel and Vivid;
+  - the user's own (up to 24 × 12 colors), saved in account preferences.
+- A ▾ beside every color picker in Customize offers the active palette.
+- Display → Palettes chooses a palette, applies it to the color groups (one undo step), and makes, edits, duplicates and deletes your own (with an Undo toast).
+- Preferences now PUT only the changed keys.
+
+**Decisions**
+- Owner answers this session:
+  - pick the two end colors;
+  - presets Concert plus Warm, Cool, Pastel and Vivid;
+  - palettes saved to the account;
+  - swatches by every picker plus apply to groups.
+- Ends change the hue only, not lightness (reviewer: lightness would be a later-phase brightness gradient). ADR 0034.
+
+**Open questions / blockers**
+- No API test for `PUT /api/me` with palettes: Docker isn't available here. Add one to `tests/api` when it is.
+- A failed preferences save is still silent.
+- "Palettes…" in the popover jumps to Display and leaves the group view.
+
+**Next steps**
+1. The owner tries:
+   - a range by its ends;
+   - applying Cool or Vivid;
+   - making a palette from the groups.
+2. Add the API test and a toast when a preferences save fails.
+
+**Verified by**
+- `npx vitest run tests/unit src`: 573 passed. tsc and lint are clean.
+- Playwright: palettes (new), customize-editor, open-project and workflow-recording passed. glow-visualizer and workflow-score-only passed before the review fixes.
+- Screenshots of the popover, the range ends and the Palettes section checked by eye.
