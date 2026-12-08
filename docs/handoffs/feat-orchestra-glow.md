@@ -133,3 +133,43 @@ Append-only. Newest entry at the bottom. Written by `/handoff`.
 - `npm run lint`: clean apart from `scripts/_tmp_*`.
 - Playwright: customize-editor, glow-visualizer (2), open-project, workflow-recording and workflow-score-only — 6 passed.
 - Screenshots of the group, range, transform and pull flows checked by eye.
+
+## 2026-12-08 — Customize dock (ADR 0031) and transforms as layers (ADR 0032)
+
+**Done**
+- Dock: every Customize panel (Stage, Playback, Score, Timeline, Editor) can be resized, minimized, maximized, hidden and moved, by drag or menu. The layout is remembered per browser. Separators push through to further panels. The new Score panel shows the engraved score. Playback keeps running with its panel hidden (`src/lib/editor/dock.ts`, `src/components/editor/Dock.tsx`, `src/lib/store/editor-layout.ts`).
+- Layers model: transforms are layers applied bottom to top. Each has optional `enabled`, `opacity` and `invert`; ids are unique, and an import drops a bad layer on its own (`src/shared/display.ts`, `display-rules.ts`). Labels take each glow's color per frame, on stage and in the MP4.
+- Store: reorder, duplicate, split, paste. A new layer and its first edits are one undo step until the selection leaves it.
+- Drags: they register in `src/lib/editor/drag.ts`, so Esc and ⌘Z cancel one without leaving an undo step.
+- Keys: one Esc handler with a fixed order: drag → picking → maximized panel → part → Display. Layer keys ⌘C, ⌘V, ⌘D, ⌘K, ⌘[ and ⌘] act only on a selected layer and otherwise stay the browser's.
+- Timeline: one row per layer, top first. Each row has a grip, an eye, double-click rename and an opacity badge; clips have fade handles. The Transform panel gets a Layer group and Invert.
+
+**Decisions**
+- ADR 0031 (dock) and ADR 0032 (transform layers) are written and accepted per the owner's requests.
+- Defaults I chose; the owner can override any of them:
+  - The Score panel shows all parts.
+  - Split is ⌘K; S and H keep their meanings.
+  - ⌘[ / ⌘] are taken at the ends of the stack (no browser Back).
+  - Paste falls back to all parts when its targets are gone.
+  - Array order is the stack, with no migration.
+- Effects are not built here. `origin/feat/motif-detection` owns them, and the Effects track stays hidden.
+
+**Open questions / blockers**
+- stash@{0} still holds the palette and seat experiment. Drop or pop it only with the owner.
+- Not done:
+  - the parts list's dots still show the base color, not the live one;
+  - dock: focus doesn't move when a panel is minimized or hidden;
+  - no aria-live announcements for layout changes;
+  - resize reallocation isn't throttled.
+- Merging still needs team sign-off on principle 1 and the MVP table (ADR 0028, 0030, 0032).
+
+**Next steps**
+1. The owner tries the layers flow: T, Add to, opacity, eye, ⌘[ / ⌘], ⌘D, ⌘K and ⌘Z mid-drag. Also try the dock: drag a panel header, maximize, Reset layout.
+2. At merge: STATE.md row 4 and the CLAUDE.md scope table.
+3. Reconcile with `feat/motif-detection` when it lands (Effects track, layer rows).
+
+**Verified by**
+- `npx vitest run tests/unit src`: 551 passed.
+- `npx tsc --noEmit` and `npm run lint`: clean apart from `scripts/_tmp_*`.
+- Playwright: customize-editor (now with the dock and layers steps), glow-visualizer (2), open-project, workflow-recording and workflow-score-only all passed.
+- The reviewer agent's findings 1–8 are fixed, with regression tests. Screenshots of the dock and layer rows were checked by eye.
