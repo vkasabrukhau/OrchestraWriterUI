@@ -23,8 +23,6 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/lib/audio", () => ({ peaksFromInfoMap: () => [0.3, 0.3] }));
 
 import { useProject } from "@/lib/store/project";
-import { arrangementPositions } from "@/lib/visualizer/arrangements";
-import { defaultPositions } from "@/lib/visualizer/seating";
 import { resolveGroups } from "@/shared/display";
 import { legendNotes } from "@/lib/visualizer/glow/display-rules";
 import { partColor } from "@/lib/visualizer/scene";
@@ -92,7 +90,6 @@ afterEach(() => {
 });
 
 const s = () => useProject.getState();
-const visible = () => [...s().display!.visibleParts].sort();
 
 const groupOf = (id: string) => resolveGroups(infoMap.instruments, s().display!).groupOf[id];
 
