@@ -338,7 +338,7 @@ export async function previewBar(page: Page): Promise<number> {
  * prototype setter (React tracks the instance one), then input and change.
  */
 export async function pickColor(page: Page, label: string, hex: string, scope = page.locator("body")): Promise<void> {
-  await scope.getByLabel(label).evaluate((el, value) => {
+  await scope.getByLabel(label, { exact: true }).evaluate((el, value) => {
     const input = el as HTMLInputElement;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Crosshair, Search } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
@@ -147,6 +147,7 @@ function HueEnds({ idPrefix, hue, onChange }: { idPrefix: string; hue: HueRow; o
       <Row label={`At ${hi}`}>
         <PaletteColor value={high} onChange={(c) => onChange(hueFromEnds(hue, low, c), `${idPrefix}:hue-high`)} onPick={(c) => onChange(hueFromEnds(hue, low, c))} label={`Color at ${hi}`} />
       </Row>
+      <p className="pl-22 text-[11.5px] leading-snug text-ink-2">The ends set the color; each part keeps its own shade, and brightness still shows the dynamic.</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-22 text-[11.5px]">
         <button type="button" onClick={() => onChange(hueFromEnds(hue, high, low))} className="flex items-center gap-1 text-brass-3 hover:underline">
           <ArrowLeftRight size={11} aria-hidden />
@@ -187,6 +188,14 @@ export function RuleRows({
   optional?: boolean;
   otherBases?: string[];
 }) {
+  // a drag of the base color turns set ends from where it started, so they don't lose chroma step by step
+  const turnFrom = useRef<{ row: HueRow; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const turnDrag = (h: HueRow, c: string): HueRow => {
+    const from = turnFrom.current?.row ?? h;
+    if (turnFrom.current) clearTimeout(turnFrom.current.timer);
+    turnFrom.current = { row: from, timer: setTimeout(() => (turnFrom.current = null), 1000) };
+    return hueTurned(from, c);
+  };
   const set = <K extends keyof ColorRule>(key: K, row: ColorRule[K] | undefined, merge?: string) => {
     const next = { ...rule };
     if (row === undefined) delete next[key];
@@ -219,7 +228,7 @@ export function RuleRows({
         {hue ? (
           <>
             <Row label="Color">
-              <PaletteColor value={hue.base} onChange={(c) => set("hue", hueTurned(hue, c), `${idPrefix}:hue-base`)} onPick={(c) => set("hue", hueTurned(hue, c))} label="Hue color" />
+              <PaletteColor value={hue.base} onChange={(c) => set("hue", turnDrag(hue, c), `${idPrefix}:hue-base`)} onPick={(c) => set("hue", hueTurned(hue, c))} label="Hue color" />
             </Row>
             <Row label="Varies by" htmlFor={`${idPrefix}-hue-by`}>
               <BySelect id={`${idPrefix}-hue-by`} label="Hue varies by" value={hue.by} onChange={(by) => set("hue", { ...hue, by, spread: by === "none" ? 0 : hue.spread || 30 })} />

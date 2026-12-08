@@ -84,21 +84,18 @@ export function PalettePopover({ value, onPick, label }: { value: string; onPick
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button type="button" aria-label="Palette colors" title={`${label}: pick from a palette`} className="grid h-5 w-4 place-items-center rounded-[3px] text-ink-3 hover:bg-paper-3 hover:text-ink">
+        <button type="button" aria-label={`${label}: palette`} title="Pick from a palette" className="grid h-5 w-4 place-items-center rounded-[3px] text-ink-3 hover:bg-paper-3 hover:text-ink">
           <ChevronDown size={12} aria-hidden />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          aria-label="Palette colors"
+          aria-label={`${label}: palette`}
           className="card z-50 w-60 space-y-2 p-2.5 text-[12px]"
           sideOffset={6}
           align="start"
           collisionPadding={12}
-          // the editor's one Esc handler would leave the view too; close only this
-          onEscapeKeyDown={(e) => {
-            e.stopPropagation();
-          }}
+          // Esc closes only this: the editor's Esc handler skips keys from inside a [role=dialog]
         >
           <PaletteSelect id={`pal-pop-${label.replace(/\W+/g, "-")}`} />
           <SwatchRow
@@ -119,7 +116,7 @@ export function PalettePopover({ value, onPick, label }: { value: string; onPick
                 {has ? "In this palette" : `Add ${value.toUpperCase()} here`}
               </LinkButton>
             ) : (
-              <span className="text-ink-3">Built-in palette</span>
+              <span className="text-ink-2">Built-in palette</span>
             )}
             <LinkButton
               onClick={() => {
@@ -166,7 +163,11 @@ export function Palettes({ infoMap, display }: { infoMap: InfoMap; display: Disp
       {own ? (
         <PaletteEditor palette={palette} />
       ) : (
-        <SwatchRow colors={palette.colors} name={palette.name} onPick={() => {}} />
+        <ul aria-label={`${palette.name} colors`} className="flex flex-wrap gap-1">
+          {palette.colors.map((c, i) => (
+            <li key={i} title={c.toUpperCase()} aria-label={c.toUpperCase()} className="h-6 w-6 rounded-[3px] ring-1 ring-black/10 shadow-sm" style={{ background: c }} />
+          ))}
+        </ul>
       )}
       <button
         type="button"
@@ -178,7 +179,8 @@ export function Palettes({ infoMap, display }: { infoMap: InfoMap; display: Disp
       <p className="text-[11.5px] leading-snug text-ink-2">
         {groups.length > palette.colors.length
           ? `${groups.length} groups, ${palette.colors.length} colors: the colors repeat, so some groups will share one.`
-          : `The ${groups.length} groups take the first ${groups.length} colors, in order. ⌘Z undoes it.`}
+          : `The ${groups.length} groups take the first ${groups.length} colors, in order. ⌘Z undoes it.`}{" "}
+        Parts with their own color keep it.
       </p>
       <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-line pt-2">
         <LinkButton onClick={fromGroups} disabled={mine.length >= MAX_PALETTES}>
@@ -245,7 +247,7 @@ function PaletteEditor({ palette }: { palette: Palette }) {
                 type="button"
                 aria-label={`Remove color ${i + 1}`}
                 onClick={() => set(palette.colors.filter((_, j) => j !== i))}
-                className="absolute -right-1.5 -top-1.5 hidden h-3.5 w-3.5 place-items-center rounded-full bg-ink text-paper group-focus-within:grid group-hover:grid"
+                className="absolute -right-2 -top-2 hidden h-4 w-4 place-items-center rounded-full bg-ink text-paper group-focus-within:grid group-hover:grid"
               >
                 <X size={9} aria-hidden />
               </button>

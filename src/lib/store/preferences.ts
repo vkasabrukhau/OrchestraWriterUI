@@ -59,6 +59,10 @@ function sanitize(prefs: Partial<Preferences> | null | undefined): Preferences {
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null;
+/** trimmed, at most 60 characters, never cutting an emoji in half */
+const clip60 = (s: string) => Array.from(s.trim()).slice(0, 60).join("");
+/** keys changed since the last save */
+const dirty = new Set<keyof Preferences>();
 let inflight = 0;
 
 /** Preferences live on the profile (requirement 8: no localStorage). */
@@ -68,9 +72,14 @@ export const usePreferences = create<PreferencesState>((set, get) => {
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
       timer = null;
+      const all = pickPreferences(get());
+      const changed: Partial<Preferences> = {};
+      for (const k of dirty) (changed as Record<string, unknown>)[k] = all[k];
+      dirty.clear();
       inflight++;
       void api
-        .updateProfile({ preferences: pickPreferences(get()) })
+        // only the keys this tab changed: another tab's palettes survive a toggle here
+        .updateProfile({ preferences: changed })
         .catch(() => {
           /* keep the local value; the next change retries */
         })
@@ -81,6 +90,7 @@ export const usePreferences = create<PreferencesState>((set, get) => {
   };
   const update = (patch: Partial<Preferences>) => {
     set(patch);
+    for (const k of Object.keys(patch) as (keyof Preferences)[]) dirty.add(k);
     persist();
   };
 
@@ -98,7 +108,7 @@ export const usePreferences = create<PreferencesState>((set, get) => {
       const list = get().palettes;
       if (list.length >= MAX_PALETTES) return null;
       const id = `pal-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-      const palette: Palette = { id, name: name.trim().slice(0, 60) || "My palette", colors: colors.slice(0, MAX_PALETTE_COLORS).map((c) => c.toLowerCase()) };
+      const palette: Palette = { id, name: clip60(name) || "My palette", colors: colors.slice(0, MAX_PALETTE_COLORS).map((c) => c.toLowerCase()) };
       if (palette.colors.length === 0) palette.colors = ["#e2b04c"];
       update({ palettes: [...list, palette], activePalette: id });
       return id;
@@ -107,7 +117,7 @@ export const usePreferences = create<PreferencesState>((set, get) => {
       const palettes = get().palettes.map((p) => {
         if (p.id !== id) return p;
         const next = { ...p, ...patch, id };
-        next.name = next.name.trim().slice(0, 60) || p.name;
+        next.name = clip60(next.name) || p.name;
         next.colors = next.colors.slice(0, MAX_PALETTE_COLORS).map((c) => c.toLowerCase());
         if (next.colors.length === 0) next.colors = p.colors;
         return next;
@@ -130,6 +140,7 @@ export const usePreferences = create<PreferencesState>((set, get) => {
     reset: () => {
       if (timer) clearTimeout(timer);
       timer = null;
+      dirty.clear();
       set({ ...DEFAULT_PREFERENCES, hydrated: false });
     },
   };

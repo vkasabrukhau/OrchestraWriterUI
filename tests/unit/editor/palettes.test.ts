@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/api", () => ({ api: { updateProfile: vi.fn(() => Promise.resolve({})) } }));
 
 import { PRESET_PALETTES, allPalettes, readPalettes } from "@/shared/palettes";
-import { usePreferences } from "@/lib/store/preferences";
+import { PREFERENCES_SAVE_DEBOUNCE_MS, usePreferences } from "@/lib/store/preferences";
+import { api } from "@/lib/api";
 
 describe("palettes (ADR 0034)", () => {
   it("presets are valid, distinct and named", () => {
@@ -41,6 +42,29 @@ describe("preferences store: palettes", () => {
     s().removePalette(id);
     expect(s().palettes).toEqual([]);
     expect(s().activePalette).toBe("preset-concert");
+  });
+
+  it("saves only the keys this tab changed, so another tab's palettes survive", async () => {
+    vi.useFakeTimers();
+    try {
+      usePreferences.getState().hydrateFrom({});
+      vi.mocked(api.updateProfile).mockClear();
+      usePreferences.getState().setReducedMotion(true);
+      await vi.advanceTimersByTimeAsync(PREFERENCES_SAVE_DEBOUNCE_MS + 10);
+      expect(api.updateProfile).toHaveBeenCalledWith({ preferences: { reducedMotion: true } });
+      const id = usePreferences.getState().addPalette("A", ["#010203"])!;
+      await vi.advanceTimersByTimeAsync(PREFERENCES_SAVE_DEBOUNCE_MS + 10);
+      expect(api.updateProfile).toHaveBeenLastCalledWith({ preferences: { palettes: [{ id, name: "A", colors: ["#010203"] }], activePalette: id } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("names keep whole emoji at the 60-character limit", () => {
+    const id = usePreferences.getState().addPalette("🎻".repeat(70), ["#010203"])!;
+    const name = usePreferences.getState().palettes.find((p) => p.id === id)!.name;
+    expect(Array.from(name)).toHaveLength(60);
+    expect(readPalettes([{ id: "x", name, colors: ["#010203"] }], true)).toHaveLength(1);
   });
 
   it("hydrates palettes from the profile, dropping bad ones", () => {

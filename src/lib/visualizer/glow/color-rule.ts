@@ -105,11 +105,29 @@ export function hueEnds(hue: HueRow): [string, string] {
   return [at(-hue.spread), at(hue.spread)];
 }
 
-/** A hue row from two end colors: its base is the middle of the range (ADR 0034). */
+/** Below this OKLCH chroma a color has no hue worth following (gray, black, white). */
+const GRAY = 0.02;
+
+/** The hues of two ends; a gray end takes the other's hue (both gray: `fallback`). */
+function endHues(a: Lch, b: Lch, fallback: number): [number, number] {
+  const ha = a[1] < GRAY ? (b[1] < GRAY ? fallback : b[2]) : a[2];
+  const hb = b[1] < GRAY ? ha : b[2];
+  return [ha, hb];
+}
+
+/**
+ * A hue row from two end colors (ADR 0034). The ends set the hue only: parts
+ * keep their own lightness and chroma, so brightness still shows the written
+ * dynamic and tints inside a group stay apart. The base keeps its lightness
+ * and chroma and takes the middle hue.
+ */
 export function hueFromEnds(hue: HueRow, low: string, high: string, long = hue.long): HueRow {
   const [a, b] = [cachedLch(low), cachedLch(high)];
-  const d = hueDistance(a[2], b[2], long);
-  const mid = lchHex([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + d / 2 + 360) % 360]);
+  const own = cachedLch(hue.base);
+  const [ha, hb] = endHues(a, b, own[2]);
+  const d = hueDistance(ha, hb, long);
+  const [L, C] = own[1] < GRAY ? [(a[0] + b[0]) / 2, Math.max(a[1], b[1], 0.1)] : [own[0], own[1]];
+  const mid = lchHex([L, C, (ha + d / 2 + 360) % 360]);
   const out: HueRow = { base: mid, by: hue.by, spread: Math.min(180, Math.abs(d) / 2), low, high };
   if (long) out.long = true;
   return out;
@@ -148,13 +166,14 @@ export function ruleLch(rule: ColorRule, base: Lch, d: Drivers): Lch {
   const chroma = sat.by === "none" ? sat.base : sat.from + (sat.to - sat.from) * driver(sat.by, d);
   const hue = rule.hue;
   if (hue.by !== "none" && hue.low && hue.high) {
-    // from one end to the other in OKLCH; a part's own color turns the whole range by its hue
-    const a = cachedLch(hue.low);
-    const b = cachedLch(hue.high);
+    // the hue goes from one end to the other; lightness and chroma stay the part's own,
+    // and a part's own color turns the whole range by its hue
+    const center = cachedLch(hue.base);
+    const [ha, hb] = endHues(cachedLch(hue.low), cachedLch(hue.high), center[2]);
     const t = driver(hue.by, d);
-    const turn = hueDistance(cachedLch(hue.base)[2], base[2]);
-    const h = a[2] + hueDistance(a[2], b[2], hue.long) * t + turn;
-    return [a[0] + (b[0] - a[0]) * t, (a[1] + (b[1] - a[1]) * t) * chroma, ((h % 360) + 360) % 360];
+    const turn = hueDistance(center[2], base[2]);
+    const h = ha + hueDistance(ha, hb, hue.long) * t + turn;
+    return [base[0], base[1] * chroma, ((h % 360) + 360) % 360];
   }
   const hueShift = hue.by === "none" ? 0 : hue.spread * (2 * driver(hue.by, d) - 1);
   return [base[0], base[1] * chroma, (base[2] + hueShift + 360) % 360];

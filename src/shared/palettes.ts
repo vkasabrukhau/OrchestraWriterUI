@@ -47,7 +47,7 @@ export function readPalettes(v: unknown, strict = false): Palette[] {
       bad(`palettes[${i}].id must be a new id`);
       continue;
     }
-    if (typeof name !== "string" || !name.trim() || name.length > 60) {
+    if (typeof name !== "string" || !name.trim() || Array.from(name).length > 60) {
       bad(`palettes[${i}].name must be 1–60 characters`);
       continue;
     }

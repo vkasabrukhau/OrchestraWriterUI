@@ -223,6 +223,7 @@ function ruleNote(rule: Partial<ColorRule>, transform = false): string[] {
   // a transform that sets one color, or a fixed saturation, still changes what color means for its passage
   if (transform && rule.hue && (rule.hue.by === "none" || rule.hue.spread === 0)) out.push("color changed");
   if (transform && rule.saturation && rule.saturation.by === "none" && rule.saturation.base !== 1) out.push(rule.saturation.base < 1 ? "paler" : "more saturated");
+  // with set ends, spread is half the range's hue width (ADR 0034)
   if (rule.hue && rule.hue.by !== "none" && rule.hue.spread > 0) out.push(`color follows ${rule.hue.by === "instrument" ? "part" : rule.hue.by} (${ENDS[rule.hue.by]})`);
   if (rule.saturation && rule.saturation.by !== "none") out.push(`saturation follows ${rule.saturation.by === "instrument" ? "part" : rule.saturation.by}`);
   if (rule.brightness && !brightnessIsDefault(rule.brightness)) {

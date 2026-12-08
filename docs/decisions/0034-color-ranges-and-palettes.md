@@ -14,14 +14,20 @@ picture.
 
 ## Decision
 - **Ends.** A hue row that varies may store `low` and `high` colors.
-  - The color blends from one end to the other in OKLCH: lightness, chroma
-    and hue. It takes the shorter way round the color wheel unless `long`
-    is set.
+  - The ends set the hue only: it goes from one end's hue to the other's,
+    the shorter way round the color wheel unless `long` is set. Each part
+    keeps its own lightness and chroma, so brightness still shows the
+    written dynamic and tints inside a group stay apart. (Blending lightness
+    too would be a brightness gradient, which is later phase.)
+  - A gray, black or white end has no hue of its own, so it takes the
+    other end's hue.
   - `base` is kept as the middle of the range and `spread` as half its
     width, so the overlap check and older readers still work.
   - A part's own color turns the whole range by its hue.
   - Rows without ends keep the ± spread. "Use ± spread" goes back to it.
-- **Gamut.** OKLCH colors outside sRGB lose chroma, not hue.
+- **Gamut.** Stored hex colors built in OKLCH (the base, turned ends) lose
+  chroma, not hue, when outside sRGB. A drag of the base color turns the ends
+  from where the drag started, so they don't lose chroma step by step.
 - **Palettes.**
   - Five presets: Concert (today's colors), Warm, Cool, Pastel and Vivid.
   - Users can add their own: up to 24 palettes of 1–12 colors each. They
@@ -36,6 +42,8 @@ picture.
     step.
 
 ## Consequences
+- Preferences now save only the keys a tab changed, so one tab's toggle
+  can't wipe palettes made in another.
 - Palettes are not saved in projects or `.ovproj` files. A project keeps
   the colors it uses, not the palette they came from.
 - Deleting a palette can't be undone with ⌘Z, since it is account data. A

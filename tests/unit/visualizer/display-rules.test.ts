@@ -267,17 +267,36 @@ describe("pull toward a point: a drift, like the library's harmony links (ADR 00
 
 
 describe("hue range by its two ends (ADR 0034)", () => {
-  it("goes from the low color to the high color, lightness and chroma too", async () => {
-    const { hueFromEnds, ruleLch, hexToLch, hueEnds } = await import("@/lib/visualizer/glow/color-rule");
-    const hue = hueFromEnds({ base: "#888888", by: "pitch", spread: 0 }, "#1f3b8c", "#e8c547");
-    const rule = { ...flatRule("#888888"), hue };
-    const at = (t: number) => ruleLch(rule, hexToLch(hue.base), { pitch: t, instrument: 0.5, dynamic: 0.5 });
-    const lo = hexToLch("#1f3b8c");
-    const hi = hexToLch("#e8c547");
-    at(0).forEach((v, i) => expect(v).toBeCloseTo(lo[i], 4));
-    at(1).forEach((v, i) => expect(v).toBeCloseTo(hi[i], 4));
-    expect(at(0.5)[0]).toBeCloseTo((lo[0] + hi[0]) / 2, 4);
+  it("the hue goes from the low end to the high end; lightness and chroma stay the part's (brightness = dynamic)", async () => {
+    const { hueFromEnds, ruleLch, hexToLch, hueEnds, hueDistance } = await import("@/lib/visualizer/glow/color-rule");
+    const hue = hueFromEnds({ base: "#c0a040", by: "pitch", spread: 0 }, "#1f3b8c", "#e8c547");
+    const rule = { ...flatRule("#c0a040"), hue };
+    const own = hexToLch(hue.base);
+    const at = (t: number) => ruleLch(rule, own, { pitch: t, instrument: 0.5, dynamic: 0.5 });
+    expect(Math.abs(hueDistance(at(0)[2], hexToLch("#1f3b8c")[2]))).toBeLessThan(0.01);
+    expect(Math.abs(hueDistance(at(1)[2], hexToLch("#e8c547")[2]))).toBeLessThan(0.01);
+    for (const t of [0, 0.5, 1]) {
+      expect(at(t)[0]).toBeCloseTo(own[0], 6);
+      expect(at(t)[1]).toBeCloseTo(own[1], 6);
+    }
+    // a darker tint in the same group stays darker
+    const tint: [number, number, number] = [own[0] - 0.2, own[1], own[2]];
+    expect(ruleLch(rule, tint, { pitch: 0.3, instrument: 0.5, dynamic: 0.5 })[0]).toBeCloseTo(own[0] - 0.2, 6);
     expect(hueEnds(hue)).toEqual(["#1f3b8c", "#e8c547"]);
+    expect(hexToLch(hue.base)[0]).toBeCloseTo(hexToLch("#c0a040")[0], 2);
+  });
+
+  it("a gray, black or white end takes the other end's hue", async () => {
+    const { hueFromEnds, ruleLch, hexToLch, hueDistance } = await import("@/lib/visualizer/glow/color-rule");
+    const hue = hueFromEnds({ base: "#5cc8d6", by: "pitch", spread: 0 }, "#000000", "#5cc8d6");
+    expect(hue.spread).toBeLessThan(1);
+    const h = ruleLch({ ...flatRule("#5cc8d6"), hue }, hexToLch(hue.base), { pitch: 0.2, instrument: 0.5, dynamic: 0.5 })[2];
+    expect(Math.abs(hueDistance(h, hexToLch("#5cc8d6")[2]))).toBeLessThan(1);
+  });
+
+  it("a range that changes color is in the legend", async () => {
+    const { hueFromEnds } = await import("@/lib/visualizer/glow/color-rule");
+    expect(hueFromEnds({ base: "#888888", by: "pitch", spread: 0 }, "#1f3b8c", "#7b3fb0").spread).toBeGreaterThan(10);
   });
 
   it("the long way round goes through the other hues", async () => {
