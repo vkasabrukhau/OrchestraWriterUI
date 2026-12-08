@@ -50,8 +50,21 @@ export const F = {
   hy: 12,
   /** tint weight: smooth(amp / Σ amp, 0.35 s) */
   tintW: 13,
+  /**
+   * ADR 0030 color rules. pitch: smoothed sounding MIDI pitch, carried through
+   * rests (unpitched notes count as 60). dyn: smoothed written dynamic on the
+   * library's 0.21 (pp) – 1 (fff) scale. ampU / volU: amp and volume with the
+   * dynamic taken out (as if every note were fff), so a rule can set its own
+   * level and keep the recording's swell. rshape: the core radius's pitch and
+   * articulation shape (radiusPre = max(17, (24 + 34√amp)·rshape)·factor).
+   */
+  pitch: 14,
+  dyn: 15,
+  ampU: 16,
+  volU: 17,
+  rshape: 18,
 } as const;
-export const FIELDS = 14;
+export const FIELDS = 19;
 
 interface Block {
   /** [sample][part][field] */
@@ -139,6 +152,10 @@ interface Raw {
   amp: Float64Array;
   pw: Float64Array;
   w: Float64Array;
+  /** Σ dyn·gate */
+  dw: Float64Array;
+  /** amp with every note's dynamic at 1 */
+  ampU: Float64Array;
   attack: Float64Array;
   sustain: Float64Array;
   vibrato: Float64Array;
@@ -152,6 +169,8 @@ function newRaw(n: number): Raw {
     amp: new Float64Array(n),
     pw: new Float64Array(n),
     w: new Float64Array(n),
+    dw: new Float64Array(n),
+    ampU: new Float64Array(n),
     attack: new Float64Array(n),
     sustain: new Float64Array(n),
     vibrato: new Float64Array(n),
@@ -196,6 +215,9 @@ function rawPart(part: GlowPart, drive: AudioDrive, g0: number, g1: number, volu
       const gv = volumeCache ? volumeCache[k] : driveVolume(drive, t);
       const strength = note.dyn * (0.37 + 0.68 * gv) * gate;
       if (strength > r.amp[k]) r.amp[k] = strength;
+      const unit = (0.37 + 0.68 * gv) * gate;
+      if (unit > r.ampU[k]) r.ampU[k] = unit;
+      r.dw[k] += note.dyn * gate;
       r.pw[k] += pitchValue * gate;
       r.w[k] += gate;
       let pulse = 0;
@@ -292,6 +314,8 @@ function computeBlock(events: GlowEvents, drive: AudioDrive, bi: number): Block 
     const vibrato = pick(rr.vibrato, Float64Array);
     const tremolo = pick(rr.tremolo, Float64Array);
     const pizz = pick(rr.pizz, Float64Array);
+    const dw = pick(rr.dw, Float64Array);
+    const ampUraw = pick(rr.ampU, Float64Array);
     masks.push(pick(rr.mask, Uint16Array));
 
     // pitch: weighted mean, else the median register; carried through rests (restarting at the transport start)
@@ -309,6 +333,13 @@ function computeBlock(events: GlowEvents, drive: AudioDrive, bi: number): Block 
     const span = Math.max(12, part.hi - part.lo);
     for (let k = 0; k < n; k++) tmp[k] = Math.min(1, Math.max(0, (pitch[k] - part.lo) / span));
     const normalized = gaussianInterior(tmp, 0.06 * GRID_HZ, 0, n);
+    const pitchS = gaussianInterior(pitch, 0.06 * GRID_HZ, 0, n);
+    // written dynamic of what sounds, held through rests so a color doesn't jump when a note ends
+    const dynRaw = new Float64Array(n);
+    for (let k = 0; k < n; k++) dynRaw[k] = w[k] > 0.01 ? dw[k] / w[k] : k > 0 ? dynRaw[k - 1] : 0.58;
+    const dynS = gaussianInterior(dynRaw, 0.1 * GRID_HZ, 0, n);
+    const aU = gaussianInterior(ampUraw, 0.045 * GRID_HZ, 0, n);
+    const vU = gaussianInterior(aU, 0.16 * GRID_HZ, 0, n);
     const a = gaussianInterior(amp, 0.045 * GRID_HZ, 0, n);
     const att = gaussianInterior(attack, 0.018 * GRID_HZ, 0, n);
     const vol = gaussianInterior(a, 0.16 * GRID_HZ, 0, n);
@@ -350,6 +381,8 @@ function computeBlock(events: GlowEvents, drive: AudioDrive, bi: number): Block 
       const k = s + LEFT;
       const o = (s * P + p) * FIELDS;
       const ampC = Math.min(1, Math.max(0, a[k]));
+      const rshape = (1.17 - 0.37 * normalized[k]) * (1 + 0.1 * att[k] - 0.08 * pizz[k]);
+      // same operation order as scene.py, so the default path stays bit-identical
       const radiusPre = Math.max(17, (24 + 34 * Math.sqrt(ampC)) * (1.17 - 0.37 * normalized[k]) * (1 + 0.1 * att[k] - 0.08 * pizz[k]));
       const v = vol[k];
       out[o + F.radiusPre] = radiusPre * factor;
@@ -363,6 +396,11 @@ function computeBlock(events: GlowEvents, drive: AudioDrive, bi: number): Block 
       out[o + F.amp] = a[k];
       out[o + F.dx] = ox[k];
       out[o + F.dy] = oy[k];
+      out[o + F.pitch] = pitchS[k];
+      out[o + F.dyn] = dynS[k];
+      out[o + F.ampU] = aU[k];
+      out[o + F.volU] = vU[k];
+      out[o + F.rshape] = rshape;
     }
   }
 

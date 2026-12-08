@@ -7,6 +7,7 @@ import { driveEnsemble, swellAges, type AudioDrive } from "./features";
 import { DESIGN_H, DESIGN_W, GLOW_STYLE, type GlowFrame, type LinkDraw, type OrbDraw, type Vec3 } from "./frame";
 import type { GlowEvents } from "./prepare";
 import { F, FIELDS, GlowTrack, type TrackSample } from "./track";
+import { displayRules, partLook, type DisplayRules, type PartLook } from "./display-rules";
 
 /**
  * Per-frame composition: the musical track sample plus the display settings
@@ -54,10 +55,25 @@ export interface ComposeOptions {
   previewAll?: boolean;
   /** parts being dragged: their animation offset (design px) is held */
   held?: ReadonlyMap<string, { dx: number; dy: number }>;
+  /** score seconds at this frame, for transforms (ADR 0030); defaults to `time` */
+  scoreTime?: number;
+}
+
+/** A part's pull this frame: drawn base = a·seat + b (normalized stage coordinates). */
+export interface PartPull {
+  a: number;
+  bx: number;
+  by: number;
 }
 
 export interface ComposedFrame {
   frame: GlowFrame;
+  /** per visible part: the color drawn this frame (sRGB 0–1), for labels and lists */
+  colors: Map<string, Vec3>;
+  /** parts moved by a pull this frame (missing = not pulled) */
+  pulls: Map<string, PartPull>;
+  /** parts whose brightness isn't the written dynamic this frame (labels drop the dynamic glyph) */
+  remapped: Set<string>;
   /** visible parts, in score order */
   rendered: RenderedPart[];
   /** every part, in score order */
@@ -77,6 +93,8 @@ export interface DisplayLayer {
   base: Array<[number, number]>;
   colors: Vec3[];
   glowScale: number;
+  /** color groups, movement and transforms (ADR 0030) */
+  rules: DisplayRules;
 }
 
 export function displayLayer(infoMap: InfoMap, display: DisplaySettings): DisplayLayer {
@@ -92,6 +110,7 @@ export function displayLayer(infoMap: InfoMap, display: DisplaySettings): Displa
       return [r / 255, g / 255, b / 255];
     }),
     glowScale: Number.isFinite(display.glowScale) && display.glowScale > 0 ? display.glowScale : 1,
+    rules: displayRules(infoMap, display),
   };
 }
 
@@ -140,6 +159,53 @@ export function activityAt(events: GlowEvents, t: number, sample: TrackSample | 
   });
 }
 
+/** Each group's pitch range (from its members' 8th–92nd percentiles), per part; unpitched parts sit mid-range. */
+interface Ranges {
+  lo: Float64Array;
+  hi: Float64Array;
+  unpitched: Uint8Array;
+}
+const rangeCache = new WeakMap<DisplayLayer, WeakMap<GlowEvents, Ranges>>();
+function groupRanges(layer: DisplayLayer, events: GlowEvents): Ranges {
+  let inner = rangeCache.get(layer);
+  if (!inner) rangeCache.set(layer, (inner = new WeakMap()));
+  const hit = inner.get(events);
+  if (hit) return hit;
+  const P = events.parts.length;
+  const out: Ranges = { lo: new Float64Array(P), hi: new Float64Array(P), unpitched: new Uint8Array(P) };
+  const byGroup = new Map<string, [number, number]>();
+  for (let p = 0; p < P; p++) {
+    const part = events.parts[p];
+    out.unpitched[p] = part.notes.every((n) => n.pitch === null) ? 1 : 0;
+    if (out.unpitched[p]) continue;
+    const g = layer.rules.parts[p]?.groupId ?? "";
+    const r = byGroup.get(g) ?? [Infinity, -Infinity];
+    byGroup.set(g, [Math.min(r[0], part.lo), Math.max(r[1], part.hi)]);
+  }
+  for (let p = 0; p < P; p++) {
+    const r = byGroup.get(layer.rules.parts[p]?.groupId ?? "") ?? [events.parts[p].lo, events.parts[p].hi];
+    out.lo[p] = r[0];
+    out.hi[p] = Math.max(r[0] + 12, r[1]);
+  }
+  inner.set(events, out);
+  return out;
+}
+
+/** Every part's look this frame, or null when the display is plain (the renderer's untouched path). */
+function looksAt(layer: DisplayLayer, events: GlowEvents, v: Float32Array | null, ts: number, reduced: boolean): Array<PartLook | null> | null {
+  if (layer.rules.plain) return null;
+  const ranges = groupRanges(layer, events);
+  return events.parts.map((part, p) => {
+    if (!layer.rules.parts[p]) return null;
+    const o = p * FIELDS;
+    const pitch = v ? v[o + F.pitch] : part.median;
+    const dyn = v ? v[o + F.dyn] : 0.58;
+    const pitchT = ranges.unpitched[p] ? 0.5 : Math.min(1, Math.max(0, (pitch - ranges.lo[p]) / (ranges.hi[p] - ranges.lo[p])));
+    const dynamicT = Math.min(1, Math.max(0, (dyn - 0.21) / 0.79));
+    return partLook(layer.rules, p, ts, { pitch: pitchT, instrument: layer.rules.parts[p].instrumentT, dynamic: dynamicT }, dyn, reduced, DESIGN_W, DESIGN_H);
+  });
+}
+
 export function composeFrame(
   events: GlowEvents,
   drive: AudioDrive,
@@ -158,22 +224,40 @@ export function composeFrame(
   const rendered: RenderedPart[] = [];
   const orbs: OrbDraw[] = [];
   const links: LinkDraw[] = [];
+  const colors = new Map<string, Vec3>();
+  const pulls = new Map<string, PartPull>();
+  const remapped = new Set<string>();
+  const ts = options.scoreTime ?? t;
 
   if (options.previewAll || !track) {
     // steady arrangement view: every shown part lit at 0.55 at its base position
     const factor = Math.min(1, Math.sqrt(17 / Math.max(1, P)));
+    const looks = looksAt(layer, events, null, ts, reduced);
     let tint: Vec3 = [0, 0, 0];
     let shown = 0;
     for (let p = 0; p < P; p++) {
       if (!layer.visible[p]) continue;
       const part = events.parts[p];
-      const amp = options.previewAll ? PREVIEW_LEVEL : 0;
+      const look = looks?.[p] ?? null;
+      let amp = options.previewAll ? PREVIEW_LEVEL : 0;
+      // a rule's own brightness, relative to mf (what 0.55 stands for)
+      if (look && look.level !== null) {
+        amp = options.previewAll ? Math.min(1, (PREVIEW_LEVEL * look.level) / 0.58) : 0;
+        remapped.add(part.id);
+      }
+      const size = look ? look.size : 1;
       const span = Math.max(12, part.hi - part.lo);
       const norm = Math.min(1, Math.max(0, (part.median - part.lo) / span));
-      const radius = Math.max(17, (24 + 34 * Math.sqrt(amp)) * (1.17 - 0.37 * norm)) * (0.9 + 0.31 * Math.sqrt(amp)) * factor * scale;
-      const halo = (66 + 50 * Math.sqrt(amp)) * (1.43 + 0.12 * amp) * factor * scale;
-      const [bx, by] = layer.base[p];
-      const color = layer.colors[p];
+      const radius = Math.max(17, (24 + 34 * Math.sqrt(amp)) * (1.17 - 0.37 * norm)) * (0.9 + 0.31 * Math.sqrt(amp)) * factor * scale * size;
+      const halo = (66 + 50 * Math.sqrt(amp)) * (1.43 + 0.12 * amp) * factor * scale * size;
+      let [bx, by] = layer.base[p];
+      if (look && (look.a !== 1 || look.bx !== 0 || look.by !== 0)) {
+        bx = look.a * bx + look.bx;
+        by = look.a * by + look.by;
+        pulls.set(part.id, { a: look.a, bx: look.bx / DESIGN_W, by: look.by / DESIGN_H });
+      }
+      const color = look?.color ?? layer.colors[p];
+      colors.set(part.id, color);
       orbs.push({
         id: part.id,
         index: part.index,
@@ -204,11 +288,21 @@ export function composeFrame(
       links: [],
       orbs,
     };
-    return { frame, rendered, activity: activityAt(events, t, null), offsets };
+    return { frame, colors, pulls, remapped, rendered, activity: activityAt(events, t, null), offsets };
   }
 
   const s = track.sample(t, scratch);
   const v = s.parts;
+  const looks = looksAt(layer, events, v, ts, reduced);
+  // bases after any pull (design px)
+  const base: Array<[number, number]> = looks
+    ? layer.base.map(([bx, by], p) => {
+        const look = looks[p];
+        if (!look || (look.a === 1 && look.bx === 0 && look.by === 0)) return [bx, by];
+        pulls.set(events.parts[p].id, { a: look.a, bx: look.bx / DESIGN_W, by: look.by / DESIGN_H });
+        return [look.a * bx + look.bx, look.a * by + look.by];
+      })
+    : layer.base;
 
   // centers and lagged halo centers: base + link drift + motion
   const cx = new Float64Array(P);
@@ -217,8 +311,9 @@ export function composeFrame(
   const hy = new Float64Array(P);
   for (let p = 0; p < P; p++) {
     const o = p * FIELDS;
-    const [bx, by] = layer.base[p];
+    const [bx, by] = base[p];
     const held = options.held?.get(events.parts[p].id);
+    const shake = motion * (looks?.[p]?.shake ?? 1);
     const i = events.parts[p].index;
     // motion offsets are re-evaluated at the exact time from interpolated controls
     const ph = t * (5.05 + i * 0.07) * 2 * Math.PI + i;
@@ -226,10 +321,10 @@ export function composeFrame(
     const att = v[o + F.attack];
     const sus = v[o + F.sustain];
     const vib = v[o + F.vibrato];
-    let dx = motion * (1.8 * vib * Math.sin(ph) + amp * (3.5 * sus * Math.sin(t * 1.35 + i * 0.8) + 2.6 * att * Math.cos(i * 1.1)));
-    let dy = motion * (0.9 * vib * Math.sin(ph + 1.3) + amp * (3 * sus * Math.cos(t * 1.1 + i * 0.7) - 5.5 * att));
-    let lx = motion * v[o + F.hx];
-    let ly = motion * v[o + F.hy];
+    let dx = shake * (1.8 * vib * Math.sin(ph) + amp * (3.5 * sus * Math.sin(t * 1.35 + i * 0.8) + 2.6 * att * Math.cos(i * 1.1)));
+    let dy = shake * (0.9 * vib * Math.sin(ph + 1.3) + amp * (3 * sus * Math.cos(t * 1.1 + i * 0.7) - 5.5 * att));
+    let lx = shake * v[o + F.hx];
+    let ly = shake * v[o + F.hy];
     if (held) {
       dx = held.dx;
       dy = held.dy;
@@ -244,10 +339,11 @@ export function composeFrame(
   if (!reduced) {
     for (let j = 0; j < events.links.length; j++) {
       const [a, b] = events.links[j];
-      const sNow = s.links[j * 3];
-      const sLag = s.links[j * 3 + 1];
-      const ddx = layer.base[b][0] - layer.base[a][0];
-      const ddy = layer.base[b][1] - layer.base[a][1];
+      const together = looks ? Math.min(looks[a]?.together ?? 1, looks[b]?.together ?? 1) : 1;
+      const sNow = s.links[j * 3] * together;
+      const sLag = s.links[j * 3 + 1] * together;
+      const ddx = base[b][0] - base[a][0];
+      const ddy = base[b][1] - base[a][1];
       // a held part's offset was captured with its drift already in it
       if (!options.held?.has(events.parts[a].id)) {
         cx[a] += ddx * sNow;
@@ -267,22 +363,40 @@ export function composeFrame(
   let tw = 0;
   let twAll = 0;
   const tint: Vec3 = [0, 0, 0];
+  const factor = Math.min(1, Math.sqrt(17 / Math.max(1, P)));
+  const opacityOf = new Float64Array(P);
   for (let p = 0; p < P; p++) {
     const o = p * FIELDS;
     const part = events.parts[p];
+    const look = looks?.[p] ?? null;
     const w = v[o + F.tintW];
     twAll += w;
-    offsets.set(part.id, { dx: cx[p] - layer.base[p][0], dy: cy[p] - layer.base[p][1] });
+    // offsets are from the drawn (pulled) base, so a held drag keeps its look
+    offsets.set(part.id, { dx: cx[p] - base[p][0], dy: cy[p] - base[p][1] });
+    opacityOf[p] = v[o + F.opacity];
     if (!layer.visible[p]) continue;
     tw += w;
-    const color = layer.colors[p];
+    const color = look?.color ?? layer.colors[p];
+    colors.set(part.id, color);
     tint[0] += w * color[0];
     tint[1] += w * color[1];
     tint[2] += w * color[2];
     const att = v[o + F.attack];
-    const vol = v[o + F.volume];
-    const radius = v[o + F.radiusPre] * (0.9 + 0.31 * Math.sqrt(Math.max(0, vol)) + 0.2 * att * motion) * scale;
-    const haloRadius = v[o + F.halo] * scale;
+    let vol = v[o + F.volume];
+    let radiusPre = v[o + F.radiusPre];
+    let halo = v[o + F.halo];
+    if (look && look.level !== null) {
+      // the rule's level in place of the written dynamic; the recording's swell stays in ampU / volU
+      const a2 = look.level * v[o + F.ampU];
+      vol = look.level * v[o + F.volU];
+      radiusPre = Math.max(17, (24 + 34 * Math.sqrt(Math.min(1, Math.max(0, a2)))) * v[o + F.rshape]) * factor;
+      halo = (66 + 50 * Math.sqrt(Math.min(1, Math.max(0, vol)))) * (1.43 + 0.12 * vol) * factor;
+      opacityOf[p] = Math.min(1, Math.max(0.1, 0.1 + 0.9 * a2));
+      remapped.add(part.id);
+    }
+    const size = look ? look.size : 1;
+    const radius = radiusPre * (0.9 + 0.31 * Math.sqrt(Math.max(0, vol)) + 0.2 * att * motion) * scale * size;
+    const haloRadius = halo * scale * size;
     orbs.push({
       id: part.id,
       index: part.index,
@@ -291,7 +405,7 @@ export function composeFrame(
       halo: [hx[p], hy[p]],
       radius,
       haloRadius,
-      opacity: v[o + F.opacity],
+      opacity: opacityOf[p],
       volume: vol,
       attack: att,
       sustain: v[o + F.sustain],
@@ -305,9 +419,9 @@ export function composeFrame(
     const [a, b] = events.links[j];
     if (!layer.visible[a] || !layer.visible[b]) continue;
     const strength = s.links[j * 3 + 2];
-    const op = Math.min(v[a * FIELDS + F.opacity], v[b * FIELDS + F.opacity]);
-    const ca = layer.colors[a];
-    const cb = layer.colors[b];
+    const op = Math.min(opacityOf[a], opacityOf[b]);
+    const ca = colors.get(events.parts[a].id) ?? layer.colors[a];
+    const cb = colors.get(events.parts[b].id) ?? layer.colors[b];
     links.push({
       a: [cx[a], cy[a]],
       b: [cx[b], cy[b]],
@@ -332,5 +446,5 @@ export function composeFrame(
     links,
     orbs,
   };
-  return { frame, rendered, activity: activityAt(events, t, s), offsets, sample: s };
+  return { frame, colors, pulls, remapped, rendered, activity: activityAt(events, t, s), offsets, sample: s };
 }

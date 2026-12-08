@@ -13,8 +13,10 @@ import {
   GlowTrack,
   NEUTRAL_DRIVE,
   prepareEvents,
+  seatFor,
   WebGLGlowRenderer,
   type DisplayLayer,
+  type PartPull,
   type RenderedPart,
   type TrackSample,
 } from "@/lib/visualizer/glow";
@@ -112,6 +114,8 @@ export function Stage({
   const renderedRef = useRef<Map<string, RenderedPart>>(new Map());
   const offsetsRef = useRef<Map<string, { dx: number; dy: number }>>(new Map());
   const heldRef = useRef<Map<string, { dx: number; dy: number }>>(new Map());
+  // parts a pull moves this frame: drawn base = a·seat + b (ADR 0030), so a drag can place the seat under the pointer
+  const pullsRef = useRef<Map<string, PartPull>>(new Map());
   const mode = labelMode ?? (display.showLabels ? display.labelMode : "none");
   const propsRef = useRef({ clock, interactive, selectedId, previewAll, showSeating, onMeasure, onFrame, mode });
   useEffect(() => {
@@ -238,10 +242,11 @@ export function Stage({
         scratch = undefined;
         scratchFor = sc.track;
       }
-      const composed = composeFrame(sc.events, sc.drive, sc.track, layer!, { time: transport, reducedMotion: d.reducedMotion, previewAll: p.previewAll, held: heldRef.current }, scratch);
+      const composed = composeFrame(sc.events, sc.drive, sc.track, layer!, { time: transport, scoreTime, reducedMotion: d.reducedMotion, previewAll: p.previewAll, held: heldRef.current }, scratch);
       scratch = composed.sample;
       renderedRef.current = new Map(composed.rendered.map((r) => [r.id, r]));
       offsetsRef.current = composed.offsets;
+      pullsRef.current = composed.pulls;
 
       const renderer = rendererRef.current;
       if (draw && renderer?.ready) {
@@ -378,7 +383,10 @@ export function Stage({
               const id = under.includes(selectedId ?? "") ? selectedId! : (under[0] ?? null);
               if (id !== selectedId) onSelect?.(id);
               if (id) {
-                const pos = displayRef.current.positions[id] ?? { x: 0.5, y: 0.5 };
+                const seat = displayRef.current.positions[id] ?? { x: 0.5, y: 0.5 };
+                const pull = pullsRef.current.get(id);
+                // grab the drawn (pulled) base, not the seat, so the glow stays under the pointer
+                const pos = pull ? { x: pull.a * seat.x + pull.bx, y: pull.a * seat.y + pull.by } : seat;
                 dragRef.current = { id, ox: pos.x - x, oy: pos.y - y, sx: e.clientX, sy: e.clientY, started: false, wasSelected: id === selectedId, hits: under };
                 (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
               }
@@ -397,7 +405,10 @@ export function Stage({
                 onMoveStart?.(drag.id);
               }
               const { x, y } = toNorm(e);
-              onMove?.(drag.id, { x: clamp(x + drag.ox, 0.03, 0.97), y: clamp(y + drag.oy, 0.05, 0.9) });
+              const want = { x: x + drag.ox, y: y + drag.oy };
+              const pull = pullsRef.current.get(drag.id);
+              const seat = pull ? seatFor(want, pull.a, pull.bx, pull.by) : want;
+              onMove?.(drag.id, { x: clamp(seat.x, 0.03, 0.97), y: clamp(seat.y, 0.05, 0.9) });
             }
           : undefined
       }

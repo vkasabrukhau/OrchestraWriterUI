@@ -219,7 +219,7 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
       // transport time drives the scene; score time only names the bar
       const tTransport = frameTimeSec(i, frameRate);
       const tScore = aligned.length > 0 ? recordingToScoreTime(infoMap, aligned, tTransport) : tTransport;
-      const composed = composeFrame(events, options.drive, track, layer, { time: tTransport, reducedMotion: display.reducedMotion });
+      const composed = composeFrame(events, options.drive, track, layer, { time: tTransport, scoreTime: tScore, reducedMotion: display.reducedMotion });
       renderer.render(composed.frame);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(glCanvas, 0, 0, width, height);
