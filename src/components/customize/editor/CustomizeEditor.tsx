@@ -36,7 +36,8 @@ export function CustomizeEditor({ infoMap, display, hasRecording }: { infoMap: I
       const keep = c.kind === "transform" && !useEditor.getState().selectedId ? c.id : undefined;
       useProject.getState().endLayerSession(keep);
     };
-    const a = useCustomizeUi.subscribe(close);
+    // only a change of what's selected closes it (not the range, picking, open sections…)
+    const a = useCustomizeUi.subscribe((s, prev) => s.context !== prev.context && close());
     const b = useEditor.subscribe((s, prev) => s.selectedId !== prev.selectedId && close());
     return () => {
       a();

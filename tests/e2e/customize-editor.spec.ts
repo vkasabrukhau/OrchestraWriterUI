@@ -173,6 +173,83 @@ test("Customize: setup, then the Viewer, Editor panel and Timeline", async ({ pa
     await expect(timeline.getByRole("button", { name: /^Transform 1, replaces/ })).toHaveCount(0);
   });
 
+  await test.step("transforms are layers: one undo step, order, on/off, opacity, duplicate, split, ⌘Z mid-drag (ADR 0032)", async () => {
+    const timeline = page.getByRole("region", { name: "Timeline" });
+    const layers = timeline.getByRole("list", { name: "Transform layers, top first" });
+    const rowNames = () => layers.getByRole("listitem").evaluateAll((rows) => rows.map((r) => r.querySelector("button[title='Double-click to rename']")?.textContent ?? ""));
+    const clip = (name: string) => timeline.getByRole("button", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}(, | \\(off\\))`) });
+
+    // a new layer and its first edits undo as one step
+    await page.locator("body").press("t");
+    await expect(panelTitle).toHaveText("Transform 1");
+    await page.getByRole("radio", { name: "Add to" }).click();
+    await page.getByRole("slider", { name: "Opacity" }).focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(layers.getByText("95%")).toBeVisible();
+    await page.locator("body").press(`${mod}+z`);
+    await expect(layers).toHaveCount(0);
+
+    // two layers: the newer is on top
+    await page.locator("body").press("t");
+    await page.locator("body").press("Escape");
+    await expect(panelTitle).not.toHaveText("Transform 1");
+    await page.locator("body").press("t");
+    await expect(panelTitle).toHaveText("Transform 2");
+    await expect.poll(rowNames).toEqual(["Transform 2", "Transform 1"]);
+
+    // ⌘[ sends the selected layer back; the grip's arrow keys move it too
+    // (a drag across the ruler must not leave a text selection that would keep these keys the browser's)
+    expect(await page.evaluate(() => String(window.getSelection() ?? "").trim())).toBe("");
+    await page.locator("body").press(`${mod}+BracketLeft`);
+    await expect.poll(rowNames).toEqual(["Transform 1", "Transform 2"]);
+    await layers.getByRole("button", { name: /^Move Transform 2 up or down/ }).press("ArrowUp");
+    await expect.poll(rowNames).toEqual(["Transform 2", "Transform 1"]);
+
+    // the eye turns a layer off; "all parts" can't be inverted
+    await layers.getByRole("button", { name: "Turn Transform 1 off" }).click();
+    await expect(clip("Transform 1")).toHaveAccessibleName(/\(off\)/);
+    await expect(page.getByRole("checkbox", { name: /Invert/ })).toBeDisabled();
+
+    // duplicate (⌘D) goes right above, selected
+    await layers.getByRole("button", { name: "Transform 2", exact: true }).click();
+    await page.locator("body").press(`${mod}+d`);
+    await expect(panelTitle).toHaveText("Transform 2 copy");
+    await expect.poll(rowNames).toEqual(["Transform 2 copy", "Transform 2", "Transform 1"]);
+
+    // split (⌘K) at the playhead: put it in the middle of Transform 2 first
+    const box = (await clip("Transform 2").boundingBox())!;
+    const ruler = (await timeline.getByTitle(/drag across bars to mark a passage/).boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, ruler.y + ruler.height / 2);
+    await layers.getByRole("button", { name: "Transform 2", exact: true }).click();
+    await page.locator("body").press(`${mod}+k`);
+    await expect(panelTitle).toHaveText("Transform 2 (2)");
+    await expect.poll(rowNames).toEqual(["Transform 2 copy", "Transform 2 (2)", "Transform 2", "Transform 1"]);
+
+    // ⌘Z in the middle of a drag cancels the drag, and only the drag
+    const before = (await clip("Transform 2 copy").boundingBox())!;
+    await page.mouse.move(before.x + 10, before.y + before.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(before.x + 10 + Math.min(200, ruler.width / 4), before.y + before.height / 2, { steps: 6 });
+    await page.keyboard.press(`${mod}+z`);
+    await page.mouse.move(before.x + 10 + Math.min(260, ruler.width / 3), before.y + before.height / 2, { steps: 3 });
+    await page.mouse.up();
+    await expect.poll(async () => Math.round((await clip("Transform 2 copy").boundingBox())!.x)).toBe(Math.round(before.x));
+    await expect.poll(rowNames).toHaveLength(4);
+
+    // saved: four layers in stack order, Transform 1 off
+    await expect(page.getByText("Unsaved changes")).toBeHidden({ timeout: 15_000 });
+    const { display } = await api(page.request).getProject(projectId);
+    expect(display!.transforms!.map((t) => t.name)).toEqual(["Transform 1", "Transform 2", "Transform 2 (2)", "Transform 2 copy"]);
+    expect(display!.transforms![0].enabled).toBe(false);
+
+    // clean up for the steps below
+    for (let i = 0; i < 4; i++) {
+      await layers.getByRole("listitem").first().locator("button[title='Double-click to rename']").click();
+      await page.getByRole("button", { name: "Delete transform" }).click();
+    }
+    await expect(layers).toHaveCount(0);
+  });
+
   await test.step("render scale lowers the Viewer's canvas resolution", async () => {
     const canvas = page.locator(".stage-frame canvas").first();
     const full = await canvas.evaluate((c: HTMLCanvasElement) => c.width);

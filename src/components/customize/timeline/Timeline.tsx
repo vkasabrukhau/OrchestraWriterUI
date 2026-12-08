@@ -2,15 +2,16 @@
 
 import { partColors } from "@/lib/visualizer/scene";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Crosshair, Minus, Plus, X } from "lucide-react";
+import { Crosshair, Eye, EyeOff, GripVertical, Minus, Plus, X } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { buildRollIndex, queryWindow, zoomAt } from "@/lib/sync/roll";
 import { useEditor, useEditorRequest } from "@/lib/store/editor";
-import { useCustomizeUi, stackRows, type EffectClip } from "@/lib/store/customize-ui";
+import { useCustomizeUi, type EffectClip } from "@/lib/store/customize-ui";
 import { useProject } from "@/lib/store/project";
-import { startGestureDrag } from "@/lib/editor/drag";
-import { displayRules } from "@/lib/visualizer/glow/display-rules";
+import { beginDrag, endDrag, startGestureDrag } from "@/lib/editor/drag";
+import { layerMask } from "@/lib/visualizer/glow/display-rules";
+import { groupsOf } from "@/lib/visualizer/scene";
 import type { Transform } from "@/shared/display";
 import { useProjectTiming } from "@/lib/store/useProjectTiming";
 import { cx } from "@/lib/utils/format";
@@ -19,8 +20,9 @@ import { ToolButton } from "@/components/editor/parts";
 import { barNumber } from "@/components/music/bars";
 
 /** the track-name column, px */
-const LABEL = 92;
-const ROW = 22;
+const LABEL = 132;
+/** one transform layer's row, px */
+const ROW = 24;
 const MIN_SPAN = 2;
 /** px of pointer travel before a press on the ruler becomes a range */
 const RANGE_SLOP = 4;
@@ -32,7 +34,8 @@ type View = { t0: number; t1: number };
  * ruler, the pitch map (the Sync roll's notes on the score's clock, so it
  * works without a recording), then the tracks:
  * - Main: the whole piece; selecting it edits everything (the Editor panel's Global)
- * - Transforms: clips that stretch over a passage; overlapping clips stack into rows
+ * - Transforms: one row per layer (ADR 0032), the top layer first, as in an
+ *   image editor: a higher layer applies on top of the ones below
  * - Effects: short effects at a point
  * Times are score seconds, so re-aligning the recording never moves a clip.
  * Ctrl/⌘ + wheel zooms, wheel scrolls.
@@ -120,11 +123,14 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
 
   const zoom = (factor: number) => setView((v) => clampView(zoomAt(v, (v.t0 + v.t1) / 2, factor, { min: MIN_SPAN, max: duration }), duration));
 
-  const rows = useMemo(() => stackRows(transforms), [transforms]);
-  const rowCount = Math.max(1, ...[...rows.values()].map((r) => r + 1));
+  // top layer first (the saved list is bottom to top)
+  const layers = useMemo(() => [...transforms].reverse(), [transforms]);
+  // a layer being dragged to a new place in the stack: `to` is its new index, bottom = 0
+  const [reorder, setReorder] = useState<{ id: string; to: number } | null>(null);
 
-  // with a part selected, its transforms stand out and the rest step back
-  const masks = useMemo(() => new Map(displayRules(infoMap, display).transforms.map(({ t, mask }) => [t.id, mask])), [infoMap, display]);
+  // with a part selected, the layers that touch it stand out and the rest step back (off layers too)
+  const { groupOf } = useMemo(() => groupsOf(infoMap, display), [infoMap, display]);
+  const masks = useMemo(() => new Map(transforms.map((t) => [t.id, layerMask(infoMap, display, groupOf, t)])), [infoMap, display, groupOf, transforms]);
   const selIndex = selectedId ? infoMap.instruments.findIndex((i) => i.id === selectedId) : -1;
 
   const selectClip = (id: string) => {
@@ -182,7 +188,7 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
   };
 
   return (
-    <section aria-label="Timeline" style={{ "--tl-label": `${LABEL}px` } as React.CSSProperties} className="relative flex min-h-0 flex-1 flex-col bg-paper text-[11px]">
+    <section aria-label="Timeline" style={{ "--tl-label": `${LABEL}px` } as React.CSSProperties} className="relative flex min-h-0 flex-1 select-none flex-col bg-paper text-[11px]">
       {/* ruler */}
       <TrackRow
         label={
@@ -208,32 +214,14 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
         </div>
       </div>
 
-      {/* Transforms: what changes over a passage (ADR 0030) */}
-      <TrackRow label={<TrackLabel name="Transforms" add="Add transform (T)" onAdd={addAtPlayhead} />} style={{ height: rowCount * ROW + 8 }}>
+      {/* Transforms: what changes over a passage (ADR 0030), as layers (ADR 0032) */}
+      <TrackRow label={<TrackLabel name={transforms.length ? `Transforms · ${transforms.length}` : "Transforms"} add="Add transform (T)" onAdd={addAtPlayhead} />} className="h-6">
         {transforms.length === 0 && !range && (
           <p className="pointer-events-none absolute inset-0 flex items-center px-2 text-[11.5px] text-ink-2">Drag across bars on the ruler to change a passage, or press T.</p>
         )}
-        {transforms.map((c) => {
-          const mask = masks.get(c.id);
-          const dim = selIndex >= 0 && !mask?.[selIndex];
-          return (
-            <TransformBlock
-              key={c.id}
-              clip={c}
-              top={4 + (rows.get(c.id) ?? 0) * ROW}
-              left={xOf(c.start)}
-              width={Math.max(6, xOf(c.end) - xOf(c.start))}
-              pxPerSec={width / span}
-              selected={!selectedId && context.kind === "transform" && context.id === c.id}
-              dim={dim}
-              dtOf={dtOf}
-              snap={snap}
-              bars={bars}
-              barIndex={barIndex}
-              onSelect={() => selectClip(c.id)}
-            />
-          );
-        })}
+        {transforms.length > 1 && (
+          <p className="pointer-events-none absolute inset-0 flex items-center px-2 text-[10.5px] text-ink-3">Higher layers apply on top of lower ones.</p>
+        )}
         {range && (
           <span className="absolute top-1 flex items-center gap-1" style={{ left: Math.min(width - 150, Math.max(0, xOf(range.end) + 4)) }}>
             <button
@@ -250,6 +238,53 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
           </span>
         )}
       </TrackRow>
+      {layers.length > 0 && (
+        <div role="list" aria-label="Transform layers, top first" className="max-h-[45%] min-h-[24px] shrink-0 overflow-y-auto overflow-x-hidden">
+          {layers.map((c, row) => {
+            const index = transforms.length - 1 - row;
+            const mask = masks.get(c.id);
+            const dim = selIndex >= 0 && !mask?.[selIndex];
+            const selected = !selectedId && context.kind === "transform" && context.id === c.id;
+            const dropRow = reorder ? transforms.length - 1 - reorder.to : -1;
+            return (
+              <div
+                key={c.id}
+                role="listitem"
+                className={cx("relative flex border-b border-line/70", selected && "bg-brass-soft/40", reorder?.id === c.id && "opacity-60")}
+                style={{ height: ROW }}
+              >
+                {reorder && reorder.id !== c.id && dropRow === row && (
+                  <span aria-hidden className={cx("pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-brass", reorder.to > transforms.findIndex((t) => t.id === reorder.id) ? "top-0" : "bottom-0")} />
+                )}
+                <LayerHeader
+                  clip={c}
+                  index={index}
+                  count={transforms.length}
+                  selected={selected}
+                  onSelect={() => selectClip(c.id)}
+                  onReorder={setReorder}
+                />
+                <div className="relative min-w-0 flex-1 overflow-hidden">
+                  <TransformBlock
+                    clip={c}
+                    top={3}
+                    left={xOf(c.start)}
+                    width={Math.max(6, xOf(c.end) - xOf(c.start))}
+                    pxPerSec={width / span}
+                    selected={selected}
+                    dim={dim}
+                    dtOf={dtOf}
+                    snap={snap}
+                    bars={bars}
+                    barIndex={barIndex}
+                    onSelect={() => selectClip(c.id)}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Effects: later phase and undefined (ADR 0030), hidden */}
       {SHOW_LATER_PHASE && (
@@ -417,6 +452,129 @@ function dragHandler(onMove: (dx: number) => void, onEnd?: () => void) {
   };
 }
 
+/**
+ * A layer's row header (ADR 0032): on/off, the name (double-click to rename),
+ * the opacity when it isn't 100 %, and a grip to drag it up or down the stack
+ * (or arrow keys on the grip).
+ */
+function LayerHeader({
+  clip,
+  index,
+  count,
+  selected,
+  onSelect,
+  onReorder,
+}: {
+  clip: Transform;
+  index: number;
+  count: number;
+  selected: boolean;
+  onSelect: () => void;
+  onReorder: (r: { id: string; to: number } | null) => void;
+}) {
+  const p = useProject.getState;
+  const [draft, setDraft] = useState<string | null>(null);
+  const on = clip.enabled !== false;
+  const opacity = clip.opacity ?? 1;
+
+  const grip = (e: ReactPointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    onSelect();
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const sy = e.clientY;
+    let to = index;
+    let cancelled = false;
+    const token = beginDrag({
+      cancel: () => {
+        cancelled = true;
+        onReorder(null);
+      },
+    });
+    const move = (ev: PointerEvent) => {
+      if (cancelled) return;
+      // rows run top layer first: moving down the list is down the stack
+      to = Math.max(0, Math.min(count - 1, index - Math.round((ev.clientY - sy) / ROW)));
+      onReorder({ id: clip.id, to });
+    };
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      endDrag(token);
+      if (cancelled) return;
+      onReorder(null);
+      if (to !== index) p().moveLayer(clip.id, to);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  };
+
+  return (
+    <div className="flex w-[var(--tl-label)] shrink-0 items-center gap-0.5 border-r border-line pl-0.5 pr-1 text-ink-2">
+      <button
+        type="button"
+        onPointerDown={grip}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+          e.preventDefault();
+          e.stopPropagation();
+          p().moveLayer(clip.id, index + (e.key === "ArrowUp" ? 1 : -1));
+        }}
+        aria-label={`Move ${clip.name} up or down the stack (layer ${count - index} of ${count} from the top). Drag, or use the up and down arrow keys.`}
+        title="Drag to change the order: higher layers apply on top"
+        className="grid h-5 w-3.5 shrink-0 cursor-grab place-items-center rounded-[var(--radius-xs)] text-ink-3 hover:text-ink active:cursor-grabbing"
+      >
+        <GripVertical size={12} aria-hidden />
+      </button>
+      <button
+        type="button"
+        onClick={() => p().updateTransform(clip.id, { enabled: !on })}
+        aria-pressed={on}
+        aria-label={on ? `Turn ${clip.name} off` : `Turn ${clip.name} on`}
+        title={on ? "On: click to turn this layer off" : "Off: click to turn it on"}
+        className="grid h-5 w-5 shrink-0 place-items-center rounded-[var(--radius-xs)] hover:bg-paper-3"
+      >
+        {on ? <Eye size={12} aria-hidden /> : <EyeOff size={12} aria-hidden className="text-ink-3" />}
+      </button>
+      {draft === null ? (
+        <button
+          type="button"
+          onClick={onSelect}
+          onDoubleClick={() => setDraft(clip.name)}
+          title="Double-click to rename"
+          className={cx("min-w-0 flex-1 truncate text-left text-[11px]", selected ? "font-semibold text-ink" : "", !on && "text-ink-3 line-through decoration-ink-3/60")}
+        >
+          {clip.name}
+        </button>
+      ) : (
+        <input
+          autoFocus
+          value={draft}
+          maxLength={80}
+          aria-label="Layer name"
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => {
+            if (draft.trim()) p().updateTransform(clip.id, { name: draft.trim() });
+            setDraft(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+            if (e.key === "Escape") {
+              e.preventDefault();
+              setDraft(null);
+            }
+          }}
+          className="min-w-0 flex-1 rounded-[var(--radius-xs)] border border-line bg-paper px-1 text-[11px] text-ink"
+        />
+      )}
+      {opacity < 1 && <span className="tnum shrink-0 text-[9.5px] text-ink-3" title="Layer opacity">{Math.round(opacity * 100)}%</span>}
+    </div>
+  );
+}
+
 function TransformBlock({
   clip,
   top,
@@ -506,9 +664,14 @@ function TransformBlock({
   const swatch = clip.rule?.hue?.base;
   const fadeIn = Math.min(width / 2, clip.fadeIn * pxPerSec);
   const fadeOut = Math.min(width / 2, clip.fadeOut * pxPerSec);
+  // fade handles: drag along the clip to set how long it takes to come in or go out
+  // (at most half the clip each, like the panel's fields)
+  const fadeInDrag = gestureDrag((dt) => update({ fadeIn: Math.max(0, Math.min(len / 2, clip.fadeIn + dt)) }));
+  const fadeOutDrag = gestureDrag((dt) => update({ fadeOut: Math.max(0, Math.min(len / 2, clip.fadeOut - dt)) }));
+  const off = clip.enabled === false;
 
   return (
-    <div className={cx("absolute h-[18px]", dim && "opacity-40")} style={{ top, left, width }}>
+    <div className={cx("group/clip absolute h-[18px]", (dim || off) && "opacity-40")} style={{ top, left, width }}>
       <button
         type="button"
         onPointerDown={(e) => {
@@ -527,9 +690,10 @@ function TransformBlock({
           }
         }}
         aria-pressed={selected}
-        aria-label={`${clip.name}, ${clip.combine === "add" ? "adds to" : "replaces"} what's below. Arrow keys move it by a bar; Shift+arrows change its length; Delete removes it.`}
+        aria-label={`${clip.name}${off ? " (off)" : ""}${clip.invert ? ", inverted" : ""}, ${clip.combine === "add" ? "adds to" : "replaces"} what's below. Arrow keys move it by a bar; Shift+arrows change its length; Delete removes it.`}
         className={cx(
           "absolute inset-0 flex cursor-grab items-center gap-1 overflow-hidden rounded-[var(--radius-xs)] border px-1.5 text-[10.5px] font-medium active:cursor-grabbing",
+          off && "border-dashed",
           selected ? "border-brass-3 bg-brass text-[#1d1a16]" : "border-brass/60 bg-brass-soft text-ink hover:border-brass",
         )}
       >
@@ -540,8 +704,38 @@ function TransformBlock({
         {!swatch && changesColor && <span aria-hidden className="relative h-2 w-2 shrink-0 rounded-full bg-gradient-to-r from-[#e8705e] to-[#5cba9a]" />}
         {pulls && <Crosshair size={10} aria-hidden className="relative shrink-0" />}
         <span className="relative truncate">{clip.name}</span>
-        <span className="relative ml-auto shrink-0 text-[9.5px] uppercase opacity-70">{clip.combine === "add" ? "Add" : "Repl"}</span>
+        <span className="relative ml-auto shrink-0 text-[9.5px] uppercase opacity-70">
+          {clip.invert ? "Inv · " : ""}
+          {clip.combine === "add" ? "Add" : "Repl"}
+        </span>
       </button>
+      {/* fade handles, shown on hover or when selected */}
+      {width > 24 && (
+        <>
+          <span
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              onSelect();
+              fadeInDrag(e);
+            }}
+            title="Drag to fade in"
+            aria-hidden
+            className={cx("absolute -top-px z-10 h-2 w-2 -translate-x-1/2 cursor-ew-resize rounded-full border border-brass-3 bg-paper", selected ? "" : "hidden group-hover/clip:block")}
+            style={{ left: Math.max(4, fadeIn) }}
+          />
+          <span
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              onSelect();
+              fadeOutDrag(e);
+            }}
+            title="Drag to fade out"
+            aria-hidden
+            className={cx("absolute -top-px z-10 h-2 w-2 translate-x-1/2 cursor-ew-resize rounded-full border border-brass-3 bg-paper", selected ? "" : "hidden group-hover/clip:block")}
+            style={{ right: Math.max(4, fadeOut) }}
+          />
+        </>
+      )}
       <span onPointerDown={edgeL} className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize" aria-hidden />
       <span onPointerDown={edgeR} className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize" aria-hidden />
     </div>

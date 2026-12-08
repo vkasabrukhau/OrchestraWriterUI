@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Play } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, CopyPlus, Play, Scissors } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { DEFAULT_MOVEMENT, flatRule, type ColorRule, type Movement, type Transform } from "@/shared/display";
 import { groupsOf } from "@/lib/visualizer/scene";
-import { displayRules } from "@/lib/visualizer/glow/display-rules";
+import { layerMask } from "@/lib/visualizer/glow/display-rules";
+import { layerActions } from "@/lib/editor/layer-actions";
 import { useProject } from "@/lib/store/project";
 import { usePlayback } from "@/lib/store/playback";
 import { useCustomizeUi, type EditorSectionId } from "@/lib/store/customize-ui";
@@ -61,7 +62,8 @@ export function TransformContext({ infoMap, display, clip }: { infoMap: InfoMap;
   const update = (patch: Partial<Omit<Transform, "id">>, merge?: string) => p.updateTransform(clip.id, patch, merge ? { merge: `tf:${clip.id}:${merge}` } : undefined);
   const open = useCustomizeUi((s) => s.openSections);
   const toggle = useCustomizeUi((s) => s.toggleSection);
-  const { toTransport, seekScoreTime } = useProjectTiming();
+  const timing = useProjectTiming();
+  const { toTransport, seekScoreTime } = timing;
   const measures = infoMap.measures;
   const i0 = barAt(infoMap, clip.start);
   const i1 = Math.max(i0, barAt(infoMap, clip.end - 1e-3));
@@ -74,8 +76,14 @@ export function TransformContext({ infoMap, display, clip }: { infoMap: InfoMap;
     return groups[0];
   })();
   const fallback: ColorRule = firstGroup?.rule ?? flatRule("#e2b04c");
-  const mask = displayRules(infoMap, { ...display, transforms: [clip] }).transforms[0]?.mask ?? [];
+  // what the layer touches, inverted or not, whether it's on or off
+  const mask = layerMask(infoMap, display, groupOf, clip);
   const count = mask.filter(Boolean).length;
+  const plainCount = clip.invert ? mask.length - count : count;
+  const list = display.transforms ?? [];
+  const index = list.findIndex((t) => t.id === clip.id);
+  const act = layerActions(timing, () => infoMap);
+  const on = clip.enabled !== false;
   const changesColor = clip.combine === "replace" ? Boolean(clip.rule && Object.keys(clip.rule).length) : Boolean(clip.shift);
   const changesMovement = Boolean(clip.movement && Object.keys(clip.movement).length);
   const changesSize = clip.size !== undefined;
@@ -113,6 +121,35 @@ export function TransformContext({ infoMap, display, clip }: { infoMap: InfoMap;
     <>
       <section aria-label="Transform" className="space-y-3 border-b border-line px-3 py-2.5">
         <ClipName key={clip.id} clip={clip} onCommit={(name) => update({ name })} />
+        <Group title="Layer" hint={`Layer ${list.length - index} of ${list.length} from the top. Higher layers apply on top of lower ones.`}>
+          <div className="flex min-h-7 items-center gap-2">
+            <span className="flex-1 text-[12px] text-ink">On</span>
+            <Toggle size="sm" checked={on} onChange={(v) => update({ enabled: v ? undefined : false })} ariaLabel="Layer on" />
+          </div>
+          <SliderRow label="Opacity" value={clip.opacity ?? 1} min={0} max={1} step={0.05} format={pct} onChange={(opacity, merge) => update({ opacity: opacity >= 1 ? undefined : opacity }, merge ? "opacity" : undefined)} reset={1} />
+          <div className="flex flex-wrap gap-1">
+            <LayerButton label="Bring forward (⌘])" onClick={act.forward} disabled={index >= list.length - 1}>
+              <ArrowUp size={12} aria-hidden />
+              Forward
+            </LayerButton>
+            <LayerButton label="Send back (⌘[)" onClick={act.back} disabled={index <= 0}>
+              <ArrowDown size={12} aria-hidden />
+              Back
+            </LayerButton>
+            <LayerButton label="Duplicate (⌘D)" onClick={act.duplicate}>
+              <CopyPlus size={12} aria-hidden />
+              Duplicate
+            </LayerButton>
+            <LayerButton label="Split at the playhead (⌘K)" onClick={act.split}>
+              <Scissors size={12} aria-hidden />
+              Split
+            </LayerButton>
+            <LayerButton label="Copy (⌘C), then paste at the playhead with ⌘V" onClick={act.copy}>
+              <Copy size={12} aria-hidden />
+              Copy
+            </LayerButton>
+          </div>
+        </Group>
         <Group title="Bars">
           <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-ink-2">
             from bar
@@ -130,7 +167,17 @@ export function TransformContext({ infoMap, display, clip }: { infoMap: InfoMap;
           </button>
         </Group>
 
-        <TargetPicker infoMap={infoMap} display={display} target={clip.targets} onChange={(targets) => update({ targets })} />
+        <TargetPicker infoMap={infoMap} display={display} target={clip.targets} onChange={(targets) => update({ targets, ...(targets.kind === "all" ? { invert: undefined } : {}) })} />
+        <label className={cx("flex min-h-7 items-center gap-2 text-[12px]", clip.targets.kind === "all" || plainCount === 0 ? "text-ink-3" : "text-ink")}>
+          <input
+            type="checkbox"
+            className="accent-brass"
+            checked={Boolean(clip.invert)}
+            disabled={(clip.targets.kind === "all" || plainCount === 0) && !clip.invert}
+            onChange={(e) => update({ invert: e.target.checked || undefined })}
+          />
+          Invert: every part except these
+        </label>
         {count === 0 && <p className="text-[12px] text-ink-2">Applies to no parts.</p>}
 
         <Group title="Combine" hint={clip.combine === "replace" ? "Replace: for this passage, the settings you turn on below take the place of the parts’ own (their color group and the whole-piece movement), fading in and out." : "Add to: the parts keep their own settings, and this passage adds a change on top: turn the hue, raise or lower saturation and brightness, grow the glow, pull further."}>
@@ -283,5 +330,19 @@ function ClipName({ clip, onCommit }: { clip: Transform; onCommit: (name: string
         />
       </FieldBox>
     </label>
+  );
+}
+
+function LayerButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      title={label}
+      onClick={onClick}
+      disabled={disabled}
+      className="flex h-7 items-center gap-1 rounded-[var(--radius-sm)] border border-line-strong px-2 text-[12px] text-ink hover:bg-paper-3 disabled:opacity-40 disabled:hover:bg-transparent"
+    >
+      {children}
+    </button>
   );
 }
