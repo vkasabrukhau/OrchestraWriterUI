@@ -46,6 +46,11 @@ export type ProjectLoadStatus = "idle" | "loading" | "ready" | "error" | "not-fo
  */
 export interface EditOptions {
   merge?: string;
+  /**
+   * the transform layer this edit changes (ADR 0032): while that layer's
+   * session is open, the edit joins the step that created it
+   */
+  layer?: string;
 }
 
 /** Debounces for autosave. Display edits are chatty (drags); sync edits are discrete. */
@@ -118,6 +123,19 @@ interface ProjectState {
   addTransform: (start: number, end: number) => string | null;
   updateTransform: (id: string, patch: Partial<Omit<Transform, "id">>, opts?: EditOptions) => void;
   removeTransform: (id: string) => void;
+  /** layer order (ADR 0032): `to` is the new index in the stack, bottom = 0 */
+  moveLayer: (id: string, to: number) => void;
+  /** a copy right after the clip in time (when it fits), one layer up; returns its id */
+  duplicateTransform: (id: string, scoreEnd: number) => string | null;
+  /** two layers with the same settings, cut at `at` (inside the clip); returns the second's id */
+  splitTransform: (id: string, at: number) => string | null;
+  /** a copied layer at `start`, on top; targets that no longer exist fall back to all parts */
+  pasteTransform: (t: Transform, start: number) => { id: string; fellBack: boolean } | null;
+  /**
+   * A new layer and its first edits are one undo step until it is deselected
+   * (ADR 0032): this closes that step. Called when the selection leaves it.
+   */
+  endLayerSession: (keep?: string) => void;
   setShowLabels: (v: boolean) => void;
   setLabelMode: (m: DisplaySettings["labelMode"]) => void;
   setReducedMotion: (v: boolean) => void;
@@ -188,6 +206,9 @@ let past: DisplaySettings[] = [];
 let future: DisplaySettings[] = [];
 /** inside a gesture, only the first edit records a snapshot; `base` is the display it started from */
 let gesture: { recorded: boolean; base: DisplaySettings | null; future: DisplaySettings[]; projectId: string | null } | null = null;
+/** a layer just made (ADR 0032): edits to it join its creation step while `past` is still `mark` long */
+let session: { id: string; mark: number } | null = null;
+const newLayerId = () => `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 /** Edits with the same merge key closer together than this share one undo step. */
 export const MERGE_WINDOW_MS = 1000;
 /** the merge key and time of the last display edit */
@@ -199,6 +220,7 @@ function clearHistory() {
   past = [];
   future = [];
   gesture = null;
+  session = null;
   lastMerge = null;
 }
 
@@ -297,7 +319,9 @@ export const useProject = create<ProjectState>((set, get) => {
       const now = Date.now();
       const merged = Boolean(opts?.merge && lastMerge && lastMerge.key === opts.merge && now - lastMerge.at < MERGE_WINDOW_MS);
       lastMerge = opts?.merge ? { key: opts.merge, at: now } : null;
-      if (s.display && !merged && (!gesture || !gesture.recorded)) {
+      const inSession = Boolean(session && opts?.layer === session.id && past.length === session.mark);
+      if (!inSession) session = null;
+      if (s.display && !merged && !inSession && (!gesture || !gesture.recorded)) {
         past.push(s.display);
         if (past.length > HISTORY_LIMIT) past.shift();
         if (gesture) gesture.recorded = true;
@@ -320,6 +344,7 @@ export const useProject = create<ProjectState>((set, get) => {
         : popped;
     to.push(current);
     gesture = null;
+    session = null;
     lastMerge = null;
     editVersion++;
     set({ display: next, dirty: true, canUndo: past.length > 0, canRedo: future.length > 0 });
@@ -691,7 +716,81 @@ export const useProject = create<ProjectState>((set, get) => {
       const n = (display.transforms ?? []).reduce((m, t) => Math.max(m, Number(/^Transform (\d+)$/.exec(t.name)?.[1] ?? 0)), 0) + 1;
       const clip: Transform = { id, name: `Transform ${n}`, start: Math.max(0, start), end, fadeIn: 0, fadeOut: 0, combine: "replace", targets: { kind: "all" } };
       editDisplay((s) => (s.display ? { ...s.display, transforms: [...(s.display.transforms ?? []), clip] } : null));
+      session = { id, mark: past.length };
       return id;
+    },
+
+    moveLayer: (id, to) =>
+      editDisplay(
+        (s) => {
+          const list = s.display?.transforms;
+          const from = list?.findIndex((t) => t.id === id) ?? -1;
+          if (!list || from < 0) return null;
+          const at = Math.max(0, Math.min(list.length - 1, to));
+          if (at === from) return null;
+          const next = list.filter((t) => t.id !== id);
+          next.splice(at, 0, list[from]);
+          return { ...s.display!, transforms: next };
+        },
+        { layer: id },
+      ),
+
+    duplicateTransform: (id, scoreEnd) => {
+      const list = get().display?.transforms;
+      const i = list?.findIndex((t) => t.id === id) ?? -1;
+      if (!list || i < 0 || list.length >= MAX_TRANSFORMS) return null;
+      const src = list[i];
+      const len = src.end - src.start;
+      // right after it in time when there's room, else on the same bars
+      const fits = src.end + len <= scoreEnd + 1e-6;
+      const copy: Transform = { ...src, id: newLayerId(), name: `${src.name} copy`.slice(0, 80), start: fits ? src.end : src.start, end: fits ? src.end + len : src.end };
+      editDisplay((s) => {
+        const l = s.display?.transforms;
+        if (!l) return null;
+        const at = l.findIndex((t) => t.id === id) + 1;
+        return { ...s.display!, transforms: [...l.slice(0, at), copy, ...l.slice(at)] };
+      });
+      session = { id: copy.id, mark: past.length };
+      return copy.id;
+    },
+
+    splitTransform: (id, at) => {
+      const list = get().display?.transforms;
+      const src = list?.find((t) => t.id === id);
+      if (!list || !src || list.length >= MAX_TRANSFORMS || !(at > src.start + 1e-6 && at < src.end - 1e-6)) return null;
+      const second: Transform = { ...src, id: newLayerId(), name: `${src.name} (2)`.slice(0, 80), start: at, fadeIn: 0, fadeOut: Math.min(src.fadeOut, src.end - at) };
+      editDisplay((s) => {
+        const l = s.display?.transforms;
+        if (!l) return null;
+        const i = l.findIndex((t) => t.id === id);
+        const first: Transform = { ...l[i], end: at, fadeOut: 0, fadeIn: Math.min(l[i].fadeIn, at - l[i].start) };
+        return { ...s.display!, transforms: [...l.slice(0, i), first, second, ...l.slice(i + 1)] };
+      });
+      return second.id;
+    },
+
+    pasteTransform: (t, start) => {
+      const { display, infoMap } = get();
+      if (!display || !infoMap || (display.transforms?.length ?? 0) >= MAX_TRANSFORMS) return null;
+      const len = t.end - t.start;
+      // targets from another project, or deleted since the copy, fall back to all parts
+      const { groups } = resolveGroups(infoMap.instruments, display);
+      const live = t.targets.kind === "groups" ? new Set(groups.map((g) => g.id)) : t.targets.kind === "parts" ? new Set(infoMap.instruments.map((i) => i.id)) : null;
+      let targets = t.targets;
+      let fellBack = false;
+      if (live && (t.targets.kind === "groups" || t.targets.kind === "parts")) {
+        const ids = t.targets.ids.filter((x) => live.has(x));
+        if (ids.length < t.targets.ids.length) fellBack = true;
+        targets = ids.length ? ({ kind: t.targets.kind, ids } as Target) : { kind: "all" };
+      }
+      const copy: Transform = { ...t, id: newLayerId(), start: Math.max(0, start), end: Math.max(0, start) + len, targets };
+      editDisplay((s) => (s.display ? { ...s.display, transforms: [...(s.display.transforms ?? []), copy] } : null));
+      session = { id: copy.id, mark: past.length };
+      return { id: copy.id, fellBack };
+    },
+
+    endLayerSession: (keep) => {
+      if (session && session.id !== keep) session = null;
     },
 
     updateTransform: (id, patch, opts) =>
@@ -705,7 +804,7 @@ export const useProject = create<ProjectState>((set, get) => {
         if (safe.start !== undefined) safe.start = Math.max(0, safe.start);
         if (safe.name !== undefined) safe.name = safe.name.slice(0, 80);
         return { ...s.display, transforms: s.display.transforms.map((t) => (t.id === id ? { ...t, ...safe, id } : t)) };
-      }, opts),
+      }, { ...opts, layer: id }),
 
     removeTransform: (id) =>
       editDisplay((s) => (s.display?.transforms ? { ...s.display, transforms: s.display.transforms.filter((t) => t.id !== id) } : null)),

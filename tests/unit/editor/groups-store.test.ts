@@ -188,3 +188,87 @@ describe("review fixes", () => {
   });
 });
 
+
+describe("transform layers (ADR 0032)", () => {
+  const ids = () => s().display!.transforms!.map((t) => t.id);
+  const names = () => s().display!.transforms!.map((t) => t.name);
+
+  it("a new layer and its first edits are one undo step until it is deselected", () => {
+    s().setGlowScale(1.1);
+    const t = s().addTransform(0, 1)!;
+    s().updateTransform(t, { combine: "add" });
+    s().updateTransform(t, { name: "Swell" });
+    s().beginGesture();
+    s().updateTransform(t, { start: 0.5, end: 1.5 });
+    s().updateTransform(t, { start: 0.6, end: 1.6 });
+    s().endGesture();
+    s().moveLayer(t, 0);
+    // one undo removes the layer and everything done to it
+    s().undo();
+    expect(s().display!.transforms ?? []).toEqual([]);
+    expect(s().display!.glowScale).toBe(1.1);
+  });
+
+  it("deselecting, or any other edit, closes the step", () => {
+    const t = s().addTransform(0, 1)!;
+    s().endLayerSession();
+    s().updateTransform(t, { name: "Later" });
+    s().undo();
+    expect(names()).toEqual(["Transform 1"]);
+
+    const u = s().addTransform(1, 2)!;
+    s().setGlowScale(1.2);
+    s().updateTransform(u, { name: "After" });
+    s().undo();
+    expect(names()).toEqual(["Transform 1", "Transform 2"]);
+    // endLayerSession(keep) keeps the session of the layer still selected
+    const v = s().addTransform(2, 3)!;
+    s().endLayerSession(v);
+    s().updateTransform(v, { name: "V" });
+    s().undo();
+    expect(ids()).not.toContain(v);
+  });
+
+  it("cancelling a drag during the session puts the clip back and keeps the layer", () => {
+    const t = s().addTransform(0, 1)!;
+    s().beginGesture();
+    s().updateTransform(t, { start: 0.5, end: 1.5 });
+    s().cancelGesture();
+    expect(s().display!.transforms![0]).toMatchObject({ id: t, start: 0, end: 1 });
+    expect(s().canUndo).toBe(true);
+  });
+
+  it("reorder, duplicate, split and paste", () => {
+    const a = s().addTransform(0, 1)!;
+    const b = s().addTransform(0, 1)!;
+    s().endLayerSession();
+    s().moveLayer(b, 0);
+    expect(ids()).toEqual([b, a]);
+
+    const c = s().duplicateTransform(a, 2)!;
+    expect(ids()).toEqual([b, a, c]);
+    expect(s().display!.transforms![2]).toMatchObject({ start: 1, end: 2, name: "Transform 1 copy" });
+    // no room after it: same bars
+    const d = s().duplicateTransform(c, 2)!;
+    expect(s().display!.transforms!.find((t) => t.id === d)).toMatchObject({ start: 1, end: 2 });
+
+    s().updateTransform(a, { fadeIn: 0.3, fadeOut: 0.3 });
+    expect(s().splitTransform(a, 1)).toBeNull();
+    const e = s().splitTransform(a, 0.5)!;
+    const [first, second] = s().display!.transforms!.filter((t) => t.id === a || t.id === e);
+    expect(first).toMatchObject({ start: 0, end: 0.5, fadeIn: 0.3, fadeOut: 0 });
+    expect(second).toMatchObject({ start: 0.5, end: 1, fadeIn: 0, fadeOut: 0.3, name: "Transform 1 (2)" });
+
+    const src = s().display!.transforms![0];
+    const pasted = s().pasteTransform({ ...src, targets: { kind: "groups", ids: ["gone"] } }, 1.5)!;
+    expect(pasted.fellBack).toBe(true);
+    expect(s().display!.transforms!.at(-1)).toMatchObject({ id: pasted.id, start: 1.5, end: 2.5, targets: { kind: "all" } });
+    expect(new Set(ids()).size).toBe(ids().length);
+  });
+
+  it("layer fields go through updateTransform", () => {
+    const t = s().addTransform(0, 1)!;
+    s().updateTransform(t, { enabled: false, opacity: 0.4, invert: true });
+    expect(s().display!.transforms![0]).toMatchObject({ enabled: false, opacity: 0.4, invert: true });
+  });
+});
