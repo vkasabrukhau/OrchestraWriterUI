@@ -1,10 +1,11 @@
 import { easeOutCubic, edgePoints, unitPoint } from "./motif-rings";
 import type { MotifParticle } from "./motif-particles";
 import type { EffectSprites, MotifRingSprite } from "./effects-frame";
+import type { BandSprite } from "./doubling-bands";
 
 /**
- * The effects overlay (ADR 0039): motif rings, motif particles, the rhythm
- * line and pitch trails, drawn additively ('lighter') with Canvas 2D over the
+ * The effects overlay (ADR 0039): doubling bands, motif rings, motif
+ * particles, the rhythm line and pitch trails, drawn additively ('lighter') with Canvas 2D over the
  * WebGL glow frame. Stage and MP4 export both call this, so preview and video
  * match. The spotlight is not drawn here: it is the renderer's shade pass.
  *
@@ -32,7 +33,8 @@ const WHITE: Rgb = [255, 255, 255];
  * units). The caller clears the overlay, or draws over the frame it composes.
  */
 export function drawEffects(ctx: CanvasRenderingContext2D, sprites: EffectSprites, size: { w: number; h: number }): void {
-  if (sprites.rings.length === 0 && sprites.particles.length === 0) return;
+  if (sprites.rings.length === 0 && sprites.bands.length === 0 && sprites.particles.length === 0) return;
+  for (const band of sprites.bands) drawBand(ctx, band, size);
   for (const ring of sprites.rings) drawMotifRing(ctx, ring, size);
   if (sprites.particles.length > 0) drawParticles(ctx, sprites.particles, size);
 }
@@ -219,6 +221,86 @@ export function drawParticles(ctx: CanvasRenderingContext2D, particles: MotifPar
       ctx.lineTo(...pt(-size * 0.35, size * 0.3));
       ctx.closePath();
     }
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** A point on the quadratic curve p0 → c → p1 at u (0–1). */
+function quadAt(p0: number, c: number, p1: number, u: number): number {
+  const v = 1 - u;
+  return v * v * p0 + 2 * v * u * c + u * u * p1;
+}
+
+/** The color a fraction u of the way from a to b (plain RGB blend, matching the canvas gradient). */
+function mixRgb(a: Rgb, b: Rgb, u: number): Rgb {
+  return [Math.round(a[0] + (b[0] - a[0]) * u), Math.round(a[1] + (b[1] - a[1]) * u), Math.round(a[2] + (b[2] - a[2]) * u)];
+}
+
+/**
+ * A doubling band (ADR 0041): a soft wide stroke under a narrow core, drawn
+ * for the share of the curve it has reached. Unison is solid, octaves are two
+ * strands, parallel lines are dashed. Pulses are beads running along it. The
+ * color blends from one end's glow color to the other's along the whole band,
+ * so a growing band already shows the color of where it is.
+ */
+export function drawBand(ctx: CanvasRenderingContext2D, band: BandSprite, { w, h }: { w: number; h: number }): void {
+  if (band.alpha <= 0 || band.reach <= 0) return;
+  const ra = hexRgb(band.colorA);
+  const rb = hexRgb(band.colorB);
+  const gradient = (alpha: number) => {
+    const g = ctx.createLinearGradient(band.x0 * w, band.y0 * h, band.x1 * w, band.y1 * h);
+    g.addColorStop(0, rgbaOf(ra, alpha));
+    g.addColorStop(1, rgbaOf(rb, alpha));
+    return g;
+  };
+  const lw = Math.max(1, band.width * w);
+  // the reached part of the curve: split it at `reach` (de Casteljau)
+  const r = Math.min(1, band.reach);
+  const x0 = band.x0 * w;
+  const y0 = band.y0 * h;
+  const cx = (band.x0 + (band.cx - band.x0) * r) * w;
+  const cy = (band.y0 + (band.cy - band.y0) * r) * h;
+  const x1 = quadAt(band.x0, band.cx, band.x1, r) * w;
+  const y1 = quadAt(band.y0, band.cy, band.y1, r) * h;
+  // the chord's normal, for the octave's two strands
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const strand = (off: number, width: number, alpha: number) => {
+    ctx.strokeStyle = gradient(alpha);
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x0 + nx * off, y0 + ny * off);
+    ctx.quadraticCurveTo(cx + nx * off, cy + ny * off, x1 + nx * off, y1 + ny * off);
+    ctx.stroke();
+  };
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineCap = "round";
+  // soft body
+  strand(0, lw * 2.6, band.alpha * 0.22);
+  if (band.kind === "parallel") ctx.setLineDash([lw * 2.4, lw * 1.8]);
+  if (band.kind === "octave") {
+    strand(-lw * 0.55, lw * 0.5, band.alpha);
+    strand(lw * 0.55, lw * 0.5, band.alpha);
+  } else {
+    strand(0, lw * 0.7, band.alpha);
+  }
+  ctx.setLineDash([]);
+  for (const p of band.pulses) {
+    const px = quadAt(band.x0, band.cx, band.x1, p.at) * w;
+    const py = quadAt(band.y0, band.cy, band.y1, p.at) * h;
+    const a = Math.min(1, band.alpha * 1.6) * p.strength;
+    ctx.fillStyle = rgbaOf(mixRgb(ra, rb, p.at), a * 0.35);
+    ctx.beginPath();
+    ctx.arc(px, py, lw * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = rgbaOf(WHITE, a * 0.8);
+    ctx.beginPath();
+    ctx.arc(px, py, lw * 0.75, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();

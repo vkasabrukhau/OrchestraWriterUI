@@ -35,6 +35,7 @@ uniform vec3 ripple_ages;uniform float glow,motion,ripples,rest_value;
 void main(){vec2 p=pixel-center;float d=length(p);float ang=atan(p.y,p.x);
 float deform=1.+motion*sustain*(.065*sin(3.*ang+time*1.23+seed)+.028*sin(2.*ang-time*.93+seed));
 deform+=motion*vibrato*.014*sin(2.*ang+time*31.+seed);
+// keep in step with orbBreath (compose.ts): motif rings follow it
 float breath=1.+motion*sustain*.045*sin(time*2.8+seed);
 float rad=radius*deform*breath*(1.+motion*tremolo*.023*sin(time*83.+seed));float x=d/max(rad,1.);
 float disk=1.-smoothstep(.92,1.065,x);

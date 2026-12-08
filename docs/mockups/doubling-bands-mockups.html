@@ -1,0 +1,767 @@
+<title>Doubling Band Studies</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:ital,wght@0,500;0,600;1,500&display=swap">
+<style>
+/* Layout: a concert-program sheet (Direction A, same tokens as effect-mockups.html). Header, one
+   control strip (passage, transport, toggles), then four stage cards (2 × 2) sharing one
+   playhead, then the decision table. */
+:root {
+  --paper: #f6f2ea;
+  --paper-2: #fbf9f4;
+  --paper-3: #eee8dc;
+  --ink: #1d1a16;
+  --ink-2: #4b4740;
+  --ink-3: #847d72;
+  --line: rgba(29, 26, 22, 0.12);
+  --line-strong: rgba(29, 26, 22, 0.22);
+  --brass: #b5842c;
+  --brass-ink: #8e6620;
+  --brass-soft: rgba(181, 132, 44, 0.12);
+  --later: #9a3d2e;
+  --ok: #3f7a5f;
+  --ok-soft: rgba(63, 122, 95, 0.11);
+  --stage-frame: #0b0e12;
+  --stage-text: #e9e4da;
+  --stage-text-3: #8d877c;
+  --shadow: 0 18px 40px -26px rgba(29, 26, 22, 0.45), 0 0 0 1px rgba(29, 26, 22, 0.08);
+  --serif: "Lora", Georgia, "Times New Roman", serif;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0d1014; --paper-2: #14181e; --paper-3: #1b2028;
+    --ink: #ece6da; --ink-2: #c9c2b4; --ink-3: #8f897d;
+    --line: rgba(236, 230, 218, 0.1); --line-strong: rgba(236, 230, 218, 0.2);
+    --brass: #d7ae55; --brass-ink: #e3bd6a; --brass-soft: rgba(215, 174, 85, 0.14);
+    --later: #e8907f; --ok: #7cc4a3; --ok-soft: rgba(124, 196, 163, 0.12);
+    --stage-frame: #06080b;
+    --shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(236, 230, 218, 0.08);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0d1014; --paper-2: #14181e; --paper-3: #1b2028;
+  --ink: #ece6da; --ink-2: #c9c2b4; --ink-3: #8f897d;
+  --line: rgba(236, 230, 218, 0.1); --line-strong: rgba(236, 230, 218, 0.2);
+  --brass: #d7ae55; --brass-ink: #e3bd6a; --brass-soft: rgba(215, 174, 85, 0.14);
+  --later: #e8907f; --ok: #7cc4a3; --ok-soft: rgba(124, 196, 163, 0.12);
+  --stage-frame: #06080b;
+  --shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(236, 230, 218, 0.08);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 15px/1.55 var(--sans);
+  padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.sheet { max-width: 1280px; margin: 0 auto; display: grid; gap: 28px; }
+
+header { display: grid; gap: 10px; max-width: 72ch; }
+.eyebrow { font: 600 11px/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass-ink); }
+h1 { font: 600 clamp(28px, 4vw, 40px)/1.12 var(--serif); margin: 0; text-wrap: balance; }
+h2 { font: 600 20px/1.25 var(--serif); margin: 0; text-wrap: balance; }
+.lede { color: var(--ink-2); margin: 0; }
+.lede em { font-family: var(--serif); }
+
+/* control strip */
+.controls {
+  display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center;
+  padding: 14px 16px; background: var(--paper-2); border-radius: 12px; box-shadow: var(--shadow);
+}
+.group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.group > .lbl { font: 600 10.5px/1 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
+.seg { display: inline-flex; border-radius: 8px; background: var(--paper-3); padding: 2px; }
+.seg button {
+  font: 500 12.5px/1 var(--sans); color: var(--ink-2); background: transparent; border: 0;
+  padding: 7px 10px; border-radius: 6px; cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--paper-2); color: var(--ink); box-shadow: 0 0 0 1px var(--line-strong); }
+.seg button:focus-visible, .btn:focus-visible, input:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.btn {
+  font: 600 12.5px/1 var(--sans); color: var(--paper-2); background: var(--ink); border: 0;
+  padding: 9px 14px; border-radius: 8px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center;
+}
+.btn.quiet { background: var(--paper-3); color: var(--ink); }
+.scrub { flex: 1 1 260px; display: grid; gap: 4px; min-width: 0; }
+.scrub input { width: 100%; accent-color: var(--brass); }
+.ticks { position: relative; height: 14px; font: 500 10px/1 var(--sans); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.readout { font: 600 12.5px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink-2); min-width: 7ch; }
+.check { display: inline-flex; gap: 6px; align-items: center; font: 500 12.5px/1 var(--sans); color: var(--ink-2); cursor: pointer; }
+.check input { accent-color: var(--brass); }
+
+/* cards */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 18px; }
+.card { background: var(--paper-2); border-radius: 14px; box-shadow: var(--shadow); padding: 14px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.card-head { display: flex; gap: 10px; align-items: baseline; }
+.letter { font: 600 22px/1 var(--serif); color: var(--brass-ink); }
+.card-head p { margin: 0; color: var(--ink-3); font-size: 12.5px; }
+.stage { position: relative; background: var(--stage-frame); border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; max-width: 100%; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.key {
+  background: var(--stage-frame); color: var(--stage-text); border-radius: 8px; padding: 8px 10px;
+  font: 600 11px/1.3 var(--sans); display: grid; gap: 4px; min-height: 64px; align-content: start;
+}
+.key .title { font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--stage-text-3); }
+.key .row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.key .row span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key .muted { color: var(--stage-text-3); font-weight: 500; }
+.glyph { width: 18px; height: 6px; flex: none; border-radius: 3px; }
+.glyph.oct { height: 6px; background: transparent !important; border-top: 2px solid; border-bottom: 2px solid; border-radius: 0; }
+.changes { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 13.5px; display: grid; gap: 4px; }
+.ask { margin: 0; font: italic 500 14px/1.4 var(--serif); color: var(--ink); border-top: 1px solid var(--line); padding-top: 10px; }
+
+.ladder { display: flex; gap: 4px; align-items: center; font: 500 11px/1 var(--sans); color: var(--ink-3); flex-wrap: wrap; }
+.ladder i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: #e2b04c; }
+
+/* decision table */
+.table-wrap { overflow-x: auto; background: var(--paper-2); border-radius: 12px; box-shadow: var(--shadow); }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 640px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 10.5px/1.2 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+.pill { display: inline-block; font: 600 11px/1 var(--sans); padding: 4px 7px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); white-space: nowrap; }
+.pill.ask-pill { background: var(--brass-soft); color: var(--brass-ink); }
+.note { color: var(--ink-3); font-size: 12.5px; margin: 0; max-width: 80ch; }
+@media (prefers-reduced-motion: reduce) { .seg button, .btn { transition: none; } }
+</style>
+
+<div class="sheet">
+  <header>
+    <span class="eyebrow">Doubling bands · mockup for ADR 0041</span>
+    <h1>Which sections are playing together?</h1>
+    <p class="lede">Four ways to draw doubling bands, on real doublings found in Tchaikovsky's <em>Pathétique</em>, first movement. All four cards share one playhead. It opens paused in the busiest moment of the tutti, where four groups double at once. Pause anywhere and try to name the connected sections in each card.</p>
+  </header>
+
+  <section class="controls" aria-label="Playback and options">
+    <div class="group">
+      <span class="lbl">Passage</span>
+      <div class="seg" id="passage" role="group" aria-label="Passage"></div>
+    </div>
+    <div class="group">
+      <button class="btn" id="play" type="button" aria-label="Play">▶ Play</button>
+      <button class="btn quiet" id="busy" type="button">Busiest moment</button>
+      <span class="readout" id="readout">Bar 74</span>
+    </div>
+    <div class="scrub">
+      <input id="scrub" type="range" min="0" max="10" step="0.01" value="0" aria-label="Position in the passage">
+      <div class="ticks" id="ticks" aria-hidden="true"></div>
+    </div>
+    <div class="group">
+      <span class="lbl">Speed</span>
+      <div class="seg" id="speed" role="group" aria-label="Speed">
+        <button type="button" data-v="0.5" aria-pressed="false">0.5×</button>
+        <button type="button" data-v="1" aria-pressed="true">1×</button>
+      </div>
+    </div>
+    <div class="group">
+      <span class="lbl">Bands grow</span>
+      <div class="seg" id="growth" role="group" aria-label="How bands grow">
+        <button type="button" data-v="lead" aria-pressed="true">From the part already there</button>
+        <button type="button" data-v="meet" aria-pressed="false">Meet in the middle</button>
+      </div>
+    </div>
+    <div class="group">
+      <span class="lbl">Band color</span>
+      <div class="seg" id="color" role="group" aria-label="Band color">
+        <button type="button" data-v="palette" aria-pressed="true">Palette per group</button>
+        <button type="button" data-v="gradient" aria-pressed="false">Section colors, end to end</button>
+      </div>
+    </div>
+    <div class="group">
+      <label class="check"><input type="checkbox" id="reduced"> Reduced motion</label>
+      <label class="check"><input type="checkbox" id="glowsOnly"> Glows only</label>
+      <label class="check"><input type="checkbox" id="loop" checked> Loop</label>
+    </div>
+  </section>
+
+  <section class="cards" aria-label="Four versions">
+    <article class="card" data-variant="A">
+      <div class="card-head"><span class="letter">A</span><div><h2>As built today</h2><p>Spanning-tree chains</p></div></div>
+      <div class="stage"><canvas aria-label="Stage, version A"></canvas></div>
+      <div class="key" aria-live="off"></div>
+      <ul class="changes">
+        <li>Each group is a chain of ribbons along the shortest links, drawn as additive light.</li>
+        <li>Neighbors whose glows touch get no ribbon.</li>
+        <li>Colors cycle through four, per group that continues, so two groups can match.</li>
+        <li>The key has one row per kind of band, not per group, and every band pulses.</li>
+      </ul>
+      <p class="ask">Can you name the sections in each group?</p>
+    </article>
+    <article class="card" data-variant="B">
+      <div class="card-head"><span class="letter">B</span><div><h2>Hubs and rim marks</h2><p>Proposals 1 and 2</p></div></div>
+      <div class="stage"><canvas aria-label="Stage, version B"></canvas></div>
+      <div class="key" aria-live="off"></div>
+      <ul class="changes">
+        <li>A group of three or more meets at one hub, with a spoke to each member. A double ring on the hub means octaves.</li>
+        <li>Each member glow gets an arc on its rim in the group's color, facing the hub, so touching neighbors are marked too.</li>
+        <li>The hub pings once per shared note instead of a bead on every ribbon.</li>
+        <li>Colors and key as in A.</li>
+      </ul>
+      <p class="ask">Can you name the sections in each group?</p>
+    </article>
+    <article class="card" data-variant="C">
+      <div class="card-head"><span class="letter">C</span><div><h2>All five</h2><p>B plus outlines, colors, key, thinning</p></div></div>
+      <div class="stage"><canvas aria-label="Stage, version C"></canvas></div>
+      <div class="key" aria-live="off"></div>
+      <ul class="changes">
+        <li>Spokes have a dark outline and are drawn opaque, so they stay readable over a bright glow.</li>
+        <li>Groups showing at the same time never share a color. With four colors, a fifth group draws faint and the key says so.</li>
+        <li>The key names each group's parts.</li>
+        <li>With more than three groups, only the group that changed last pings.</li>
+      </ul>
+      <p class="ask">Can you name the sections in each group?</p>
+    </article>
+    <article class="card" data-variant="D">
+      <div class="card-head"><span class="letter">D</span><div><h2>Filled bands under the glows</h2><p>Bands only: no hubs, no rim marks</p></div></div>
+      <div class="stage"><canvas aria-label="Stage, version D"></canvas></div>
+      <div class="key" aria-live="off"></div>
+      <label class="check"><input type="checkbox" id="dHubs"> Add hubs and rim marks (as in C)</label>
+      <ul class="changes" id="dChanges">
+        <li>Each link is a filled band of constant width that narrows toward the glows it joins. Width never follows the dynamic or anything else.</li>
+        <li>A group of three or more is joined along the same shortest links as A. A glow shows its group only by the band that tucks under it.</li>
+        <li>Bands are drawn under the glows and cut away around every glow, so no glow is tinted or brightened, member or not.</li>
+        <li>Each group is one shape at one opacity, so its bands don't get brighter where they cross. Octaves are named in the key only.</li>
+        <li>Colors, key and thinning as in C. Pulses run along the bands.</li>
+      </ul>
+      <p class="ask">Can you name the sections in each group?</p>
+    </article>
+  </section>
+
+  <div class="ladder" aria-label="Brightness follows the written dynamic">
+    Glow brightness is the written dynamic, as on the real stage:
+    <span><i style="opacity:.22"></i> pp</span><span><i style="opacity:.42"></i> mp</span><span><i style="opacity:.68"></i> f</span><span><i style="opacity:1"></i> fff</span>
+    · Band brightness is fixed in every version.
+  </div>
+
+  <section style="display:grid;gap:12px">
+    <h2>What each change costs</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Change</th><th>What it buys</th><th>What it costs</th><th>Glows untouched</th></tr></thead>
+        <tbody>
+          <tr><td>1 · Hubs and spokes</td><td>Each group reads as one shape; spokes cross far less than chains.</td><td>A hub moves when a part joins or leaves. Pairs stay a single ribbon.</td><td><span class="pill">Yes</span></td></tr>
+          <tr><td>2 · Rim marks</td><td>A glow shows its group even when its spoke is crossed or its neighbor touches it.</td><td>Must stay a short arc so it never reads as a note ring.</td><td><span class="pill">Yes</span></td></tr>
+          <tr><td>3 · Outline, not additive</td><td>Bands stay visible over loud glows and stop brightening them.</td><td>Looks more like a diagram, less like light.</td><td><span class="pill">Yes</span></td></tr>
+          <tr><td>4 · Distinct colors, named key</td><td>The key answers "who is with whom" directly.</td><td>Four band colors run out in a tutti, so it needs a fifth color or the cap. The key grows by a row per group.</td><td><span class="pill">Yes</span></td></tr>
+          <tr><td>5 · Thinning</td><td>Stops the whole stage flashing on every tutti chord.</td><td>Groups that have played a while go quiet.</td><td><span class="pill">Yes</span></td></tr>
+          <tr><td>Filled bands (D)</td><td>Groups read as joined shapes, and they hold up in a 1080p video better than lines.</td><td>In the app this means a renderer pass under the glows, like the spotlight, instead of the 2D overlay. Bands cover more of a busy stage. Kinds can't use line styles, so octaves are marked at the hub.</td><td><span class="pill">Yes</span></td></tr>
+          <tr><td>Meet in the middle</td><td>Parts that enter together no longer look like one leads.</td><td>Slightly more motion at every entry.</td><td><span class="pill">Yes</span></td></tr>
+          <tr><td>Section colors, end to end</td><td>Each end matches its own glow; no new hues on stage.</td><td>Groups made of the same sections look alike, as the tutti shows. Gradients are listed as later phase, so the team decides the scope.</td><td><span class="pill ask-pill">Scope call</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">The stage here is a simplified Canvas 2D stand-in for the WebGL glows, with the app's default seating. D draws its bands before the glows and cuts them away around each glow, which stands in for a pass under the orbs in the renderer. Notes, dynamics and doublings come from the real score and the real detector (unison and octaves, at least three shared notes). Hubs jump when a group's members change; the app would ease them.</p>
+  </section>
+</div>
+
+<script>
+const DATA = {"parts":[{"id":"P1","name":"Flauto piccolo","short":"Picc.","section":"Woodwinds","color":"#5cba9a","x":0.312,"y":0.348},{"id":"P2","name":"Flauti","short":"Fl.","section":"Woodwinds","color":"#5cba9a","x":0.397,"y":0.259},{"id":"P3","name":"Oboi","short":"Ob.","section":"Woodwinds","color":"#5cba9a","x":0.5,"y":0.292},{"id":"P4","name":"Clarinetti in A","short":"Cl.","section":"Woodwinds","color":"#5cba9a","x":0.603,"y":0.259},{"id":"P5","name":"Fagotti","short":"Fag.","section":"Woodwinds","color":"#5cba9a","x":0.688,"y":0.348},{"id":"P6","name":"Corni in F I II","short":"Cor. I II","section":"Brass","color":"#e8705e","x":0.03,"y":0.462},{"id":"P7","name":"Corni in F III IV","short":"Cor. III IV","section":"Brass","color":"#e8705e","x":0.168,"y":0.212},{"id":"P8","name":"Trombe in B","short":"Tr.","section":"Brass","color":"#e8705e","x":0.39,"y":0.14},{"id":"P9","name":"Tromboni Alto e Tenore","short":"Tbni. A. T.","section":"Brass","color":"#e8705e","x":0.616,"y":0.093},{"id":"P10","name":"Trombone basso","short":"Tbn. B.","section":"Brass","color":"#e8705e","x":0.813,"y":0.253},{"id":"P11","name":"Tuba","short":"Tuba","section":"Brass","color":"#e8705e","x":0.97,"y":0.434},{"id":"P12","name":"Timpani in A, E, Es","short":"Timp.","section":"Percussion","color":"#9298e0","x":0.5,"y":0.03},{"id":"P13","name":"Violino I","short":"Vl. I","section":"Strings","color":"#e2b04c","x":0.215,"y":0.799},{"id":"P14","name":"Violino II","short":"Vl. II","section":"Strings","color":"#e2b04c","x":0.304,"y":0.553},{"id":"P15","name":"Viola","short":"Vla.","section":"Strings","color":"#e2b04c","x":0.629,"y":0.509},{"id":"P16","name":"Violoncello","short":"Vc.","section":"Strings","color":"#e2b04c","x":0.735,"y":0.671},{"id":"P17","name":"Basso","short":"Cb.","section":"Strings","color":"#e2b04c","x":0.785,"y":0.799}],"passages":[{"id":"tutti","label":"Tutti · bars 74–79","duration":10.909,"bars":[{"n":74,"t":0},{"n":75,"t":1.818},{"n":76,"t":3.636},{"n":77,"t":5.455},{"n":78,"t":7.273},{"n":79,"t":9.091}],"notes":{"P1":[[-0.114,0.114,5],[0.114,0.114,5],[0.227,0.114,5],[0.341,0.114,5],[0.455,0.114,5],[0.568,0.114,5],[0.682,0.114,5],[0.795,0.114,5],[1.023,0.114,5],[1.136,0.114,5],[1.25,0.114,5],[1.364,0.114,5],[1.477,0.114,5],[1.591,0.114,5],[1.705,0.114,5],[1.932,0.114,5],[2.045,0.114,5],[2.159,0.114,5],[2.273,0.114,5],[2.386,0.114,5],[2.5,0.114,5],[2.614,0.114,5],[2.841,0.114,5],[2.955,0.114,5],[3.068,0.114,5],[3.182,0.114,5],[3.295,0.114,5],[3.409,0.114,5],[3.523,0.114,5],[3.75,0.114,5],[3.864,0.114,5],[3.977,0.114,5],[4.091,0.114,5],[4.205,0.114,5],[4.318,0.114,5],[4.432,0.114,5]],"P2":[[-0.114,0.114,5],[-0.114,0.114,5],[0.114,0.114,5],[0.227,0.114,5],[0.341,0.114,5],[0.455,0.114,5],[0.568,0.114,5],[0.682,0.114,5],[0.795,0.114,5],[1.023,0.114,5],[1.136,0.114,5],[1.25,0.114,5],[1.364,0.114,5],[1.477,0.114,5],[1.591,0.114,5],[1.705,0.114,5],[1.932,0.114,5],[2.045,0.114,5],[2.159,0.114,5],[2.273,0.114,5],[2.386,0.114,5],[2.5,0.114,5],[2.614,0.114,5],[2.841,0.114,5],[2.955,0.114,5],[3.068,0.114,5],[3.182,0.114,5],[3.295,0.114,5],[3.409,0.114,5],[3.523,0.114,5],[3.75,0.114,5],[3.864,0.114,5],[3.977,0.114,5],[4.091,0.114,5],[4.205,0.114,5],[4.318,0.114,5],[4.432,0.114,5]],"P3":[[0,0.227,5],[0,0.227,5],[0.227,0.227,5],[0.227,0.227,5],[0.455,0.227,5],[0.455,0.227,5],[0.909,0.455,5],[0.909,0.455,5],[1.364,0.227,5],[1.364,0.227,5],[1.818,0.455,5],[1.818,0.455,5],[2.273,0.227,5],[2.273,0.227,5],[2.727,0.455,5],[2.727,0.455,5],[3.182,0.227,5],[3.182,0.227,5],[3.636,0.455,5],[3.636,0.455,5],[4.091,0.227,5],[4.091,0.227,5],[4.545,0.455,4],[5,0.227,4],[5.455,0.455,4],[5.909,0.227,4]],"P4":[[-0.114,0.114,5],[0.114,0.114,5],[0.227,0.114,5],[0.341,0.114,5],[0.455,0.227,5],[0.455,0.114,5],[0.568,0.114,5],[0.682,0.114,5],[0.795,0.114,5],[0.909,0.455,5],[0.909,0.455,5],[1.364,0.227,5],[1.364,0.227,5],[1.818,0.455,5],[1.818,0.455,5],[2.273,0.227,5],[2.273,0.227,5],[2.727,0.455,5],[2.727,0.455,5],[3.182,0.227,5],[3.182,0.227,5],[3.636,0.455,5],[3.636,0.455,5],[4.091,0.227,5],[4.091,0.227,5],[4.545,0.455,4],[5,0.227,4],[5.455,0.455,4],[5.909,0.227,4],[6.364,0.682,3],[6.364,0.682,3],[7.273,0.682,3],[7.273,0.682,3],[8.636,1.136,2],[8.636,1.136,2],[10.455,0.682,1],[10.455,0.682,1]],"P5":[[0,0.682,4],[0,0.682,4],[0.909,0.682,4],[0.909,0.682,4],[1.818,0.682,4],[1.818,0.682,4],[2.727,0.682,4],[2.727,0.682,4],[3.636,0.682,4],[3.636,0.682,4],[4.545,0.682,4],[4.545,0.682,4],[5.455,0.682,4],[5.455,0.682,4],[6.364,0.455,3],[6.364,0.682,3],[6.818,0.227,3],[7.273,0.455,3],[7.273,0.682,3],[7.727,0.227,3],[8.636,1.136,2],[8.636,1.136,2],[10.455,0.682,1],[10.455,0.682,1]],"P6":[[0,0.682,5],[0,0.682,5],[0.909,0.682,5],[0.909,0.682,5],[1.818,0.682,5],[1.818,0.682,5],[2.727,0.682,5],[2.727,0.682,5],[3.636,0.682,5],[3.636,0.682,5],[4.545,0.455,4],[5,0.227,4],[5.455,0.455,4],[5.909,0.227,4]],"P7":[[0,0.682,5],[0,0.682,5],[0.909,0.682,5],[0.909,0.682,5],[1.818,0.682,5],[1.818,0.682,5],[2.727,0.682,5],[2.727,0.682,5],[3.636,0.682,5],[3.636,0.682,5],[4.545,0.455,4],[5,0.227,4],[5.455,0.455,4],[5.909,0.227,4]],"P8":[[0,0.227,5],[0,0.227,5],[0.227,0.227,5],[0.227,0.227,5],[0.455,0.227,5],[0.455,0.227,5],[0.909,0.455,5],[0.909,0.455,5],[1.364,0.227,5],[1.364,0.227,5],[1.818,0.455,5],[1.818,0.455,5],[2.273,0.227,5],[2.273,0.227,5],[2.727,0.455,5],[2.727,0.455,5],[3.182,0.227,5],[3.182,0.227,5],[3.636,0.455,5],[3.636,0.455,5],[4.091,0.227,5],[4.091,0.227,5]],"P9":[[0,0.682,5],[0,0.682,5],[0.909,0.682,5],[0.909,0.682,5],[1.818,0.682,5],[1.818,0.682,5],[2.727,0.682,5],[2.727,0.682,5],[3.636,0.682,5],[3.636,0.682,5],[4.545,0.682,4],[4.545,0.682,4],[5.455,0.682,4],[5.455,0.682,4],[10.455,1.136,1],[10.455,1.136,1]],"P10":[[0,0.682,5],[0.909,0.455,5],[1.364,0.227,5],[1.818,0.455,5],[2.273,0.227,5],[2.727,0.455,5],[3.182,0.227,5],[3.636,0.455,5],[4.091,0.227,5],[4.545,0.455,4],[5,0.227,4],[5.455,0.455,4],[5.909,0.227,4],[10.455,1.136,1]],"P11":[[0,0.682,5],[0.909,0.455,5],[1.364,0.227,5],[1.818,0.455,5],[2.273,0.227,5],[2.727,0.455,5],[3.182,0.227,5],[3.636,0.455,5],[4.091,0.227,5],[4.545,0.455,4],[5,0.227,4],[5.455,0.455,4],[5.909,0.227,4],[10.455,1.136,1]],"P12":[[0,0.455,5],[0.455,0.227,5],[0.909,0.227,5],[1.364,0.227,5],[1.818,0.227,5],[2.273,0.227,5],[2.727,0.227,5],[3.182,0.227,5],[3.636,0.227,5],[4.091,0.227,5]],"P13":[[-0.114,0.114,5],[0.114,0.114,5],[0.227,0.114,5],[0.341,0.114,5],[0.455,0.114,5],[0.568,0.114,5],[0.682,0.114,5],[0.795,0.114,5],[1.023,0.114,5],[1.136,0.114,5],[1.25,0.114,5],[1.364,0.114,5],[1.477,0.114,5],[1.591,0.114,5],[1.705,0.114,5],[1.932,0.114,5],[2.045,0.114,5],[2.159,0.114,5],[2.273,0.114,5],[2.386,0.114,5],[2.5,0.114,5],[2.614,0.114,5],[2.841,0.114,5],[2.955,0.114,5],[3.068,0.114,5],[3.182,0.114,5],[3.295,0.114,5],[3.409,0.114,5],[3.523,0.114,5],[3.75,0.114,5],[3.864,0.114,5],[3.977,0.114,5],[4.091,0.114,5],[4.205,0.114,5],[4.318,0.114,5],[4.432,0.114,5],[4.659,0.114,4],[4.773,0.114,4],[4.886,0.114,4],[5,0.114,4],[5.114,0.114,4],[5.227,0.114,4],[5.341,0.114,4],[5.568,0.114,4],[5.682,0.114,4],[5.795,0.114,4],[5.909,0.114,4],[6.023,0.114,4],[6.136,0.114,4],[6.25,0.114,4],[6.477,0.114,3],[6.591,0.114,3],[6.705,0.114,3],[6.818,0.114,3],[6.932,0.114,3],[7.045,0.114,3],[7.159,0.114,3],[7.386,0.114,3],[7.5,0.114,3],[7.614,0.114,3],[7.727,0.114,3],[7.841,0.114,3],[7.955,0.114,3],[8.068,0.114,3],[8.295,0.114,2],[8.409,0.114,2],[8.523,0.114,2],[8.636,0.114,2],[8.75,0.114,2],[8.864,0.114,2],[8.977,0.114,2],[9.091,0.114,2],[9.205,0.114,2],[9.318,0.114,2],[9.432,0.114,2],[9.545,0.114,2],[9.659,0.114,2],[9.773,0.114,2],[9.886,0.114,2],[10.114,0.114,1],[10.227,0.114,1],[10.341,0.114,1],[10.455,0.114,1],[10.568,0.114,1],[10.682,0.114,1],[10.795,0.114,1]],"P14":[[-0.114,0.114,5],[-0.114,0.114,5],[0.114,0.114,5],[0.114,0.114,5],[0.227,0.114,5],[0.227,0.114,5],[0.341,0.114,5],[0.341,0.114,5],[0.455,0.114,5],[0.455,0.114,5],[0.568,0.114,5],[0.568,0.114,5],[0.682,0.114,5],[0.682,0.114,5],[0.795,0.114,5],[0.795,0.114,5],[1.023,0.114,5],[1.023,0.114,5],[1.136,0.114,5],[1.136,0.114,5],[1.25,0.114,5],[1.25,0.114,5],[1.364,0.114,5],[1.364,0.114,5],[1.477,0.114,5],[1.477,0.114,5],[1.591,0.114,5],[1.591,0.114,5],[1.705,0.114,5],[1.705,0.114,5],[1.932,0.114,5],[2.045,0.114,5],[2.159,0.114,5],[2.273,0.114,5],[2.386,0.114,5],[2.5,0.114,5],[2.614,0.114,5],[2.841,0.114,5],[2.955,0.114,5],[3.068,0.114,5],[3.182,0.114,5],[3.295,0.114,5],[3.409,0.114,5],[3.523,0.114,5],[3.75,0.114,5],[3.864,0.114,5],[3.977,0.114,5],[4.091,0.114,5],[4.205,0.114,5],[4.318,0.114,5],[4.432,0.114,5],[4.659,0.114,4],[4.773,0.114,4],[4.886,0.114,4],[5,0.114,4],[5.114,0.114,4],[5.227,0.114,4],[5.341,0.114,4],[5.568,0.114,4],[5.682,0.114,4],[5.795,0.114,4],[5.909,0.114,4],[6.023,0.114,4],[6.136,0.114,4],[6.25,0.114,4],[6.477,0.114,3],[6.591,0.114,3],[6.705,0.114,3],[6.818,0.114,3],[6.932,0.114,3],[7.045,0.114,3],[7.159,0.114,3],[7.386,0.114,3],[7.5,0.114,3],[7.614,0.114,3],[7.727,0.114,3],[7.841,0.114,3],[7.955,0.114,3],[8.068,0.114,3],[8.295,0.114,2],[8.409,0.114,2],[8.523,0.114,2],[8.636,0.114,2],[8.75,0.114,2],[8.864,0.114,2],[8.977,0.114,2],[9.091,0.114,2],[9.205,0.114,2],[9.318,0.114,2],[9.432,0.114,2],[9.545,0.114,2],[9.659,0.114,2],[9.773,0.114,2],[9.886,0.114,2]],"P15":[[0.114,0.114,5],[0.227,0.114,5],[0.341,0.114,5],[0.455,0.114,5],[0.568,0.114,5],[0.682,0.114,5],[0.795,0.114,5],[0.909,0.682,5],[0.909,0.682,5],[1.818,0.682,5],[1.818,0.682,5],[2.727,0.682,5],[2.727,0.682,5],[3.636,0.682,5],[3.636,0.682,5],[4.545,0.682,4],[5.455,0.682,4],[6.364,0.682,3],[6.364,0.682,3],[7.273,0.682,3],[7.273,0.682,3],[8.636,1.136,2],[8.636,1.136,2]],"P16":[[0,0.682,5],[0.909,0.455,5],[1.364,0.227,5],[1.818,0.455,5],[2.273,0.227,5],[2.727,0.455,5],[3.182,0.227,5],[3.636,0.455,5],[4.091,0.227,5],[4.545,0.455,4],[4.545,0.682,4],[5,0.227,4],[5.455,0.455,4],[5.455,0.682,4],[5.909,0.227,4],[6.364,0.682,3],[7.273,0.682,3],[8.636,1.136,2]],"P17":[[0,0.682,5],[0.909,0.455,5],[1.364,0.227,5],[1.818,0.455,5],[2.273,0.227,5],[2.727,0.455,5],[3.182,0.227,5],[3.636,0.455,5],[4.091,0.227,5],[4.545,0.455,4],[5,0.227,4],[5.455,0.455,4],[5.909,0.227,4],[6.364,0.455,3],[6.818,0.227,3],[7.273,0.455,3],[7.727,0.227,3],[8.636,1.136,2]]},"slices":[{"chain":0,"start":0,"end":0.909,"parts":["P3","P8"],"joined":{"P3":0,"P8":0},"edges":[{"a":"P3","b":"P8","rel":"unison","since":0,"until":4.318,"on":[0,0.227,0.455]}]},{"chain":1,"start":0,"end":0.909,"parts":["P5","P6","P7","P9"],"joined":{"P5":0,"P6":0,"P7":0,"P9":0},"edges":[{"a":"P5","b":"P9","rel":"unison","since":0,"until":6.136,"on":[0]},{"a":"P6","b":"P7","rel":"unison","since":0,"until":4.318,"on":[0]},{"a":"P7","b":"P9","rel":"octave","since":0,"until":4.318,"on":[0]}]},{"chain":2,"start":0,"end":4.318,"parts":["P10","P11","P16","P17"],"joined":{"P10":0,"P11":0,"P16":0,"P17":0},"edges":[{"a":"P16","b":"P17","rel":"octave","since":0,"until":4.318,"on":[0,0.909,1.364,1.818,2.273,2.727,3.182,3.636,4.091]},{"a":"P10","b":"P11","rel":"octave","since":0,"until":6.136,"on":[0,0.909,1.364,1.818,2.273,2.727,3.182,3.636,4.091]},{"a":"P11","b":"P16","rel":"octave","since":0,"until":4.318,"on":[0,0.909,1.364,1.818,2.273,2.727,3.182,3.636,4.091]}]},{"chain":3,"start":0.114,"end":0.568,"parts":["P1","P2","P13","P14","P15"],"joined":{"P1":0.114,"P2":0.114,"P13":0.114,"P14":0.114,"P15":0.114},"edges":[{"a":"P1","b":"P2","rel":"unison","since":0.114,"until":4.545,"on":[0.114,0.227,0.341,0.455]},{"a":"P1","b":"P14","rel":"unison","since":0.114,"until":4.545,"on":[0.114,0.227,0.341,0.455]},{"a":"P13","b":"P14","rel":"unison","since":0.114,"until":10,"on":[0.114,0.227,0.341,0.455]},{"a":"P14","b":"P15","rel":"octave","since":0.114,"until":0.568,"on":[0.114,0.227,0.341,0.455]}]},{"chain":3,"start":0.568,"end":0.909,"parts":["P1","P2","P4","P13","P14","P15"],"joined":{"P1":0.114,"P2":0.114,"P4":0.568,"P13":0.114,"P14":0.114,"P15":0.114},"edges":[{"a":"P1","b":"P2","rel":"unison","since":0.114,"until":4.545,"on":[0.568,0.682,0.795]},{"a":"P1","b":"P14","rel":"unison","since":0.114,"until":4.545,"on":[0.568,0.682,0.795]},{"a":"P2","b":"P4","rel":"octave","since":0.568,"until":0.909,"on":[0.568,0.682,0.795]},{"a":"P15","b":"P4","rel":"unison","since":0.568,"until":0.909,"on":[0.568,0.682,0.795]},{"a":"P13","b":"P14","rel":"unison","since":0.114,"until":10,"on":[0.568,0.682,0.795]}]},{"chain":3,"start":0.909,"end":4.545,"parts":["P1","P2","P13","P14"],"joined":{"P1":0.114,"P2":0.114,"P13":0.114,"P14":0.114},"edges":[{"a":"P1","b":"P2","rel":"unison","since":0.114,"until":4.545,"on":[1.023,1.136,1.25,1.364,1.477,1.591,1.705,1.932,2.045,2.159,2.273,2.386,2.5,2.614,2.841,2.955,3.068,3.182,3.295,3.409,3.523,3.75,3.864,3.977,4.091,4.205,4.318,4.432]},{"a":"P1","b":"P14","rel":"unison","since":0.114,"until":4.545,"on":[1.023,1.136,1.25,1.364,1.477,1.591,1.705,1.932,2.045,2.159,2.273,2.386,2.5,2.614,2.841,2.955,3.068,3.182,3.295,3.409,3.523,3.75,3.864,3.977,4.091,4.205,4.318,4.432]},{"a":"P13","b":"P14","rel":"unison","since":0.114,"until":10,"on":[1.023,1.136,1.25,1.364,1.477,1.591,1.705,1.932,2.045,2.159,2.273,2.386,2.5,2.614,2.841,2.955,3.068,3.182,3.295,3.409,3.523,3.75,3.864,3.977,4.091,4.205,4.318,4.432]}]},{"chain":0,"start":0.909,"end":4.318,"parts":["P3","P4","P8"],"joined":{"P3":0,"P4":0.909,"P8":0},"edges":[{"a":"P3","b":"P4","rel":"unison","since":0.909,"until":6.136,"on":[0.909,1.364,1.818,2.273,2.727,3.182,3.636,4.091]},{"a":"P3","b":"P8","rel":"unison","since":0,"until":4.318,"on":[0.909,1.364,1.818,2.273,2.727,3.182,3.636,4.091]}]},{"chain":1,"start":0.909,"end":4.318,"parts":["P5","P6","P7","P9","P15"],"joined":{"P5":0,"P6":0,"P7":0,"P9":0,"P15":0.909},"edges":[{"a":"P5","b":"P15","rel":"octave","since":0.909,"until":4.318,"on":[0.909,1.818,2.727,3.636]},{"a":"P5","b":"P9","rel":"unison","since":0,"until":6.136,"on":[0.909,1.818,2.727,3.636]},{"a":"P6","b":"P7","rel":"unison","since":0,"until":4.318,"on":[0.909,1.818,2.727,3.636]},{"a":"P7","b":"P9","rel":"octave","since":0,"until":4.318,"on":[0.909,1.818,2.727,3.636]}]},{"chain":0,"start":4.318,"end":4.545,"parts":["P3","P4"],"joined":{"P3":0,"P4":0.909},"edges":[{"a":"P3","b":"P4","rel":"unison","since":0.909,"until":6.136,"on":[]}]},{"chain":1,"start":4.318,"end":6.136,"parts":["P5","P9"],"joined":{"P5":0,"P9":0},"edges":[{"a":"P5","b":"P9","rel":"unison","since":0,"until":6.136,"on":[4.545,5.455]}]},{"chain":1,"start":4.318,"end":4.545,"parts":["P6","P7"],"joined":{"P6":0,"P7":0},"edges":[{"a":"P6","b":"P7","rel":"unison","since":0,"until":4.545,"on":[]}]},{"chain":2,"start":4.318,"end":6.136,"parts":["P10","P11","P17"],"joined":{"P10":0,"P11":0,"P17":0},"edges":[{"a":"P10","b":"P11","rel":"octave","since":0,"until":6.136,"on":[4.545,5,5.455,5.909]},{"a":"P11","b":"P17","rel":"unison","since":4.318,"until":6.136,"on":[4.545,5,5.455,5.909]}]},{"chain":0,"start":4.545,"end":6.136,"parts":["P3","P4","P6","P7"],"joined":{"P3":0,"P4":0.909,"P6":4.545,"P7":4.545},"edges":[{"a":"P3","b":"P4","rel":"unison","since":0.909,"until":6.136,"on":[4.545,5,5.455,5.909]},{"a":"P6","b":"P7","rel":"unison","since":0,"until":6.136,"on":[4.545,5,5.455,5.909]},{"a":"P3","b":"P7","rel":"unison","since":4.545,"until":6.136,"on":[4.545,5,5.455,5.909]}]},{"chain":3,"start":4.545,"end":10,"parts":["P13","P14"],"joined":{"P13":0.114,"P14":0.114},"edges":[{"a":"P13","b":"P14","rel":"unison","since":0.114,"until":10,"on":[4.659,4.773,4.886,5,5.114,5.227,5.341,5.568,5.682,5.795,5.909,6.023,6.136,6.25,6.477,6.591,6.705,6.818,6.932,7.045,7.159,7.386,7.5,7.614,7.727,7.841,7.955,8.068,8.295,8.409,8.523,8.636,8.75,8.864,8.977,9.091,9.205,9.318,9.432,9.545,9.659,9.773,9.886]}]}]},{"id":"theme","label":"Second theme · bars 89–95","duration":27.008,"bars":[{"n":89,"t":0},{"n":90,"t":3.871},{"n":91,"t":7.742},{"n":92,"t":11.613},{"n":93,"t":15.484},{"n":94,"t":19.234},{"n":95,"t":22.87}],"notes":{"P1":[],"P2":[],"P3":[],"P4":[[5.806,1.935,2],[7.742,0.484,0],[13.548,1.935,2],[13.548,1.935,2],[15.484,0.469,0],[15.484,0.469,0],[17.359,1.875,3],[19.234,1.818,3],[21.052,1.818,3],[22.87,2.069,1],[24.939,2.646,3],[24.939,2.069,3]],"P5":[[3.871,1.935,0],[5.806,1.935,2],[7.742,3.871,0],[11.613,1.935,0],[13.548,1.935,2],[15.484,1.875,0],[17.359,1.875,3],[19.234,1.818,3],[21.052,1.818,3],[22.87,2.069,1],[24.939,2.069,3]],"P6":[[3.871,1.935,0],[3.871,1.935,0],[5.806,1.935,2],[5.806,1.935,2],[7.742,0.484,0],[7.742,0.484,0],[8.226,0.968,0],[8.226,0.968,0],[9.194,2.419,0],[9.194,2.419,0],[11.613,1.935,0],[11.613,1.935,0],[13.548,1.935,2],[13.548,1.935,2],[15.484,0.469,0],[15.484,0.469,0],[15.953,0.938,0],[15.953,0.938,0],[16.89,0.469,0],[16.89,0.469,0],[17.359,1.875,3],[17.359,1.875,3],[19.234,1.818,3],[19.234,1.818,3],[21.052,1.818,3],[21.052,1.818,3],[22.87,2.069,1],[22.87,2.069,1],[24.939,2.069,3],[24.939,2.069,3]],"P7":[[3.871,1.935,0],[3.871,1.935,0],[5.806,1.935,2],[5.806,1.935,2],[7.742,0.484,0],[7.742,0.484,0],[8.226,0.968,0],[8.226,0.968,0],[9.194,2.419,0],[9.194,2.419,0],[11.613,1.935,0],[11.613,1.935,0],[13.548,1.935,2],[13.548,1.935,2],[15.484,0.469,0],[15.484,0.469,0],[15.953,0.938,0],[15.953,0.938,0],[16.89,0.469,0],[16.89,0.469,0],[17.359,1.875,3],[17.359,1.875,3],[19.234,1.818,3],[19.234,1.818,3],[21.052,1.818,3],[21.052,1.818,3],[22.87,2.069,1],[22.87,2.069,1],[24.939,2.069,3],[24.939,2.069,3]],"P8":[],"P9":[],"P10":[],"P11":[],"P12":[],"P13":[[2.419,0.484,1],[2.903,0.484,1],[3.387,0.484,1],[3.871,0.484,1],[4.355,0.484,1],[4.839,0.484,1],[5.323,0.484,1],[5.806,1.452,3],[7.258,0.484,3],[7.742,2.419,1],[10.161,0.484,1],[10.645,0.484,1],[11.129,0.484,1],[11.613,0.484,1],[12.097,0.484,1],[12.581,0.484,1],[13.065,0.484,1],[13.548,1.452,3],[15,0.484,3],[15.484,1.875,1],[17.359,0.938,4],[18.296,0.469,4],[18.765,0.469,4],[19.234,0.909,4],[20.143,0.909,4],[21.052,0.909,4],[21.961,0.455,4],[22.416,0.455,4],[22.87,1.034,3],[23.905,1.034,3],[25.456,0.517,4],[25.974,0.517,4],[26.491,0.517,4]],"P14":[],"P15":[[17.359,0.938,3],[18.296,0.469,3],[18.765,0.469,3],[19.234,0.455,3],[21.052,0.909,3],[21.961,0.455,3],[22.416,0.455,3],[22.87,0.517,1]],"P16":[[2.419,0.484,1],[2.903,0.484,1],[3.387,0.484,1],[3.871,0.484,1],[4.355,0.484,1],[4.839,0.484,1],[5.323,0.484,1],[5.806,1.452,3],[7.258,0.484,3],[7.742,2.419,1],[10.161,0.484,1],[10.645,0.484,1],[11.129,0.484,1],[11.613,0.484,1],[12.097,0.484,1],[12.581,0.484,1],[13.065,0.484,1],[13.548,1.452,3],[15,0.484,3],[15.484,1.875,1],[17.359,0.938,4],[18.296,0.469,4],[18.765,0.469,4],[19.234,0.909,4],[20.143,0.909,4],[21.052,0.909,4],[21.961,0.455,4],[22.416,0.455,4],[22.87,1.034,3],[23.905,1.034,3],[25.456,0.517,4],[25.974,0.517,4],[26.491,0.517,4]],"P17":[[3.871,1.935,0],[5.806,1.935,2],[7.742,3.871,0],[11.613,1.935,0],[13.548,1.935,2],[15.484,1.875,0],[17.359,1.875,3],[19.234,1.818,3],[21.052,1.818,3],[22.87,2.069,1],[24.939,2.069,3]]},"slices":[{"chain":0,"start":2.419,"end":24.939,"parts":["P13","P16"],"joined":{"P13":2.419,"P16":2.419},"edges":[{"a":"P13","b":"P16","rel":"octave","since":2.419,"until":24.939,"on":[2.419,2.903,3.387,3.871,4.355,4.839,5.323,5.806,7.258,7.742,10.161,10.645,11.129,11.613,12.097,12.581,13.065,13.548,15,15.484,17.359,18.296,18.765,19.234,20.143,21.052,21.961,22.416,22.87,23.905]}]},{"chain":1,"start":25.456,"end":27.008,"parts":["P13","P16"],"joined":{"P13":25.456,"P16":25.456},"edges":[{"a":"P13","b":"P16","rel":"octave","since":25.456,"until":27.008,"on":[25.456,25.974,26.491]}]}]}]};
+
+const PALETTE = ["#c6f24e", "#6fe0ff", "#eef1ff", "#ff72b0"];
+const NEUTRAL = "#cfd3da";
+const LADDER = [0.22, 0.32, 0.42, 0.54, 0.68, 0.84, 1.0];
+const GROW = 0.25, PULSE = 0.35, ATTACK = 0.05, RELEASE = 0.3;
+const BUSIEST = { tutti: 2.2, theme: 6.0 };
+
+const parts = new Map(DATA.parts.map((p) => [p.id, p]));
+const state = { dHubs: false, passage: DATA.passages[0], t: BUSIEST.tutti, playing: false, speed: 1, growth: "lead", color: "palette", reduced: false, glowsOnly: false, loop: true };
+try { if (matchMedia("(prefers-reduced-motion: reduce)").matches) { state.reduced = true; document.getElementById("reduced").checked = true; } } catch (e) {}
+
+/* ---------- colors per group ---------- */
+const sameMembers = (a, b) => a.parts.filter((p) => b.parts.includes(p)).length;
+function assignColors(passage) {
+  const s = passage.slices;
+  // A and B: as built, by chain
+  s.forEach((x) => (x.colorA = PALETTE[x.chain % PALETTE.length]));
+  // C: groups showing together never share; inherit from the slice it continues when free
+  const order = s.map((x, i) => i).sort((i, j) => s[i].start - s[j].start || s[j].parts.length - s[i].parts.length);
+  for (const i of order) {
+    const x = s[i];
+    const busy = new Set(s.filter((y) => y !== x && y.colorC !== undefined && y.start < x.end - 1e-6 && y.end > x.start + 1e-6).map((y) => y.colorC));
+    const prev = s.filter((y) => y.chain === x.chain && Math.abs(y.end - x.start) < 1e-6 && y.colorC).sort((a, b) => sameMembers(b, x) - sameMembers(a, x))[0];
+    x.colorC = prev && !busy.has(prev.colorC) ? prev.colorC : PALETTE.find((c) => !busy.has(c)) ?? null;
+  }
+}
+DATA.passages.forEach(assignColors);
+
+/* ---------- glows ---------- */
+function levels(passage, t) {
+  const out = new Map();
+  for (const [id, notes] of Object.entries(passage.notes)) {
+    let lv = 0;
+    for (const [s, d, dyn] of notes) {
+      if (s > t) break;
+      const end = s + d;
+      if (t > end + RELEASE) continue;
+      const b = LADDER[dyn];
+      let env;
+      if (state.reduced) env = t < end ? 1 : 0;
+      else env = t < end ? Math.min(1, (t - s) / ATTACK) : 1 - (t - end) / RELEASE;
+      lv = Math.max(lv, b * env);
+    }
+    out.set(id, lv);
+  }
+  return out;
+}
+
+const hexRgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const rgba = (h, a) => { const [r, g, b] = hexRgb(h); return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, a)).toFixed(3)})`; };
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+/* ---------- geometry (pixel space, same rules as doubling-bands.ts) ---------- */
+function seatPx(id, w, h) { const p = parts.get(id); return { x: (0.05 + 0.9 * p.x) * w, y: (0.08 + 0.8 * p.y) * h }; }
+function bendFor(p, q, others) {
+  const dx = q.x - p.x, dy = q.y - p.y, len = Math.hypot(dx, dy);
+  if (len < 1e-6) return 0;
+  const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+  let push = 0;
+  for (const o of others) {
+    const ox = o.x - p.x, oy = o.y - p.y;
+    const along = ox * ux + oy * uy;
+    if (along <= len * 0.1 || along >= len * 0.9) continue;
+    const across = ox * nx + oy * ny;
+    if (Math.abs(across) > len * 0.18) continue;
+    push -= Math.sign(across || 1) * (1 - Math.abs(across) / (len * 0.18));
+  }
+  if (push !== 0) return Math.max(-0.15, Math.min(0.15, push * 0.15));
+  return ny < 0 ? 0.05 : ny > 0 ? -0.05 : 0.05;
+}
+const quad = (a, c, b, u) => (1 - u) * (1 - u) * a + 2 * (1 - u) * u * c + u * u * b;
+// the piece [u0, u1] of a quadratic curve (blossoming)
+function subQuad(P, u0, u1) {
+  const at = (u) => ({ x: quad(P.x0, P.cx, P.x1, u), y: quad(P.y0, P.cy, P.y1, u) });
+  const c = (k) => (1 - u0) * (1 - u1) * P[k + "0"] + ((1 - u0) * u1 + u0 * (1 - u1)) * P["c" + k] + u0 * u1 * P[k + "1"];
+  return { a: at(u0), c: { x: c("x"), y: c("y") }, b: at(u1) };
+}
+
+/* ---------- drawing helpers ---------- */
+function strokeQuad(ctx, P, u0, u1, style, width, off = 0) {
+  if (u1 - u0 <= 0.001) return;
+  const s = subQuad(P, u0, u1);
+  const dx = P.x1 - P.x0, dy = P.y1 - P.y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L * off, ny = dx / L * off;
+  ctx.strokeStyle = style; ctx.lineWidth = width;
+  ctx.beginPath(); ctx.moveTo(s.a.x + nx, s.a.y + ny); ctx.quadraticCurveTo(s.c.x + nx, s.c.y + ny, s.b.x + nx, s.b.y + ny); ctx.stroke();
+}
+function gradientFor(ctx, P, ca, cb, alpha) {
+  const g = ctx.createLinearGradient(P.x0, P.y0, P.x1, P.y1);
+  g.addColorStop(0, rgba(ca, alpha)); g.addColorStop(1, rgba(cb, alpha));
+  return g;
+}
+// which pieces of a ribbon show at t: grows from `a`, or from both ends when they entered together
+function pieces(since, until, mutual, t) {
+  if (state.reduced) return t < until ? [[0, 1]] : [];
+  const g = clamp01((t - since) / GROW);
+  const leave = t >= until ? 1 - clamp01((t - until) / GROW) : 1;
+  const r = g * leave;
+  if (r <= 0.001) return [];
+  if (state.growth === "meet" && mutual) return r >= 0.999 ? [[0, 1]] : [[0, r / 2], [1 - r / 2, 1]];
+  return [[0, r]];
+}
+function beadsFor(onsets, t, mutual) {
+  if (state.reduced) return [];
+  const out = [];
+  for (const on of onsets) {
+    if (on > t) break;
+    const u = (t - on) / PULSE;
+    if (u > 1) continue;
+    if (state.growth === "meet" && mutual) out.push([u / 2, 1 - u * 0.6], [1 - u / 2, 1 - u * 0.6]);
+    else out.push([u, 1 - u * 0.6]);
+  }
+  return out;
+}
+function bead(ctx, P, u, strength, color, lw) {
+  const x = quad(P.x0, P.cx, P.x1, u), y = quad(P.y0, P.cy, P.y1, u);
+  ctx.fillStyle = rgba(color, 0.35 * strength); ctx.beginPath(); ctx.arc(x, y, lw * 2.4, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = rgba("#ffffff", 0.85 * strength); ctx.beginPath(); ctx.arc(x, y, lw * 0.8, 0, Math.PI * 2); ctx.fill();
+}
+
+/* ---------- hubs and filled bands (shared by C and D) ---------- */
+// a group's hub: the free spot nearest its members' center, clear of every glow and its label
+function hubOf(s, W, H, rimOf, lw) {
+  const pts = s.parts.map((id) => seatPx(id, W, H));
+  const cx = pts.reduce((m, p) => m + p.x, 0) / pts.length, cy = pts.reduce((m, p) => m + p.y, 0) / pts.length;
+  const seats = DATA.parts.map((p) => ({ ...seatPx(p.id, W, H), clear: rimOf(p.id) * 1.9 + lw * 3 }));
+  const free = (x, y) => seats.every((o) => Math.hypot(x - o.x, y - o.y) >= o.clear);
+  if (free(cx, cy)) return { x: cx, y: cy };
+  const step = W * 0.008;
+  for (let r = step; r < W * 0.2; r += step) {
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+      if (x > 8 && x < W - 8 && y > 8 && y < H - 8 && free(x, y)) return { x, y };
+    }
+  }
+  return { x: cx, y: cy };
+}
+// fill the piece [u0, u1] of a curve as a band whose width follows widthAt(u)
+function fillBand(ctx, P, u0, u1, widthAt) {
+  if (u1 - u0 <= 0.001) return;
+  const n = 24, L = [], R = [];
+  for (let i = 0; i <= n; i++) {
+    const u = u0 + ((u1 - u0) * i) / n;
+    const x = quad(P.x0, P.cx, P.x1, u), y = quad(P.y0, P.cy, P.y1, u);
+    let dx = 2 * (1 - u) * (P.cx - P.x0) + 2 * u * (P.x1 - P.cx), dy = 2 * (1 - u) * (P.cy - P.y0) + 2 * u * (P.y1 - P.cy);
+    const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+    const w = widthAt(u) / 2;
+    L.push([x - dy * w, y + dx * w]); R.push([x + dy * w, y - dx * w]);
+  }
+  ctx.beginPath(); ctx.moveTo(L[0][0], L[0][1]);
+  for (const p of L.slice(1)) ctx.lineTo(p[0], p[1]);
+  for (const p of R.reverse()) ctx.lineTo(p[0], p[1]);
+  ctx.closePath(); ctx.fill();
+}
+let off = null;
+/**
+ * D's bands, under the glows. Each group is drawn opaque into a scratch canvas,
+ * cut away around every glow, then laid on the stage once at a fixed opacity:
+ * no glow is covered, and a group's own overlaps never get brighter.
+ */
+function drawUnderBands(ctx, cv, W, H, dpr, rimOf, core) {
+  const t = state.t, P0 = state.passage;
+  const active = P0.slices.filter((s) => s.start <= t && t < s.end);
+  if (active.length === 0) return;
+  off = off || document.createElement("canvas");
+  if (off.width !== cv.width || off.height !== cv.height) { off.width = cv.width; off.height = cv.height; }
+  const o = off.getContext("2d");
+  const lw = Math.max(1.6, W * 0.0055);
+  const BW = core * 0.95;
+  const seatsAll = DATA.parts.map((p) => ({ id: p.id, ...seatPx(p.id, W, H) }));
+  const groups = [...active.filter((s) => !s.colorC).map((s) => [s, true]), ...active.filter((s) => s.colorC).map((s) => [s, false])];
+  for (const [s, weak] of groups) {
+    o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, off.width, off.height);
+    o.setTransform(dpr, 0, 0, dpr, 0, 0);
+    o.globalCompositeOperation = "source-over";
+    const color = weak ? NEUTRAL : s.colorC;
+    const fill = (P, a, b) => (state.color === "gradient" ? (() => { const g = o.createLinearGradient(P.x0, P.y0, P.x1, P.y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; })() : color);
+    // one band between two members, glow center to glow center (the cutout hides what's under the glows)
+    const edgeBand = (e) => {
+      const pa = seatPx(e.a, W, H), pb = seatPx(e.b, W, H);
+      const others = seatsAll.filter((x) => !s.parts.includes(x.id));
+      const bend = bendFor(pa, pb, others);
+      const dx = pb.x - pa.x, dy = pb.y - pa.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+      const P = { x0: pa.x, y0: pa.y, x1: pb.x, y1: pb.y, cx: (pa.x + pb.x) / 2 - uy * bend * len * 2, cy: (pa.y + pb.y) / 2 + ux * bend * len * 2 };
+      const mutual = Math.abs((s.joined[e.a] ?? 0) - (s.joined[e.b] ?? 0)) < 1e-3;
+      // full width in the middle, narrowing toward each glow
+      const widthAt = (u) => BW * (0.4 + 0.6 * Math.pow(Math.sin(Math.PI * u), 0.5));
+      o.fillStyle = fill(P, parts.get(e.a).color, parts.get(e.b).color);
+      for (const [u0, u1] of pieces(e.since, e.until, mutual, t)) fillBand(o, P, u0, u1, widthAt);
+    };
+    if (s.parts.length === 2 || !state.dHubs) {
+      for (const e of s.edges) edgeBand(e);
+    } else {
+      const hub = hubOf(s, W, H, rimOf, lw);
+      const groupStart = Math.min(...Object.values(s.joined));
+      for (const id of s.parts) {
+        const c = seatPx(id, W, H);
+        const P = { x0: hub.x, y0: hub.y, x1: c.x, y1: c.y, cx: (hub.x + c.x) / 2, cy: (hub.y + c.y) / 2 };
+        const joined = s.joined[id] ?? s.start;
+        let segs;
+        if (state.reduced) segs = [[0, 1]];
+        else { const g = clamp01((t - joined) / GROW); segs = state.growth === "meet" && Math.abs(joined - groupStart) < 1e-3 ? [[1 - g, 1]] : [[0, g]]; }
+        // full width at the hub, narrowing toward the member's glow
+        o.fillStyle = fill(P, NEUTRAL, parts.get(id).color);
+        for (const [u0, u1] of segs) fillBand(o, P, u0, u1, (u) => BW * (1 - 0.6 * u));
+      }
+      o.fillStyle = state.color === "gradient" ? NEUTRAL : color;
+      o.beginPath(); o.arc(hub.x, hub.y, BW * 0.75, 0, Math.PI * 2); o.fill();
+    }
+    // cut away around every glow: the bands pass under them
+    o.globalCompositeOperation = "destination-out";
+    o.fillStyle = "#000";
+    for (const p of DATA.parts) { const c = seatPx(p.id, W, H); o.beginPath(); o.arc(c.x, c.y, rimOf(p.id), 0, Math.PI * 2); o.fill(); }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = weak ? 0.12 : 0.36;
+    ctx.drawImage(off, 0, 0);
+    ctx.restore();
+  }
+}
+
+/* ---------- the stage ---------- */
+function drawStage(cv, variant, lv) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (!W || !H) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalCompositeOperation = "source-over";
+  const bg = ctx.createRadialGradient(W / 2, H * 0.55, 0, W / 2, H * 0.55, W * 0.7);
+  bg.addColorStop(0, "#151a22"); bg.addColorStop(1, "#07090c");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  const t = state.t, P0 = state.passage;
+  const core = W * 0.026;
+  const rimOf = (id) => core * (0.85 + 0.3 * (lv.get(id) || 0)) + 3;
+
+  if (variant === "D" && !state.glowsOnly) drawUnderBands(ctx, cv, W, H, dpr, rimOf, core);
+
+  // glows
+  ctx.globalCompositeOperation = "lighter";
+  for (const p of DATA.parts) {
+    const s = seatPx(p.id, W, H), l = lv.get(p.id) || 0, r = core * (0.85 + 0.3 * l);
+    const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r * 2.1);
+    g.addColorStop(0, rgba(p.color, 0.1 + 0.9 * l)); g.addColorStop(0.42, rgba(p.color, (0.06 + 0.7 * l) * 0.9)); g.addColorStop(1, rgba(p.color, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s.x, s.y, r * 2.1, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalCompositeOperation = "source-over";
+  // labels
+  ctx.font = `600 ${Math.max(8.5, W * 0.021)}px Inter, system-ui, sans-serif`;
+  ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (const p of DATA.parts) {
+    const s = seatPx(p.id, W, H), l = lv.get(p.id) || 0;
+    ctx.fillStyle = l > 0.05 ? "rgba(233,228,218,0.92)" : "rgba(141,135,124,0.7)";
+    ctx.fillText(p.short, s.x, s.y + core * 1.35 + 2);
+  }
+  if (state.glowsOnly) return { rows: [] };
+
+  const lw = Math.max(1.6, W * 0.0055);
+  const seatsAll = DATA.parts.map((p) => ({ id: p.id, ...seatPx(p.id, W, H) }));
+  const active = P0.slices.filter((s) => s.start <= t && t < s.end);
+  const keyRows = [];
+
+  // a rim-to-rim ribbon between two parts
+  const ribbon = (a, b, members) => {
+    const pa = seatPx(a, W, H), pb = seatPx(b, W, H);
+    const dx = pb.x - pa.x, dy = pb.y - pa.y, len = Math.hypot(dx, dy), ra = rimOf(a), rb = rimOf(b);
+    const touching = len <= ra + rb + lw;
+    const ux = dx / (len || 1), uy = dy / (len || 1);
+    const x0 = pa.x + ux * ra, y0 = pa.y + uy * ra, x1 = pb.x - ux * rb, y1 = pb.y - uy * rb;
+    const others = seatsAll.filter((s) => !members.includes(s.id));
+    const bend = bendFor({ x: x0, y: y0 }, { x: x1, y: y1 }, others);
+    const inner = Math.hypot(x1 - x0, y1 - y0);
+    return { touching, ux, uy, pa, pb, ra, rb, P: { x0, y0, x1, y1, cx: (x0 + x1) / 2 - uy * bend * inner * 2, cy: (y0 + y1) / 2 + ux * bend * inner * 2 } };
+  };
+
+  if (variant === "A") {
+    ctx.globalCompositeOperation = "lighter";
+    const seen = new Set();
+    for (const s of P0.slices) {
+      if (s.start > t) break;
+      for (const e of s.edges) {
+        if (t < e.since || t >= e.until + (state.reduced ? 0 : GROW)) continue;
+        const key = `${s.chain}:${e.a}|${e.b}:${e.since}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const R = ribbon(e.a, e.b, s.parts);
+        if (R.touching) continue;
+        const mutual = Math.abs((s.joined[e.a] ?? 0) - (s.joined[e.b] ?? 0)) < 1e-3;
+        const col = s.colorA;
+        const style = state.color === "gradient" ? (al) => gradientFor(ctx, R.P, parts.get(e.a).color, parts.get(e.b).color, al) : (al) => rgba(col, al);
+        for (const [u0, u1] of pieces(e.since, e.until, mutual, t)) {
+          strokeQuad(ctx, R.P, u0, u1, style(0.55 * 0.22), lw * 2.6);
+          if (e.rel === "octave") { strokeQuad(ctx, R.P, u0, u1, style(0.55), lw * 0.5, -lw * 0.55); strokeQuad(ctx, R.P, u0, u1, style(0.55), lw * 0.5, lw * 0.55); }
+          else strokeQuad(ctx, R.P, u0, u1, style(0.55), lw * 0.7);
+        }
+        for (const [u, k] of beadsFor(e.on, t, mutual)) bead(ctx, R.P, u, k, state.color === "gradient" ? NEUTRAL : col, lw);
+      }
+    }
+    ctx.globalCompositeOperation = "source-over";
+    // key: one row per kind of band showing
+    for (const rel of ["unison", "octave"]) {
+      const s = active.find((x) => x.edges.some((e) => e.rel === rel));
+      if (s) keyRows.push({ color: state.color === "gradient" ? NEUTRAL : s.colorA, rel, text: `Doubling bands · ${rel === "octave" ? "octaves" : "unison"}` });
+    }
+    return { rows: keyRows };
+  }
+
+  // B, C and D: hubs, spokes and rim marks (D draws its bands under the glows instead of lines)
+  const C = variant === "C" || variant === "D";
+  const lines = variant !== "D";
+  const shown = active.filter((s) => !C || s.colorC);
+  const faint = C ? active.filter((s) => !s.colorC) : [];
+  const latest = active.reduce((m, s) => Math.max(m, s.start), -1);
+  const pingAll = !C || active.length <= 3;
+  ctx.globalCompositeOperation = C ? "source-over" : "lighter";
+  const alpha = C ? 0.95 : 0.55;
+
+  const bare = variant === "D" && !state.dHubs;
+  const drawGroup = (s, color, weak) => {
+    const a = weak ? 0.28 : alpha;
+    const colorOf = (id) => (state.color === "gradient" ? parts.get(id).color : color);
+    const mark = (id, toward) => {
+      const c = seatPx(id, W, H), ang = Math.atan2(toward.y - c.y, toward.x - c.x), r = rimOf(id) + 1.5;
+      if (C && !weak) { ctx.strokeStyle = "rgba(5,7,10,0.8)"; ctx.lineWidth = lw * 1.5 + 3; ctx.beginPath(); ctx.arc(c.x, c.y, r, ang - 0.6, ang + 0.6); ctx.stroke(); }
+      ctx.strokeStyle = rgba(state.color === "gradient" ? NEUTRAL : color, a); ctx.lineWidth = lw * 1.5; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(c.x, c.y, r, ang - 0.6, ang + 0.6); ctx.stroke();
+    };
+    const casing = (P, u0, u1, w) => { if (C && !weak) strokeQuad(ctx, P, u0, u1, "rgba(5,7,10,0.78)", w + 3); };
+    const octave = s.edges.some((e) => e.rel === "octave");
+    ctx.lineCap = "round";
+    if (s.parts.length === 2) {
+      const e = s.edges[0];
+      const R = ribbon(e.a, e.b, s.parts);
+      const mutual = Math.abs((s.joined[e.a] ?? 0) - (s.joined[e.b] ?? 0)) < 1e-3;
+      const style = state.color === "gradient" ? gradientFor(ctx, R.P, parts.get(e.a).color, parts.get(e.b).color, a) : rgba(color, a);
+      if (!R.touching) {
+        if (lines) for (const [u0, u1] of pieces(e.since, e.until, mutual, t)) {
+          if (e.rel === "octave") { casing(R.P, u0, u1, lw * 2); strokeQuad(ctx, R.P, u0, u1, style, lw * 0.6, -lw * 0.6); strokeQuad(ctx, R.P, u0, u1, style, lw * 0.6, lw * 0.6); }
+          else { casing(R.P, u0, u1, lw); strokeQuad(ctx, R.P, u0, u1, style, lw); }
+        }
+        if (!weak && (pingAll || s.start === latest)) for (const [u, k] of beadsFor(e.on, t, mutual)) bead(ctx, R.P, u, k, state.color === "gradient" ? NEUTRAL : color, lw);
+      } else if (lines) {
+        // touching neighbors: a short bridge where the rims meet
+        const mx = (R.pa.x + R.pb.x) / 2, my = (R.pa.y + R.pb.y) / 2;
+        ctx.strokeStyle = rgba(state.color === "gradient" ? NEUTRAL : color, a); ctx.lineWidth = lw * 1.2;
+        ctx.beginPath(); ctx.moveTo(mx - R.uy * 5, my + R.ux * 5); ctx.lineTo(mx + R.uy * 5, my - R.ux * 5); ctx.stroke();
+      }
+      if (!bare) { mark(e.a, seatPx(e.b, W, H)); mark(e.b, seatPx(e.a, W, H)); }
+      return;
+    }
+    if (bare) {
+      // bands only: a pulse along each band, rim to rim
+      if (!weak && (pingAll || s.start === latest)) for (const e of s.edges) {
+        const R = ribbon(e.a, e.b, s.parts);
+        if (R.touching) continue;
+        const mutual = Math.abs((s.joined[e.a] ?? 0) - (s.joined[e.b] ?? 0)) < 1e-3;
+        for (const [u, k] of beadsFor(e.on, t, mutual)) bead(ctx, R.P, u, k, state.color === "gradient" ? NEUTRAL : color, lw);
+      }
+      return;
+    }
+    const hub = hubOf(s, W, H, rimOf, lw), hx = hub.x, hy = hub.y;
+    for (const id of s.parts) {
+      const c = seatPx(id, W, H), dx = c.x - hx, dy = c.y - hy, L = Math.hypot(dx, dy) || 1, r = rimOf(id);
+      if (L <= r + 6) { mark(id, hub); continue; }
+      const P = { x0: hx + dx / L * 5, y0: hy + dy / L * 5, x1: c.x - dx / L * r, y1: c.y - dy / L * r };
+      P.cx = (P.x0 + P.x1) / 2; P.cy = (P.y0 + P.y1) / 2;
+      const joined = s.joined[id] ?? s.start;
+      const groupStart = Math.min(...Object.values(s.joined));
+      const atStart = Math.abs(joined - groupStart) < 1e-3;
+      // spokes grow from the hub to a newcomer; members entering together converge on the hub when meeting
+      let segs;
+      if (state.reduced) segs = [[0, 1]];
+      else {
+        const g = clamp01((t - joined) / GROW);
+        segs = state.growth === "meet" && atStart ? [[1 - g, 1]] : [[0, g]];
+      }
+      const style = state.color === "gradient" ? gradientFor(ctx, P, NEUTRAL, parts.get(id).color, a) : rgba(color, a);
+      if (lines) for (const [u0, u1] of segs) { casing(P, u0, u1, lw); strokeQuad(ctx, P, u0, u1, style, lw); }
+      mark(id, hub);
+    }
+    // hub: a dot, a double ring for octaves, a ping on shared notes
+    const hc = state.color === "gradient" ? NEUTRAL : color;
+    if (C && !weak) { ctx.fillStyle = "rgba(5,7,10,0.8)"; ctx.beginPath(); ctx.arc(hx, hy, lw * 2.2 + 2, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = rgba(hc, a); ctx.beginPath(); ctx.arc(hx, hy, lw * 1.6, 0, Math.PI * 2); ctx.fill();
+    if (octave) { ctx.strokeStyle = rgba(hc, a); ctx.lineWidth = Math.max(1, lw * 0.45); ctx.beginPath(); ctx.arc(hx, hy, lw * 2.8, 0, Math.PI * 2); ctx.stroke(); }
+    if (!state.reduced && !weak && (pingAll || s.start === latest)) {
+      const onsets = [...new Set(s.edges.flatMap((e) => e.on))].sort((x, y) => x - y);
+      for (const on of onsets) {
+        if (on > t) break;
+        const u = (t - on) / PULSE;
+        if (u > 1) continue;
+        ctx.strokeStyle = rgba(hc, 0.8 * (1 - u)); ctx.lineWidth = Math.max(1, lw * 0.6);
+        ctx.beginPath(); ctx.arc(hx, hy, lw * (3 + 7 * u), 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+  };
+
+  for (const s of faint) drawGroup(s, NEUTRAL, true);
+  for (const s of shown) drawGroup(s, C ? s.colorC : s.colorA, false);
+  ctx.globalCompositeOperation = "source-over";
+
+  if (C) {
+    for (const s of shown) keyRows.push({ color: state.color === "gradient" ? NEUTRAL : s.colorC, rel: s.edges.some((e) => e.rel === "octave") ? "octave" : "unison", text: s.parts.map((p) => parts.get(p).short).join(" · "), tail: s.edges.some((e) => e.rel === "octave") ? "octaves" : "unison" });
+    if (faint.length) keyRows.push({ muted: true, text: `+${faint.length} more group${faint.length > 1 ? "s" : ""}, drawn faint` });
+  } else {
+    for (const rel of ["unison", "octave"]) {
+      const s = active.find((x) => x.edges.some((e) => e.rel === rel));
+      if (s) keyRows.push({ color: state.color === "gradient" ? NEUTRAL : s.colorA, rel, text: `Doubling bands · ${rel === "octave" ? "octaves" : "unison"}` });
+    }
+  }
+  return { rows: keyRows };
+}
+
+/* ---------- key ---------- */
+const lastKey = new Map();
+function renderKey(el, rows, variant) {
+  const sig = JSON.stringify(rows);
+  if (lastKey.get(variant) === sig) return;
+  lastKey.set(variant, sig);
+  el.replaceChildren();
+  const title = document.createElement("div");
+  title.className = "title"; title.textContent = variant === "C" || variant === "D" ? "Playing together" : "Effects";
+  el.append(title);
+  if (rows.length === 0) {
+    const r = document.createElement("div"); r.className = "row muted"; r.textContent = state.glowsOnly ? "Bands are off" : "No doublings right now"; el.append(r); return;
+  }
+  for (const row of rows) {
+    const r = document.createElement("div"); r.className = "row" + (row.muted ? " muted" : "");
+    if (!row.muted) {
+      const g = document.createElement("i"); g.className = "glyph" + (row.rel === "octave" ? " oct" : "");
+      g.style.background = row.color; g.style.borderColor = row.color; r.append(g);
+    }
+    const s = document.createElement("span"); s.textContent = row.text + (row.tail ? ` — ${row.tail}` : ""); r.append(s);
+    el.append(r);
+  }
+}
+
+/* ---------- controls ---------- */
+const cards = [...document.querySelectorAll(".card")].map((c) => ({ variant: c.dataset.variant, cv: c.querySelector("canvas"), key: c.querySelector(".key") }));
+const scrub = document.getElementById("scrub"), readout = document.getElementById("readout"), playBtn = document.getElementById("play");
+
+function barAt(t) { let n = state.passage.bars[0].n; for (const b of state.passage.bars) if (b.t <= t + 1e-6) n = b.n; return n; }
+function setPassage(p) {
+  state.passage = p;
+  state.t = BUSIEST[p.id] ?? 0;
+  scrub.max = String(p.duration);
+  const ticks = document.getElementById("ticks"); ticks.replaceChildren();
+  for (const b of p.bars) { const s = document.createElement("span"); s.style.left = `${(b.t / p.duration) * 100}%`; s.textContent = b.n; ticks.append(s); }
+  document.querySelectorAll("#passage button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === p.id)));
+  lastKey.clear();
+  frame();
+}
+const passageSeg = document.getElementById("passage");
+for (const p of DATA.passages) { const b = document.createElement("button"); b.type = "button"; b.dataset.v = p.id; b.textContent = p.label; b.addEventListener("click", () => setPassage(p)); passageSeg.append(b); }
+function segment(id, key, parse = (v) => v) {
+  document.querySelectorAll(`#${id} button`).forEach((b) => b.addEventListener("click", () => {
+    state[key] = parse(b.dataset.v);
+    document.querySelectorAll(`#${id} button`).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    frame();
+  }));
+}
+segment("speed", "speed", Number); segment("growth", "growth"); segment("color", "color");
+for (const id of ["reduced", "glowsOnly", "loop", "dHubs"]) document.getElementById(id).addEventListener("change", (e) => { state[id] = e.target.checked; frame(); });
+scrub.addEventListener("input", () => { state.t = Number(scrub.value); frame(); });
+document.getElementById("busy").addEventListener("click", () => { state.t = BUSIEST[state.passage.id] ?? 0; frame(); });
+playBtn.addEventListener("click", () => {
+  state.playing = !state.playing;
+  if (state.playing && state.t >= state.passage.duration - 0.01) state.t = 0;
+  playBtn.textContent = state.playing ? "❚❚ Pause" : "▶ Play";
+  playBtn.setAttribute("aria-label", state.playing ? "Pause" : "Play");
+  last = performance.now();
+  if (state.playing) requestAnimationFrame(tick);
+});
+
+function frame() {
+  scrub.value = String(state.t);
+  readout.textContent = `Bar ${barAt(state.t)}`;
+  const lv = levels(state.passage, state.t);
+  for (const c of cards) { const out = drawStage(c.cv, c.variant, lv); if (out) renderKey(c.key, out.rows, c.variant); }
+}
+let last = performance.now();
+function tick(now) {
+  if (!state.playing) return;
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!document.hidden) {
+    state.t += dt * state.speed;
+    if (state.t >= state.passage.duration) {
+      if (state.loop) state.t = 0;
+      else { state.t = state.passage.duration; state.playing = false; playBtn.textContent = "▶ Play"; }
+    }
+    frame();
+  }
+  requestAnimationFrame(tick);
+}
+window.addEventListener("resize", frame);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(frame);
+setPassage(DATA.passages[0]);
+</script>

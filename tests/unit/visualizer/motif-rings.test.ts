@@ -6,18 +6,25 @@ import {
   IMPACT_SECONDS,
   RING_FADE_IN,
   RING_FADE_OUT,
+  RING_CLEARANCE,
+  RING_DESIGN_PX,
+  RING_FOLLOW,
+  RING_REF_CORE_PX,
   buildMotifFx,
   buildMotifRingIndex,
   effectSprites,
+  followRing,
   motifCharacter,
   motifKeyAt,
   motifRingsAt,
   resolveMotifStyles,
   rhythmSegments,
+  ringRadius,
   segmentProgress,
   spring,
   unitPoint,
 } from "@/lib/visualizer";
+import { orbBreath } from "@/lib/visualizer/glow/compose";
 import { defaultDisplay } from "@/lib/store/display-defaults";
 import { fakeComposed } from "./composed";
 import { makeInfoMap, place, MOTIF } from "../motifs/helpers";
@@ -237,5 +244,38 @@ describe("effects placed on the stage (ADR 0039)", () => {
     expect(at({ ...display, showMotifs: false }, 1.05).rings).toHaveLength(0);
     expect(at(display, 6.05).particles.length).toBeGreaterThan(0);
     expect(at(display, 6.05, true).particles).toHaveLength(0);
+  });
+
+  it("swells and shrinks the ring with its blob, damped, and keeps it clear of the core", () => {
+    const display = defaultDisplay(infoMap);
+    const ringAt = (radius: number, breath?: number) =>
+      effectSprites(infoMap, display, src, fakeComposed(infoMap, display, { radius, breath }), { time: 1.05, reducedMotion: false }).rings[0].r;
+    const base = ringRadius(infoMap.instruments.length, display.glowScale);
+    const ref = (base * RING_REF_CORE_PX) / RING_DESIGN_PX;
+    // at the reference core the ring keeps its base radius
+    expect(ringAt(ref)).toBeCloseTo(base);
+    // a bigger blob (louder, the recording swelling, a note's attack) pushes the ring out, by RING_FOLLOW of the change
+    expect(ringAt(ref * 1.2)).toBeCloseTo(base * (1 + RING_FOLLOW * 0.2));
+    expect(ringAt(ref * 0.8)).toBeLessThan(base);
+    // the shader's breathing on held notes counts as size
+    expect(ringAt(ref, 1.04)).toBeCloseTo(ringAt(ref * 1.04));
+    // a huge core never swallows the ring
+    expect(followRing(base, base * 2)).toBeCloseTo(base * 2 * RING_CLEARANCE);
+  });
+
+  it("orbits motif particles on the followed ring", () => {
+    const display = defaultDisplay(infoMap);
+    const spread = (radius: number) => {
+      const ps = effectSprites(infoMap, display, src, fakeComposed(infoMap, display, { radius }), { time: 6.05, reducedMotion: false }).particles;
+      const seat = display.positions.vln;
+      return Math.max(...ps.map((p) => Math.hypot(p.x - seat.x, p.y - seat.y)));
+    };
+    expect(spread(0.08)).toBeGreaterThan(spread(0.02));
+  });
+
+  it("matches the orb shader's breath, and holds still with reduced motion", () => {
+    expect(orbBreath(0, 1, 3, 2)).toBe(1);
+    expect(orbBreath(1, 0, 3, 2)).toBe(1);
+    expect(orbBreath(1, 1, 3, 2)).toBeCloseTo(1 + 0.045 * Math.sin(3 * 2.8 + 2 * 1.719));
   });
 });

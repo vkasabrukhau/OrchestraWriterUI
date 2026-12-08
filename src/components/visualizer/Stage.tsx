@@ -24,6 +24,7 @@ import {
   retargetLeaders,
   shadeOf,
   trailKeyItems,
+  bandKeyItems,
   type MotifKeyItem,
   type StageLabel,
   type StagePalette,
@@ -186,13 +187,13 @@ export function Stage({
     motifFxRef.current = motifFx;
   }, [motifFx]);
 
-  // spotlight, rhythm line and pitch trail clips (ADR 0038)
+  // spotlight, rhythm line and pitch trail clips (ADR 0038), doubling bands (ADR 0041)
   const effectLayers = useMemo(
     () =>
       motifEffects
-        ? buildEffectLayers(infoMap, { motifMode: display.motifMode, effectClips: display.effectClips, visibleParts: display.visibleParts, sections: display.sections, hiddenEffects: display.hiddenEffects })
+        ? buildEffectLayers(infoMap, { motifMode: display.motifMode, effectClips: display.effectClips, visibleParts: display.visibleParts, sections: display.sections, hiddenEffects: display.hiddenEffects, positions: display.positions })
         : EMPTY_EFFECT_LAYERS,
-    [infoMap, motifEffects, display.motifMode, display.effectClips, display.visibleParts, display.sections, display.hiddenEffects],
+    [infoMap, motifEffects, display.motifMode, display.effectClips, display.visibleParts, display.sections, display.hiddenEffects, display.positions],
   );
   const effectLayersRef = useRef(effectLayers);
   useEffect(() => {
@@ -362,7 +363,7 @@ export function Stage({
         setNotes((prev) => (prev.length === lines.length && prev.every((l, i) => l === lines[i]) ? prev : lines));
         const fx = motifFxRef.current;
         const shown = d.showMotifs !== false && hasEffects(src);
-        const key = shown ? [...(fx ? motifKeyAt(fx.index, scoreTime) : []), ...trailKeyItems(effectLayersRef.current, scoreTime, (id) => partColor(infoMap, d, id))] : [];
+        const key = shown ? [...(fx ? motifKeyAt(fx.index, scoreTime) : []), ...trailKeyItems(effectLayersRef.current, scoreTime, (id) => partColor(infoMap, d, id)), ...bandKeyItems(effectLayersRef.current.bands, scoreTime)] : [];
         setMotifKey((prev) => (sameKey(prev, key) ? prev : key));
         // the rhythm line takes the conductor point's place while it shows
         const hide = sprites.conductorFade > 0.5;
@@ -620,7 +621,7 @@ export function Stage({
 }
 
 function sameKey(a: MotifKeyItem[], b: MotifKeyItem[]) {
-  return a.length === b.length && a.every((x, i) => x.motifId === b[i].motifId && x.trailAngle === b[i].trailAngle && x.active === b[i].active && x.count === b[i].count && x.name === b[i].name && x.color === b[i].color && x.preset === b[i].preset);
+  return a.length === b.length && a.every((x, i) => x.motifId === b[i].motifId && x.trailAngle === b[i].trailAngle && x.bandKind === b[i].bandKind && x.active === b[i].active && x.count === b[i].count && x.name === b[i].name && x.color === b[i].color && x.preset === b[i].preset);
 }
 
 /** hit radius in the stage's height units (see `hits`) */

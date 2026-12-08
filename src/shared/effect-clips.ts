@@ -10,7 +10,8 @@
  * clips stay on the music when the sync changes.
  *
  * `effect` names the effect type and picks the clip's own settings: note
- * rings (ADR 0036), spotlight, rhythm line and pitch trail (ADR 0038).
+ * rings (ADR 0036), spotlight, rhythm line and pitch trail (ADR 0038),
+ * doubling bands (ADR 0041).
  */
 import {
   MOTIF_BEAMS,
@@ -24,7 +25,7 @@ import {
 } from "./motif-effects";
 import type { InfoMap } from "./info-map";
 
-export const EFFECT_TYPES = ["note-rings", "spotlight", "rhythm-line", "pitch-trail"] as const;
+export const EFFECT_TYPES = ["note-rings", "spotlight", "rhythm-line", "pitch-trail", "doubling-bands"] as const;
 export type EffectType = (typeof EFFECT_TYPES)[number];
 
 /** How many recently inserted effect types a profile remembers (ADR 0037). */
@@ -141,12 +142,31 @@ export interface PitchTrailClip extends ClipBase {
   range: PitchRange;
 }
 
-export type EffectClip = NoteRingsClip | SpotlightClip | RhythmLineClip | PitchTrailClip;
+/**
+ * Bands between parts playing the same line inside the clip (ADR 0041). The
+ * doublings are found from the score among `parts` (all visible parts when
+ * empty). Each band blends between its two parts' own colors. Glows are
+ * untouched.
+ */
+export interface DoublingBandsClip extends ClipBase {
+  effect: "doubling-bands";
+  /** unison: same notes or octaves; parallel: also a steady distance such as 3rds or 6ths */
+  match: DoublingMatch;
+  /** matched notes a doubling needs before it shows */
+  minNotes: number;
+  /** a pulse runs along the band on every shared note */
+  pulses: boolean;
+}
+
+export type EffectClip = NoteRingsClip | SpotlightClip | RhythmLineClip | PitchTrailClip | DoublingBandsClip;
 
 export const RHYTHM_ACCENTS = ["beat", "even"] as const;
 export type RhythmAccent = (typeof RHYTHM_ACCENTS)[number];
 export const PITCH_RANGES = ["part", "fixed"] as const;
 export type PitchRange = (typeof PITCH_RANGES)[number];
+export const DOUBLING_MATCHES = ["unison", "parallel"] as const;
+export type DoublingMatch = (typeof DOUBLING_MATCHES)[number];
+export const MIN_NOTES_RANGE = { min: 2, max: 8 } as const;
 
 export const DARKNESS_RANGE = { min: 0, max: 0.9 } as const;
 export const FEATHER_RANGE = { min: 0.04, max: 0.2 } as const;
@@ -159,6 +179,7 @@ export const isNoteRings = (c: EffectClip): c is NoteRingsClip => c.effect === "
 export const isSpotlight = (c: EffectClip): c is SpotlightClip => c.effect === "spotlight";
 export const isRhythmLine = (c: EffectClip): c is RhythmLineClip => c.effect === "rhythm-line";
 export const isPitchTrail = (c: EffectClip): c is PitchTrailClip => c.effect === "pitch-trail";
+export const isDoublingBands = (c: EffectClip): c is DoublingBandsClip => c.effect === "doubling-bands";
 
 export const DEFAULT_PHRASING: ClipPhrasing = { gap: 0.5, maxNotes: 12 };
 export const PHRASE_GAP_RANGE = { min: 0.1, max: 3 } as const;
@@ -199,6 +220,8 @@ export function newEffectClip(type: EffectType, fields: NewClipFields): EffectCl
       return { ...base, effect: "rhythm-line", parts: [], accent: "beat", hideResting: false };
     case "pitch-trail":
       return { ...base, effect: "pitch-trail", angle: 0, head: { distance: 0.035, direction: 0 }, heads: {}, length: 2.5, range: "part" };
+    case "doubling-bands":
+      return { ...base, effect: "doubling-bands", match: "unison", minNotes: 3, pulses: true, fadeIn: 0.3, fadeOut: 0.3 };
   }
 }
 
@@ -405,6 +428,14 @@ function parseClip(value: unknown, field: string): EffectClip {
         range: oneOf(value.range, PITCH_RANGES, `${field}.range`),
       };
     }
+    case "doubling-bands":
+      return {
+        ...base,
+        effect,
+        match: oneOf(value.match, DOUBLING_MATCHES, `${field}.match`),
+        minNotes: Math.round(clampTo(finite(value.minNotes, `${field}.minNotes`), MIN_NOTES_RANGE)),
+        pulses: bool(value.pulses, `${field}.pulses`),
+      };
   }
 }
 

@@ -10,3 +10,5 @@ export * from "./effect-clips";
 export * from "./effect-layers";
 export * from "./effects-frame";
 export * from "./effects-draw";
+export * from "./doublings";
+export * from "./doubling-bands";

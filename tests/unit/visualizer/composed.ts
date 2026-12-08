@@ -10,7 +10,11 @@ import type { ComposedFrame } from "@/lib/visualizer/glow/compose";
  * (plus `offset`, as a pull or transform would move it), every part at
  * `level`. Enough for placing effects (effectSprites) in unit tests.
  */
-export function fakeComposed(infoMap: InfoMap, display: DisplaySettings, opts: { level?: number; offset?: { x: number; y: number } } = {}): ComposedFrame {
+export function fakeComposed(
+  infoMap: InfoMap,
+  display: DisplaySettings,
+  opts: { level?: number; offset?: { x: number; y: number }; radius?: number; breath?: number } = {},
+): ComposedFrame {
   const visible = new Set(display.visibleParts);
   const level = opts.level ?? 0.5;
   const dx = opts.offset?.x ?? 0;
@@ -22,7 +26,7 @@ export function fakeComposed(infoMap: InfoMap, display: DisplaySettings, opts: {
       const [r, g, b] = hexToRgb(partColor(infoMap, display, i.id));
       colors.set(i.id, [r / 255, g / 255, b / 255]);
       const seat = display.positions[i.id] ?? { x: 0.5, y: 0.5 };
-      return { id: i.id, x: seat.x + dx, y: seat.y + dy, r: 0.02 };
+      return { id: i.id, x: seat.x + dx, y: seat.y + dy, r: opts.radius ?? 0.02, breath: opts.breath };
     });
   return {
     frame: emptyFrame(),

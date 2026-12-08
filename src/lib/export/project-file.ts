@@ -198,6 +198,8 @@ export const MIGRATIONS: Record<number, (json: Json) => Json> = {
   1: (json) => ({ ...json, motifs: null }),
   // version 3 adds the spotlight, rhythm line and pitch trail clip types (ADR 0038); a version 2 file's clips are all note rings, already valid
   2: (json) => json,
+  // version 4 adds the doubling bands clip type (ADR 0041); a version 3 file's clips are already valid
+  3: (json) => json,
 };
 
 /** Validate and bring any supported version up to the current one. */

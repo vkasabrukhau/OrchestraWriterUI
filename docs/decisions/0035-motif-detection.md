@@ -102,6 +102,12 @@ In scope (decided 2026-12-07): this adds a fourth thing on screen, which
   still to come show as a faint track. Nothing appears before an entry
   starts, which keeps it narrower than the later-phase look-ahead ring. The
   ring and particles never change a glow's brightness, color, size or seat.
+  Update 2026-12-08: the ring follows its glow's drawn size instead
+  (`followRing` in `effects-frame.ts`): it moves by half of the core's change
+  around a loud core, includes the shader's breathing on held notes, and stays
+  at least 1.2× the core's radius from its center. The glow's size includes the
+  recording's swell, so the ring picks that up too. This was chosen so ring and
+  glow never drift apart. Particles orbit the same radius.
 - **Character decides the look** (speed, leap size, rhythmic variety →
   an "energy" 0–1, never loudness). Calm motifs: a round ring, a steady beam
   and a trail of particles behind it. Energetic motifs: a corner on every

@@ -20,7 +20,7 @@ describe("effect registry", () => {
     for (const def of EFFECTS) expect(effectDef(def.type)).toBe(def);
     expect(isEffectType("note-rings")).toBe(true);
     expect(isEffectType("fireworks")).toBe(false);
-    expect(EFFECTS.map((d) => d.type)).toEqual(["note-rings", "spotlight", "rhythm-line", "pitch-trail"]);
+    expect(EFFECTS.map((d) => d.type)).toEqual(["note-rings", "spotlight", "rhythm-line", "pitch-trail", "doubling-bands"]);
   });
 
   it("finds the real effects by their words", () => {
@@ -28,6 +28,7 @@ describe("effect registry", () => {
     expect(real("beat")[0]).toBe("rhythm-line");
     expect(real("melody")[0]).toBe("pitch-trail");
     expect(real("dim")[0]).toBe("spotlight");
+    expect(real("unison")[0]).toBe("doubling-bands");
   });
 });
 

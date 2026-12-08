@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { drawEffects } from "@/lib/visualizer/effects-draw";
 import { NO_EFFECTS, type MotifRingSprite } from "@/lib/visualizer/effects-frame";
+import type { BandSprite } from "@/lib/visualizer/doubling-bands";
 
 /** Minimal 2D context that records strokes and fills (ADR 0039: the effects overlay). */
 function fakeContext() {
   const strokes: string[] = [];
   const fills: string[] = [];
   const ops: string[] = [];
+  const gradients: Array<{ from: number[]; to: number[]; stops: string[] }> = [];
   const ctx: Record<string, unknown> = {
     globalAlpha: 1,
     globalCompositeOperation: "source-over",
@@ -14,6 +16,11 @@ function fakeContext() {
     strokeStyle: "#000",
     fillStyle: "#000",
     createRadialGradient: () => ({ addColorStop: () => {} }),
+    createLinearGradient: (x0: number, y0: number, x1: number, y1: number) => {
+      const stops: string[] = [];
+      gradients.push({ from: [x0, y0], to: [x1, y1], stops });
+      return { addColorStop: (_: number, c: string) => stops.push(c), toString: () => `gradient(${stops.join(" → ")})` };
+    },
     stroke() {
       strokes.push(String(ctx.strokeStyle));
       ops.push(String(ctx.globalCompositeOperation));
@@ -24,11 +31,11 @@ function fakeContext() {
     },
   };
   const noop = () => {};
-  for (const m of ["save", "restore", "beginPath", "ellipse", "moveTo", "lineTo", "arc", "closePath"]) ctx[m] = noop;
+  for (const m of ["save", "restore", "beginPath", "ellipse", "moveTo", "lineTo", "arc", "closePath", "quadraticCurveTo", "setLineDash"]) ctx[m] = noop;
   const stack: string[] = [];
   ctx.save = () => stack.push(String(ctx.globalCompositeOperation));
   ctx.restore = () => (ctx.globalCompositeOperation = stack.pop() ?? "source-over");
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, strokes, fills, ops, raw: ctx };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, strokes, fills, ops, gradients, raw: ctx };
 }
 
 const size = { w: 1280, h: 720 };
@@ -141,5 +148,37 @@ describe("effects budget (ADR 0039)", () => {
     for (let i = 0; i < 20; i++) at(8 + i / 60);
     expect((performance.now() - t0) / 20).toBeLessThan(8);
     expect(at(8).particles.length).toBeGreaterThan(0);
+  });
+});
+
+describe("doubling bands on the overlay (ADR 0041)", () => {
+  const band: BandSprite = { x0: 0.2, y0: 0.6, cx: 0.4, cy: 0.5, x1: 0.6, y1: 0.6, colorA: "#5cba9a", colorB: "#e2b04c", alpha: 0.55, kind: "unison", width: 0.01, reach: 1, pulses: [{ at: 0.5, strength: 1 }] };
+  const draw = (b: BandSprite) => {
+    const f = fakeContext();
+    drawEffects(f.ctx, { ...NO_EFFECTS, bands: [b] }, size);
+    return f;
+  };
+
+  it("draws a soft body and a core, additively, plus a bead per pulse", () => {
+    const f = draw(band);
+    expect(f.strokes).toHaveLength(2);
+    expect(f.fills).toHaveLength(2);
+    expect(f.ops.every((o) => o === "lighter")).toBe(true);
+  });
+
+  it("blends from one part's color to the other's, along the whole band even while it grows", () => {
+    const f = draw({ ...band, reach: 0.4 });
+    expect(f.gradients.length).toBeGreaterThan(0);
+    for (const g of f.gradients) {
+      expect(g.stops[0]).toMatch(/^rgba\(92,186,154,/);
+      expect(g.stops[1]).toMatch(/^rgba\(226,176,76,/);
+      expect(g.from).toEqual([0.2 * size.w, 0.6 * size.h]);
+      expect(g.to).toEqual([0.6 * size.w, 0.6 * size.h]);
+    }
+  });
+
+  it("draws octaves as two strands, and nothing before it reaches out", () => {
+    expect(draw({ ...band, kind: "octave", pulses: [] }).strokes).toHaveLength(3);
+    expect(draw({ ...band, reach: 0 }).strokes).toHaveLength(0);
   });
 });

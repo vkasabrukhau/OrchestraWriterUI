@@ -57,6 +57,26 @@ export function TrailGlyph({ angle, color, size = 14 }: { angle: number; color: 
   );
 }
 
+/** A doubling band's key glyph: two dots joined by the band's kind (matches drawBandGlyph). */
+export function BandGlyph({ kind, color, size = 14 }: { kind: "unison" | "octave" | "parallel"; color: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="-7 -7 14 14" aria-hidden>
+      <g stroke={color} strokeLinecap="round" fill="none">
+        {kind === "octave" ? (
+          <>
+            <path d="M-4 -1 L4 -1" strokeWidth="1" />
+            <path d="M-4 1 L4 1" strokeWidth="1" />
+          </>
+        ) : (
+          <path d="M-4 0 L4 0" strokeWidth="1.6" strokeDasharray={kind === "parallel" ? "2 1.6" : undefined} />
+        )}
+      </g>
+      <circle cx="-5" cy="0" r="1.8" fill={color} />
+      <circle cx="5" cy="0" r="1.8" fill={color} />
+    </svg>
+  );
+}
+
 /**
  * The key for motif colors on the stage: each kept motif's particle shape,
  * color and name, lit while it plays, with how many times it has started.
@@ -72,7 +92,13 @@ export function MotifKey({ items, reducedMotion, className }: { items: MotifKeyI
             key={m.motifId}
             className={cx("flex items-center gap-2 text-[11px] font-semibold", m.active ? "text-stage-text" : "text-stage-text-3", !reducedMotion && "transition-colors duration-200")}
           >
-            {m.trailAngle !== undefined ? <TrailGlyph angle={m.trailAngle} color={m.color} size={12} /> : <MotifGlyph preset={m.preset} color={m.color} size={12} />}
+            {m.bandKind !== undefined ? (
+              <BandGlyph kind={m.bandKind} color={m.color} size={12} />
+            ) : m.trailAngle !== undefined ? (
+              <TrailGlyph angle={m.trailAngle} color={m.color} size={12} />
+            ) : (
+              <MotifGlyph preset={m.preset} color={m.color} size={12} />
+            )}
             <span className="max-w-[12rem] truncate">{m.name}</span>
             {m.count > 0 && <span className="tnum ml-auto pl-2 text-[10px] font-medium text-stage-text-3">×{m.count}</span>}
           </li>

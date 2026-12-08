@@ -31,7 +31,7 @@ palettes are quick picks only, never a new encoding.
 
 Exception, in scope since 2026-12-07: **effects the user places** (motif rings
 and particles, effect clips; ADRs 0035–0037; spotlight, rhythm line and the
-pitch trail, ADR 0038). They draw around the glows and never change a glow's
+pitch trail, ADR 0038; doubling bands, ADR 0041). They draw around the glows and never change a glow's
 brightness, hue, size or position. The pitch trail is the one place pitch
 shows; pitch on the glows themselves stays later phase. New effect types go
 through the effect registry (`src/lib/effects/registry.ts`). On the WebGL

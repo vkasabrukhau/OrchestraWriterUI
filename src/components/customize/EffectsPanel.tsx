@@ -14,6 +14,7 @@ import {
   clipSpan,
   isNoteRings,
   type ClipLook,
+  type DoublingBandsClip,
   type EffectClip,
   type NoteRingsClip,
   type PitchTrailClip,
@@ -46,6 +47,7 @@ import { EffectIcon } from "@/components/effects/EffectIcon";
 import { EffectVisibility } from "@/components/effects/EffectVisibility";
 import { effectDef } from "@/lib/effects/registry";
 import { PitchTrailSettings, RhythmLineSettings, SpotlightSettings } from "./ClipTypeSettings";
+import { DoublingBandsSettings } from "./DoublingBandsSettings";
 
 /**
  * Effects in the Editor panel (ADR 0036–0039). The Display view's Effects
@@ -54,7 +56,7 @@ import { PitchTrailSettings, RhythmLineSettings, SpotlightSettings } from "./Cli
  * on the Timeline or in the list opens `EffectClipContext`: its span, parts
  * and edge fades, then its type's own settings (note rings: phrasing, look
  * and per-part overrides; spotlight, rhythm line, pitch trail:
- * ClipTypeSettings). Clips are drawn and moved on the Timeline's effects row.
+ * ClipTypeSettings; doubling bands: DoublingBandsSettings). Clips are drawn and moved on the Timeline's effects row.
  */
 export function EffectsOverview({ infoMap }: { infoMap: InfoMap }) {
   const display = useProject((s) => s.display);
@@ -185,10 +187,10 @@ function ClipEditor({
 }) {
   const { aligned } = useProjectTiming();
   const edit = (fn: (c: EffectClip) => EffectClip, merge?: string) => updateClip(clip.id, fn, merge ? { merge: `${merge}:${clip.id}` } : undefined);
+  const seek = (t: number) => usePlayback.getState().seek(aligned.length > 0 ? scoreToRecordingTime(infoMap, aligned, t) : t);
   const play = () => {
-    const t = clipSpan(infoMap, clip).start;
+    seek(clipSpan(infoMap, clip).start);
     const pb = usePlayback.getState();
-    pb.seek(aligned.length > 0 ? scoreToRecordingTime(infoMap, aligned, t) : t);
     if (!pb.playing) pb.play();
   };
   const lastBar = infoMap.measures.length;
@@ -250,6 +252,7 @@ function ClipEditor({
       {clip.effect === "spotlight" && <SpotlightSettings clip={clip} edit={edit as Edit<SpotlightClip>} />}
       {clip.effect === "rhythm-line" && <RhythmLineSettings clip={clip} edit={edit as Edit<RhythmLineClip>} />}
       {clip.effect === "pitch-trail" && <PitchTrailSettings clip={clip} edit={edit as Edit<PitchTrailClip>} />}
+      {clip.effect === "doubling-bands" && <DoublingBandsSettings clip={clip} infoMap={infoMap} edit={edit as Edit<DoublingBandsClip>} seek={seek} />}
     </div>
   );
 }

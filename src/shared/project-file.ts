@@ -67,7 +67,7 @@ export interface DisplayLayout {
 export type AudioSource = "uploaded" | "generated";
 
 export interface ProjectFile {
-  version: 3;
+  version: 4;
   createdWith: string;
   /** display names, so a renamed project survives a round trip (the score's own title is the fallback) */
   meta?: { title?: string; subtitle?: string | null; composer?: string; movement?: string };
@@ -81,5 +81,5 @@ export interface ProjectFile {
   motifs: MotifMap | null;
 }
 
-export const PROJECT_FILE_VERSION = 3 as const;
+export const PROJECT_FILE_VERSION = 4 as const;
 export const PROJECT_FILE_EXTENSION = ".ovproj";

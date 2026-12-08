@@ -76,6 +76,17 @@ export const EFFECTS: readonly EffectDef[] = [
     create: (f) => newEffectClip("pitch-trail", f),
     trackColor: "rose",
   },
+  {
+    type: "doubling-bands",
+    name: "Doubling bands",
+    category: "Parts",
+    description: "Joins parts playing the same line with a band; a pulse runs along it on each shared note.",
+    keywords: ["unison", "doubling", "octave", "together", "same", "connect", "link", "parallel"],
+    target: "parts",
+    defaultBars: 8,
+    create: (f) => newEffectClip("doubling-bands", f),
+    trackColor: "lime",
+  },
 ];
 
 /** Drag payload type for an effect dragged from a picker onto a timeline: the data is the effect type. */

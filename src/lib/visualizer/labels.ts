@@ -641,7 +641,8 @@ export function drawMotifKey(ctx: CanvasRenderingContext2D, options: DrawMotifKe
   ctx.textBaseline = "middle";
   options.items.forEach((item, i) => {
     const y = box.y + m.padY + m.title + m.titleGap + m.row * i + m.row / 2;
-    if (item.trailAngle !== undefined) drawTrailGlyph(ctx, item.trailAngle, box.x + m.padX + m.glyph / 2, y, m.glyph / 2, item.color);
+    if (item.bandKind !== undefined) drawBandGlyph(ctx, item.bandKind, box.x + m.padX + m.glyph / 2, y, m.glyph / 2, item.color);
+    else if (item.trailAngle !== undefined) drawTrailGlyph(ctx, item.trailAngle, box.x + m.padX + m.glyph / 2, y, m.glyph / 2, item.color);
     else drawMotifGlyph(ctx, item.preset, box.x + m.padX + m.glyph / 2, y, m.glyph / 2, item.color);
     ctx.font = `600 ${m.text}px ${style.sans}`;
     ctx.fillStyle = item.active ? style.textStrong : style.textMuted;
@@ -660,6 +661,35 @@ export function drawMotifKey(ctx: CanvasRenderingContext2D, options: DrawMotifKe
 
 /** A motif's particle shape as a small icon (matches MotifGlyph in the DOM). */
 /** A pitch trail's key glyph: dots from low (faint) to high (bright, arrowhead), at right angles to the drift. */
+/** A doubling band's key glyph (matches BandGlyph): two dots joined solid, by two strands, or dashed. */
+export function drawBandGlyph(ctx: CanvasRenderingContext2D, kind: "unison" | "octave" | "parallel", x: number, y: number, r: number, color: string) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  ctx.lineCap = "round";
+  const line = (dy: number, width: number) => {
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.57, y + dy);
+    ctx.lineTo(x + r * 0.57, y + dy);
+    ctx.stroke();
+  };
+  if (kind === "octave") {
+    line(-r * 0.14, Math.max(1, r * 0.14));
+    line(r * 0.14, Math.max(1, r * 0.14));
+  } else {
+    if (kind === "parallel") ctx.setLineDash([r * 0.28, r * 0.23]);
+    line(0, Math.max(1, r * 0.23));
+    ctx.setLineDash([]);
+  }
+  for (const dx of [-0.71, 0.71]) {
+    ctx.beginPath();
+    ctx.arc(x + dx * r, y, r * 0.26, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 export function drawTrailGlyph(ctx: CanvasRenderingContext2D, angle: number, x: number, y: number, r: number, color: string) {
   const a = ((angle + 90) * Math.PI) / 180;
   const ux = Math.cos(a);

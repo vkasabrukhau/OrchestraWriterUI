@@ -45,6 +45,17 @@ export interface RenderedPart {
   y: number;
   /** rendered core radius as a fraction of stage width */
   r: number;
+  /**
+   * the orb shader's breathing on held notes (ORB_FRAG `breath`) this frame,
+   * 1 when still: `r · breath` is the radius actually drawn. Effects that
+   * follow the blob (motif rings) read it; hit tests use `r`.
+   */
+  breath?: number;
+}
+
+/** The orb shader's `breath` term (shaders.ts ORB_FRAG), evaluated on the CPU. */
+export function orbBreath(motion: number, sustain: number, time: number, index: number): number {
+  return 1 + motion * sustain * 0.045 * Math.sin(time * 2.8 + index * 1.719);
 }
 
 export interface ComposeOptions {
@@ -424,7 +435,8 @@ export function composeFrame(
       tremolo: v[o + F.tremolo],
       ripples: reduced ? [9, 9, 9] : rippleAges(part.onsets, t),
     });
-    rendered.push({ id: part.id, x: cx[p] / DESIGN_W, y: cy[p] / DESIGN_H, r: radius / DESIGN_W });
+    const breath = orbBreath(motion, v[o + F.sustain], reduced ? 0 : t, part.index);
+    rendered.push({ id: part.id, x: cx[p] / DESIGN_W, y: cy[p] / DESIGN_H, r: radius / DESIGN_W, breath });
   }
   for (let j = 0; j < events.links.length; j++) {
     const [a, b] = events.links[j];

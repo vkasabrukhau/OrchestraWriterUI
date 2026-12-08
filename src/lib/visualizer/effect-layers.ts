@@ -8,6 +8,7 @@ import {
   isPitchTrail,
   isRhythmLine,
   isSpotlight,
+  isDoublingBands,
   type EffectClip,
   type PitchTrailClip,
   type RhythmAccent,
@@ -16,6 +17,8 @@ import {
 import { envelopeAt, type ClipEdge, type ClipEnvelope, type MotifKeyItem } from "./motif-rings";
 import { partLine } from "./effect-clips";
 import type { MotifParticle } from "./motif-particles";
+import { findDoublings, type DoublingRelation } from "./doublings";
+import type { BandLayer } from "./doubling-bands";
 
 /**
  * Spotlight, rhythm line and pitch trail clips (ADR 0038). Built once from the
@@ -88,9 +91,11 @@ export interface EffectLayers {
   /** sections present among `rhythmParts`, in seating order */
   rhythmSections: Section[];
   trails: TrailLayer[];
+  /** doubling bands (ADR 0041), one per clip */
+  bands: BandLayer[];
 }
 
-export const EMPTY_EFFECT_LAYERS: EffectLayers = { spotlights: [], rhythm: [], rhythmParts: [], rhythmSections: [], trails: [] };
+export const EMPTY_EFFECT_LAYERS: EffectLayers = { spotlights: [], rhythm: [], rhythmParts: [], rhythmSections: [], trails: [], bands: [] };
 
 /** C2–C7, the fixed pitch range shared by every part. */
 export const FIXED_PITCH_RANGE = { low: 36, high: 96 } as const;
@@ -129,7 +134,7 @@ export function stackEdges(items: Array<{ edge: ClipEdge; keys: string[] }>): Ar
 const withYield = (edge: ClipEdge, yieldTo: ClipEdge[] | undefined): ClipEnvelope => (yieldTo && yieldTo.length > 0 ? { ...edge, yieldTo } : edge);
 
 /** Everything the stage needs to draw the spotlight, rhythm line and pitch trail clips. */
-export function buildEffectLayers(infoMap: InfoMap, display: Pick<DisplaySettings, "motifMode" | "effectClips" | "visibleParts" | "sections" | "hiddenEffects">): EffectLayers {
+export function buildEffectLayers(infoMap: InfoMap, display: Pick<DisplaySettings, "motifMode" | "effectClips" | "visibleParts" | "sections" | "hiddenEffects"> & Partial<Pick<DisplaySettings, "positions">>): EffectLayers {
   // clips of a hidden type (ADR 0040) are dropped before stacking, so they don't make others yield
   const hiddenTypes = display.hiddenEffects ?? [];
   const clips = display.motifMode === "clips" ? (display.effectClips ?? []).filter((c) => !hiddenTypes.includes(c.effect)) : [];
@@ -225,7 +230,26 @@ export function buildEffectLayers(infoMap: InfoMap, display: Pick<DisplaySetting
     }
   });
 
-  return { spotlights, rhythm, rhythmParts, rhythmSections, trails };
+  // doubling bands: found per clip among its parts (all visible parts when it lists none), stacked per part
+  const visibleSet = new Set(display.visibleParts);
+  const bandClips = clips.filter(isDoublingBands).flatMap((c) => {
+    const span = live(c);
+    if (!span) return [];
+    const parts = (c.parts.length > 0 ? c.parts : display.visibleParts).filter((p) => visibleSet.has(p) && instruments.has(p));
+    return parts.length >= 2 ? [{ c, edge: edgeOf(c, span), span, parts }] : [];
+  });
+  const bandYields = stackEdges(bandClips.map((b) => ({ edge: b.edge, keys: b.parts })));
+  const bands: BandLayer[] = bandClips.flatMap(({ c, edge, span, parts }, i) => {
+    const slices = findDoublings(infoMap, { parts, start: span.start, end: span.end, match: c.match, minNotes: c.minNotes, positions: display.positions });
+    if (slices.length === 0) return [];
+    const envelopes: Record<string, ClipEnvelope> = {};
+    for (const p of parts) envelopes[p] = withYield(edge, bandYields[i].get(p));
+    const found = new Set(slices.flatMap((s) => s.edges.map((e) => e.relation)));
+    const relations = (["unison", "octave", "parallel"] as DoublingRelation[]).filter((r) => found.has(r));
+    return [{ clipId: c.id, name: c.name, envelopes, pulses: c.pulses, slices, relations }];
+  });
+
+  return { spotlights, rhythm, rhythmParts, rhythmSections, trails, bands };
 }
 
 /* ------------------------------------------------------------------ */

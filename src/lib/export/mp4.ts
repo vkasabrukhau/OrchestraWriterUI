@@ -17,6 +17,7 @@ import {
   computeLabels,
   partColor,
   trailKeyItems,
+  bandKeyItems,
   motifKeyAt,
   drawMotifKey,
   motifKeyBounds,
@@ -238,7 +239,7 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
     const motifKeyAt0 = { x: 16, y: Math.max(16, avoidBottom > 0 ? avoidBottom + 8 : 16) };
     const motifKeyBox =
       showMotifs && options.legend !== false
-        ? motifKeyBounds(ctx, { ...motifKeyAt0, items: [...(motifFx ? motifKeyAt(motifFx.index, Infinity) : []), ...trailKeyItems(effectLayers, null, trailColor)], style })
+        ? motifKeyBounds(ctx, { ...motifKeyAt0, items: [...(motifFx ? motifKeyAt(motifFx.index, Infinity) : []), ...trailKeyItems(effectLayers, null, trailColor), ...bandKeyItems(effectLayers.bands, null)], style })
         : null;
     const keyRight = motifKeyBox && motifKeyBox.width > 0 ? motifKeyBox.x + motifKeyBox.width : 0;
     const keyBottom = motifKeyBox && motifKeyBox.height > 0 ? motifKeyBox.y + motifKeyBox.height : 0;
@@ -273,7 +274,7 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
       drawLabels(ctx, layout, { width: lw, height: lh, showConductor: conductorFade <= 0.5, style });
       if (legendOptions) drawLegend(ctx, legendOptions);
       drawLegendNotes(ctx, 16, notesY, legendNotes(infoMap, display, tScore), style);
-      if (motifKeyBox) drawMotifKey(ctx, { ...motifKeyAt0, items: [...(motifFx ? motifKeyAt(motifFx.index, tScore) : []), ...trailKeyItems(effectLayers, tScore, trailColor)], style });
+      if (motifKeyBox) drawMotifKey(ctx, { ...motifKeyAt0, items: [...(motifFx ? motifKeyAt(motifFx.index, tScore) : []), ...trailKeyItems(effectLayers, tScore, trailColor), ...bandKeyItems(effectLayers.bands, tScore)], style });
       if (showCaption) drawCaption(ctx, { title: options.title, detail: captionDetail(measureAtScoreTime(infoMap, tScore), totalMeasures) }, { width: lw, height: lh, style });
 
       const vf = new VideoFrame(canvas, { timestamp: frameTimestampUs(i, frameRate), duration: frameDurationUs(frameRate) });

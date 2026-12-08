@@ -652,6 +652,8 @@ export interface MotifKeyItem {
   count: number;
   /** a pitch trail row (ADR 0038): the glyph is an arrow from low to high notes, for a trail drifting at this angle (degrees) */
   trailAngle?: number;
+  /** a doubling bands row (ADR 0041): the glyph is a band of this kind */
+  bandKind?: "unison" | "octave" | "parallel";
 }
 
 /**

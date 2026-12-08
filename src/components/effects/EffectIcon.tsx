@@ -36,6 +36,14 @@ export function EffectIcon({ type, size = 18, className }: { type: EffectType; s
           </g>
         </svg>
       )}
+      {type === "doubling-bands" && (
+        <svg width={Math.round(size * 0.72)} height={Math.round(size * 0.72)} viewBox="-7 -7 14 14">
+          <path d="M-4.2 3.2 Q0 -2.4 4.2 3.2" fill="none" stroke={MOTIF_COLORS.lime} strokeOpacity="0.4" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M-4.2 3.2 Q0 -2.4 4.2 3.2" fill="none" stroke={MOTIF_COLORS.lime} strokeWidth="1" strokeLinecap="round" />
+          <circle cx="-4.6" cy="3.6" r="2" fill={MOTIF_COLORS.lime} />
+          <circle cx="4.6" cy="3.6" r="2" fill={MOTIF_COLORS.lime} />
+        </svg>
+      )}
     </span>
   );
 }
