@@ -47,7 +47,13 @@ export function rgbToLch([r, g, b]: Vec3): Lch {
   return [L, Math.hypot(A, B), h < 0 ? h + 360 : h];
 }
 
-export function lchToRgb([L, C, h]: Lch): Vec3 {
+export function lchToRgb(lch: Lch): Vec3 {
+  const [r, g, b] = lchLinear(lch);
+  return [clamp01(linearToSrgb(r)), clamp01(linearToSrgb(g)), clamp01(linearToSrgb(b))];
+}
+
+/** Linear sRGB, not clamped (outside 0–1 = out of gamut). */
+function lchLinear([L, C, h]: Lch): Vec3 {
   const hr = (h * Math.PI) / 180;
   const A = C * Math.cos(hr);
   const B = C * Math.sin(hr);
@@ -57,8 +63,10 @@ export function lchToRgb([L, C, h]: Lch): Vec3 {
   const r = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s;
   const g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s;
   const b = -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s;
-  return [clamp01(linearToSrgb(r)), clamp01(linearToSrgb(g)), clamp01(linearToSrgb(b))];
+  return [r, g, b];
 }
+
+const inGamut = (lch: Lch) => lchLinear(lch).every((v) => v >= -1e-4 && v <= 1 + 1e-4);
 
 export function hexToRgb01(hex: string): Vec3 {
   const [r, g, b] = hexToRgb(hex);
@@ -107,7 +115,28 @@ export function hueFromEnds(hue: HueRow, low: string, high: string, long = hue.l
   return out;
 }
 
+/** The hue row with a new center color: set ends turn with it, keeping their lightness and chroma. */
+export function hueTurned(hue: HueRow, base: string): HueRow {
+  if (!(hue.low && hue.high)) return { ...hue, base };
+  const d = hueDistance(cachedLch(hue.base)[2], cachedLch(base)[2]);
+  const turn = (hex: string) => {
+    const c = cachedLch(hex);
+    return lchHex([c[0], c[1], (c[2] + d + 360) % 360]);
+  };
+  return { ...hue, base, low: turn(hue.low), high: turn(hue.high) };
+}
+
+/** As hex; out of gamut, chroma comes down until it fits, so the hue holds. */
 export function lchHex(lch: Lch): string {
+  if (!inGamut(lch)) {
+    let [lo, hi] = [0, lch[1]];
+    for (let i = 0; i < 18; i++) {
+      const mid = (lo + hi) / 2;
+      if (inGamut([lch[0], mid, lch[2]])) lo = mid;
+      else hi = mid;
+    }
+    lch = [lch[0], lo, lch[2]];
+  }
   return `#${lchToRgb(lch)
     .map((x) => Math.round(x * 255).toString(16).padStart(2, "0"))
     .join("")}`;

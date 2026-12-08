@@ -136,6 +136,24 @@ describe("color groups", () => {
   });
 });
 
+describe("palettes (ADR 0034)", () => {
+  it("apply to the groups in order, repeating, turning set ends; one undo step", async () => {
+    const { hueFromEnds, hexToLch, hueDistance } = await import("@/lib/visualizer/glow/color-rule");
+    const strings = () => s().display!.groups?.find((g) => g.section === "Strings") ?? resolveGroups(infoMap.instruments, s().display!).groups.find((g) => g.section === "Strings")!;
+    s().setGroupRule(strings().id, { ...strings().rule, hue: hueFromEnds({ ...strings().rule.hue, by: "pitch" }, "#204080", "#8040a0") });
+    const before = s().display!;
+    const width = hueDistance(hexToLch(strings().rule.hue.low!)[2], hexToLch(strings().rule.hue.high!)[2]);
+    s().applyPalette(["#ff0000", "#00aa00"]);
+    const groups = s().display!.groups!;
+    expect(groups.map((g) => g.rule.hue.base)).toEqual(groups.map((_, i) => ["#ff0000", "#00aa00"][i % 2]));
+    expect(s().display!.sectionColors.Strings).toBe(strings().rule.hue.base);
+    const h = strings().rule.hue;
+    expect(hueDistance(hexToLch(h.low!)[2], hexToLch(h.high!)[2])).toBeCloseTo(width, 0);
+    s().undo();
+    expect(s().display).toEqual(before);
+  });
+});
+
 describe("transforms", () => {
   it("are saved in the display, named in order, edited and removed with undo", () => {
     const a = s().addTransform(0, 1)!;

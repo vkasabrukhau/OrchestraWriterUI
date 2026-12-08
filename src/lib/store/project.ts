@@ -31,6 +31,7 @@ import type { ProjectDto } from "@/shared/api";
 import { api, errorMessage } from "@/lib/api";
 import { peaksFromInfoMap } from "@/lib/audio";
 import { defaultPositions } from "@/lib/visualizer/seating";
+import { hueTurned } from "@/lib/visualizer/glow/color-rule";
 import { arrangementPositions } from "@/lib/visualizer/arrangements";
 import { jsonEqual } from "@/lib/utils/equal";
 import { defaultDisplay } from "./display-defaults";
@@ -114,6 +115,8 @@ interface ProjectState {
   renameGroup: (id: string, name: string) => void;
   deleteGroup: (id: string) => void;
   setGroupRule: (id: string, rule: ColorRule, opts?: EditOptions) => void;
+  /** a palette's colors onto the color groups in order (repeating), one undo step (ADR 0034) */
+  applyPalette: (colors: string[]) => void;
   /** send parts back to their section's group, in one undo step */
   ungroupParts: (partIds: string[]) => void;
   /** move parts into a group (they leave their old one) */
@@ -750,6 +753,19 @@ export const useProject = create<ProjectState>((set, get) => {
         const sectionColors = g?.section ? { ...s.display.sectionColors, [g.section]: rule.hue.base } : s.display.sectionColors;
         return { ...s.display, sectionColors, groups: groups.map((x) => (x.id === id ? { ...x, rule } : x)), groupOf };
       }, opts),
+
+    applyPalette: (colors) =>
+      editDisplay((s) => {
+        if (!s.display || !s.infoMap || colors.length === 0) return null;
+        const { groups, groupOf } = resolveGroups(s.infoMap.instruments, s.display);
+        const sectionColors = { ...s.display.sectionColors };
+        const next = groups.map((g, i) => {
+          const base = colors[i % colors.length].toLowerCase();
+          if (g.section) sectionColors[g.section] = base;
+          return { ...g, rule: { ...g.rule, hue: hueTurned(g.rule.hue, base) } };
+        });
+        return { ...s.display, sectionColors, groups: next, groupOf };
+      }),
 
     moveToGroup: (partIds, groupId) =>
       editDisplay((s) => {
