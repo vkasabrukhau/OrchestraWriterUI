@@ -9,7 +9,7 @@ import { buildRollIndex, queryWindow, zoomAt } from "@/lib/sync/roll";
 import { useEditor, useEditorRequest } from "@/lib/store/editor";
 import { useCustomizeUi, type EffectClip } from "@/lib/store/customize-ui";
 import { useProject } from "@/lib/store/project";
-import { beginDrag, endDrag, startGestureDrag } from "@/lib/editor/drag";
+import { abandonDrag, beginDrag, endDrag, startGestureDrag } from "@/lib/editor/drag";
 import { layerMask } from "@/lib/visualizer/glow/display-rules";
 import { groupsOf } from "@/lib/visualizer/scene";
 import type { Transform } from "@/shared/display";
@@ -475,6 +475,9 @@ function LayerHeader({
   const p = useProject.getState;
   const [draft, setDraft] = useState<string | null>(null);
   const on = clip.enabled !== false;
+  const gripToken = useRef(0);
+  // the row went away mid-drag: stop tracking the drag (nothing was changed yet)
+  useEffect(() => () => abandonDrag(gripToken.current), []);
   const opacity = clip.opacity ?? 1;
 
   const grip = (e: ReactPointerEvent) => {
@@ -492,6 +495,7 @@ function LayerHeader({
         onReorder(null);
       },
     });
+    gripToken.current = token;
     const move = (ev: PointerEvent) => {
       if (cancelled) return;
       // rows run top layer first: moving down the list is down the stack
@@ -604,6 +608,9 @@ function TransformBlock({
 }) {
   const p = useProject.getState;
   const update = (patch: Partial<Omit<Transform, "id">>) => p().updateTransform(clip.id, patch);
+  // the clip's row went away mid-drag (Timeline hidden, layer deleted): close the drag's undo step
+  const [liveEnd] = useState(() => ({ current: null as (() => void) | null }));
+  useEffect(() => () => liveEnd.current?.(), [liveEnd]);
   // each drag is one undo step; nothing is recorded until the pointer actually moves
   // Esc or ⌘Z mid-drag cancels it: the clip goes back and later moves do nothing
   const gestureDrag = (apply: (dt: number) => void) => {
@@ -619,13 +626,16 @@ function TransformBlock({
             if (Math.abs(dx) < 3) return;
             end = startGestureDrag(() => {
               cancelled = true;
+              liveEnd.current = null;
             });
+            liveEnd.current = end;
           }
           apply(dtOf(dx));
         },
         () => {
           end?.();
           end = null;
+          liveEnd.current = null;
         },
       )(e);
     };

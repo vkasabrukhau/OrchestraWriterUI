@@ -205,7 +205,7 @@ export const HISTORY_LIMIT = 100;
 let past: DisplaySettings[] = [];
 let future: DisplaySettings[] = [];
 /** inside a gesture, only the first edit records a snapshot; `base` is the display it started from */
-let gesture: { recorded: boolean; base: DisplaySettings | null; future: DisplaySettings[]; projectId: string | null } | null = null;
+let gesture: { recorded: boolean; base: DisplaySettings | null; future: DisplaySettings[]; projectId: string | null; dropped?: DisplaySettings } | null = null;
 /** a layer just made (ADR 0032): edits to it join its creation step while `past` is still `mark` long */
 let session: { id: string; mark: number } | null = null;
 const newLayerId = () => `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -323,8 +323,12 @@ export const useProject = create<ProjectState>((set, get) => {
       if (!inSession) session = null;
       if (s.display && !merged && !inSession && (!gesture || !gesture.recorded)) {
         past.push(s.display);
-        if (past.length > HISTORY_LIMIT) past.shift();
-        if (gesture) gesture.recorded = true;
+        const dropped = past.length > HISTORY_LIMIT ? past.shift() : undefined;
+        if (gesture && !gesture.recorded) {
+          gesture.recorded = true;
+          // kept so a cancelled drag gives the oldest step back
+          gesture.dropped = dropped;
+        }
       }
       future = [];
       return { display, dirty: true, canUndo: past.length > 0, canRedo: false };
@@ -783,7 +787,8 @@ export const useProject = create<ProjectState>((set, get) => {
         if (ids.length < t.targets.ids.length) fellBack = true;
         targets = ids.length ? ({ kind: t.targets.kind, ids } as Target) : { kind: "all" };
       }
-      const copy: Transform = { ...t, id: newLayerId(), start: Math.max(0, start), end: Math.max(0, start) + len, targets };
+      const s0 = Math.max(0, Math.min(start, infoMap.duration - Math.min(len, infoMap.duration)));
+      const copy: Transform = { ...t, id: newLayerId(), start: s0, end: Math.min(infoMap.duration, s0 + len), targets };
       editDisplay((s) => (s.display ? { ...s.display, transforms: [...(s.display.transforms ?? []), copy] } : null));
       session = { id: copy.id, mark: past.length };
       return { id: copy.id, fellBack };
@@ -837,7 +842,10 @@ export const useProject = create<ProjectState>((set, get) => {
       gesture = null;
       lastMerge = null;
       if (!g || g.projectId !== get().projectId || !g.base) return;
-      if (g.recorded) past.pop();
+      if (g.recorded) {
+        past.pop();
+        if (g.dropped) past.unshift(g.dropped);
+      }
       future = g.future;
       if (get().display === g.base) {
         set({ canUndo: past.length > 0, canRedo: future.length > 0 });

@@ -31,6 +31,13 @@ export function dragActive(): boolean {
 }
 
 /** Cancel the drag in progress; false when there is none. */
+/** A drag's element went away mid-drag (its panel was hidden): keep what it did and stop tracking it. */
+export function abandonDrag(token: number, finish?: () => void): void {
+  if (active?.token !== token) return;
+  active = null;
+  finish?.();
+}
+
 export function cancelActiveDrag(): boolean {
   const a = active;
   if (!a) return false;
@@ -45,6 +52,8 @@ export function cancelActiveDrag(): boolean {
  * do nothing. Returns `end`, for pointer up; after a cancel it does nothing.
  */
 export function startGestureDrag(stop?: () => void): () => void {
+  // a drag left open is closed before this one's gesture starts, so its cancel can't undo this one
+  if (active) cancelActiveDrag();
   const p = useProject.getState();
   p.beginGesture();
   let open = true;
@@ -55,10 +64,11 @@ export function startGestureDrag(stop?: () => void): () => void {
       useProject.getState().cancelGesture();
     },
   });
-  return () => {
+  const end = () => {
     if (!open) return;
     open = false;
     endDrag(token);
     useProject.getState().endGesture();
   };
+  return end;
 }

@@ -309,10 +309,12 @@ function layerCommands(c: CommandContext): Command[] {
   return [
     { id: "layer.duplicate", label: "Duplicate transform", shortcut: { key: "d", mod: true }, enabled: on, run: run("duplicate"), ...pass },
     { id: "layer.copy", label: "Copy transform", shortcut: { key: "c", mod: true }, enabled: on, run: run("copy"), ...pass },
-    { id: "layer.paste", label: "Paste transform at the playhead", shortcut: { key: "v", mod: true }, enabled: Boolean(c.ready && l?.canPaste && a), run: run("paste"), ...pass },
+    // paste needs a copied layer and no part selected (with a part selected, ⌘V stays the browser's)
+    { id: "layer.paste", label: "Paste transform at the playhead", shortcut: { key: "v", mod: true }, enabled: Boolean(c.ready && l?.canPaste && a && !c.selectedId), run: run("paste"), ...pass },
     { id: "layer.split", label: "Split transform at the playhead", shortcut: { key: "k", mod: true }, enabled: on, run: run("split"), ...pass },
-    { id: "layer.forward", label: "Bring transform forward", shortcut: { key: "]", mod: true }, enabled: on && !l?.top, run: run("forward"), ...pass },
-    { id: "layer.back", label: "Send transform back", shortcut: { key: "[", mod: true }, enabled: on && !l?.bottom, run: run("back"), ...pass },
+    // at the top or bottom these still take the key (doing nothing): ⌘[ / ⌘] must not become the browser's Back / Forward
+    { id: "layer.forward", label: "Bring transform forward", shortcut: { key: "]", mod: true }, enabled: on, run: run("forward"), ...pass },
+    { id: "layer.back", label: "Send transform back", shortcut: { key: "[", mod: true }, enabled: on, run: run("back"), ...pass },
     { id: "layer.toggle", label: l?.enabled === false ? "Turn transform on" : "Turn transform off", enabled: on, checked: on ? l?.enabled !== false : undefined, run: run("toggle") },
     { id: "layer.delete", label: "Delete transform", enabled: on, run: run("remove") },
   ];

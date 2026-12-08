@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { Crosshair, Lock, Maximize2 } from "lucide-react";
 import { DEFAULT_MOVEMENT, type Pull } from "@/shared/display";
 import type { InfoMap } from "@/shared/info-map";
@@ -33,6 +33,15 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
   const onFrame = usePartActivity((s) => s.set);
   const { setPosition } = useProject.getState();
   const endStageDrag = useRef<(() => void) | null>(null);
+  const endMarkerDrag = useRef<(() => void) | null>(null);
+  // the Viewer went away mid-drag: keep what the drag did and close its undo step
+  useEffect(
+    () => () => {
+      endStageDrag.current?.();
+      endMarkerDrag.current?.();
+    },
+    [],
+  );
   const playing = usePlayback((s) => s.playing);
   const { clock } = useProjectTiming();
   const sources = useGlowSources(infoMap);
@@ -88,13 +97,16 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
     let cancelled = false;
     const end = startGestureDrag(() => {
       cancelled = true;
+      endMarkerDrag.current = null;
     });
+    endMarkerDrag.current = end;
     const move = (ev: PointerEvent) => !cancelled && setPull({ ...pull, ...pointAt(ev) });
     const up = () => {
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
       end();
+      endMarkerDrag.current = null;
     };
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
@@ -176,7 +188,10 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
               onSelect={select}
               onMove={setPosition}
               onMoveStart={(_, stop) => {
-                endStageDrag.current = startGestureDrag(stop);
+                endStageDrag.current = startGestureDrag(() => {
+                  stop();
+                  endStageDrag.current = null;
+                });
               }}
               onMoveEnd={() => {
                 endStageDrag.current?.();

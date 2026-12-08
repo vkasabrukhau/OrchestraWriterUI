@@ -38,7 +38,7 @@ export function useEditorCommands(projectId: string): Commands {
   const context = useCustomizeUi((s) => s.context);
   const clipboard = useCustomizeUi((s) => s.clipboard);
   const maximized = useEditorLayout((s) => s.dock.maximized);
-  const projectTiming = useProjectTiming();
+  const projectClock = useProjectTiming().clock;
 
   return useMemo(() => {
     const p = useProject.getState();
@@ -102,7 +102,7 @@ export function useEditorCommands(projectId: string): Commands {
           if (useEditor.getState().selectedId) return editor.select(null);
           if (ui.context.kind !== "global") ui.setContext({ kind: "global" });
         },
-        layer: layerActions(projectTiming, () => useProject.getState().infoMap),
+        layer: layerActions({ clock: projectClock }, () => useProject.getState().infoMap),
         select: editor.select,
         resetPart: p.resetPart,
         resetPositions: p.resetPositions,
@@ -140,7 +140,7 @@ export function useEditorCommands(projectId: string): Commands {
         },
       },
     });
-  }, [router, projectId, ready, dirty, canUndo, canRedo, display, partCount, selectedId, hidden, picking, context, clipboard, maximized, projectTiming, showSeating, showLegend, locked, playing, loop, muted, rate, theme]);
+  }, [router, projectId, ready, dirty, canUndo, canRedo, display, partCount, selectedId, hidden, picking, context, clipboard, maximized, projectClock, showSeating, showLegend, locked, playing, loop, muted, rate, theme]);
 }
 
 function hasTextSelection(): boolean {

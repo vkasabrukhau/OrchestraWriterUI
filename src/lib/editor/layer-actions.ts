@@ -1,6 +1,7 @@
 import type { InfoMap } from "@/shared/info-map";
 import { useProject } from "@/lib/store/project";
 import { useCustomizeUi } from "@/lib/store/customize-ui";
+import { useEditor } from "@/lib/store/editor";
 import { toast } from "@/components/ui/toast";
 
 /** Bar lines in score seconds, with the end of the piece. */
@@ -32,7 +33,11 @@ export function layerActions(timing: { clock: () => number }, infoMap: () => Inf
     const list = useProject.getState().display?.transforms ?? [];
     return c.kind === "transform" ? list.find((t) => t.id === c.id) : undefined;
   };
-  const select = (id: string) => useCustomizeUi.getState().setContext({ kind: "transform", id });
+  // a layer and a part aren't selected together: the layer's view needs the part deselected
+  const select = (id: string) => {
+    useEditor.getState().select(null);
+    useCustomizeUi.getState().setContext({ kind: "transform", id });
+  };
   const index = (id: string) => (useProject.getState().display?.transforms ?? []).findIndex((t) => t.id === id);
   return {
     duplicate: () => {
@@ -85,5 +90,24 @@ export function layerActions(timing: { clock: () => number }, infoMap: () => Inf
       useProject.getState().removeTransform(t.id);
       useCustomizeUi.getState().setContext({ kind: "global" });
     },
+  };
+}
+
+/**
+ * Close a new layer's undo session (ADR 0032) when the selection leaves it: a
+ * change of view to anything but that layer, or selecting a part. Deselecting
+ * a part doesn't (making a layer does that just before selecting it).
+ * Returns the unsubscribe.
+ */
+export function watchLayerSession(): () => void {
+  const close = (part: boolean) => {
+    const c = useCustomizeUi.getState().context;
+    useProject.getState().endLayerSession(!part && c.kind === "transform" ? c.id : undefined);
+  };
+  const a = useCustomizeUi.subscribe((s, prev) => s.context !== prev.context && close(false));
+  const b = useEditor.subscribe((s, prev) => s.selectedId !== prev.selectedId && s.selectedId !== null && close(true));
+  return () => {
+    a();
+    b();
   };
 }

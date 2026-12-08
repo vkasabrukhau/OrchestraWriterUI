@@ -4,8 +4,7 @@ import { useEffect, useMemo } from "react";
 import type { DisplaySettings } from "@/shared/project-file";
 import type { InfoMap } from "@/shared/info-map";
 import { useEditor } from "@/lib/store/editor";
-import { useCustomizeUi } from "@/lib/store/customize-ui";
-import { useProject } from "@/lib/store/project";
+import { watchLayerSession } from "@/lib/editor/layer-actions";
 import { useEditorLayout } from "@/lib/store/editor-layout";
 import type { DockId } from "@/lib/editor/dock";
 import { Dock } from "@/components/editor/Dock";
@@ -30,20 +29,7 @@ export function CustomizeEditor({ infoMap, display, hasRecording }: { infoMap: I
   useEffect(() => useEditorLayout.getState().load(), []);
 
   // a new transform layer is one undo step until the selection leaves it (ADR 0032)
-  useEffect(() => {
-    const close = () => {
-      const c = useCustomizeUi.getState().context;
-      const keep = c.kind === "transform" && !useEditor.getState().selectedId ? c.id : undefined;
-      useProject.getState().endLayerSession(keep);
-    };
-    // only a change of what's selected closes it (not the range, picking, open sections…)
-    const a = useCustomizeUi.subscribe((s, prev) => s.context !== prev.context && close());
-    const b = useEditor.subscribe((s, prev) => s.selectedId !== prev.selectedId && close());
-    return () => {
-      a();
-      b();
-    };
-  }, []);
+  useEffect(() => watchLayerSession(), []);
 
   // the selection must point at a part that exists (the score can be replaced)
   useEffect(() => {

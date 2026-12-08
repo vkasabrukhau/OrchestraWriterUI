@@ -270,6 +270,22 @@ describe("transform layer keys (ADR 0032)", () => {
     sel.mockRestore();
   });
 
+  it("⌘[ on the bottom layer is taken (no browser Back) and does nothing; ⌘V waits for no part to be selected", () => {
+    useEditor.setState({ selectedId: null });
+    const { getByTestId, unmount } = render(<Harness extra={{ layer: { ...selected.layer, bottom: true, top: true } }} />);
+    const other = getByTestId("other");
+    other.focus();
+    expect(fireEvent.keyDown(other, { key: "[", code: "BracketLeft", ...mod() })).toBe(false);
+    expect(fireEvent.keyDown(other, { key: "]", code: "BracketRight", ...mod() })).toBe(false);
+    unmount();
+    useEditor.setState({ selectedId: "P1" });
+    const again = render(<Harness extra={{ layer: { selected: false, enabled: true, top: false, bottom: false, canPaste: true } }} />);
+    const o2 = again.getByTestId("other");
+    o2.focus();
+    expect(fireEvent.keyDown(o2, { key: "v", code: "KeyV", ...mod() })).toBe(true);
+    expect(layerAct.paste).not.toHaveBeenCalled();
+  });
+
   it("Esc cancels a drag in progress and does nothing else", async () => {
     const { beginDrag, dragActive } = await import("@/lib/editor/drag");
     const cancel = vi.fn();

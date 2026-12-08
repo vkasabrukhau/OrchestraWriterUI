@@ -262,7 +262,7 @@ describe("transform layers (ADR 0032)", () => {
     const src = s().display!.transforms![0];
     const pasted = s().pasteTransform({ ...src, targets: { kind: "groups", ids: ["gone"] } }, 1.5)!;
     expect(pasted.fellBack).toBe(true);
-    expect(s().display!.transforms!.at(-1)).toMatchObject({ id: pasted.id, start: 1.5, end: 2.5, targets: { kind: "all" } });
+    expect(s().display!.transforms!.at(-1)).toMatchObject({ id: pasted.id, start: 1, end: 2, targets: { kind: "all" } }); // kept inside the piece (2 s)
     expect(new Set(ids()).size).toBe(ids().length);
   });
 
@@ -270,5 +270,77 @@ describe("transform layers (ADR 0032)", () => {
     const t = s().addTransform(0, 1)!;
     s().updateTransform(t, { enabled: false, opacity: 0.4, invert: true });
     expect(s().display!.transforms![0]).toMatchObject({ enabled: false, opacity: 0.4, invert: true });
+  });
+});
+
+describe("transform layers: review fixes (ADR 0032)", () => {
+  it("with a part selected, T then edits are still one undo step", async () => {
+    const { watchLayerSession } = await import("@/lib/editor/layer-actions");
+    const { useEditor } = await import("@/lib/store/editor");
+    const { useCustomizeUi } = await import("@/lib/store/customize-ui");
+    const stop = watchLayerSession();
+    try {
+      useEditor.getState().select("P1");
+      const t = s().addTransform(0, 1)!;
+      // what the Timeline's selectClip does: deselect the part, then show the layer
+      useEditor.getState().select(null);
+      useCustomizeUi.getState().setContext({ kind: "transform", id: t });
+      s().updateTransform(t, { combine: "add" });
+      s().updateTransform(t, { opacity: 0.5 });
+      s().undo();
+      expect(s().display!.transforms ?? []).toEqual([]);
+      // selecting a part closes it
+      const u = s().addTransform(0, 1)!;
+      useCustomizeUi.getState().setContext({ kind: "transform", id: u });
+      useEditor.getState().select("P2");
+      s().updateTransform(u, { name: "Later" });
+      s().undo();
+      expect(s().display!.transforms!.map((x) => x.id)).toEqual([u]);
+    } finally {
+      stop();
+      useCustomizeUi.getState().setContext({ kind: "global" });
+    }
+  });
+
+  it("a drag left open can't cancel the next drag's undo step", async () => {
+    const { beginDrag, cancelActiveDrag, startGestureDrag } = await import("@/lib/editor/drag");
+    const t = s().addTransform(0, 1)!;
+    s().endLayerSession();
+    const stale = vi.fn();
+    beginDrag({ cancel: stale }); // its element went away; never ended
+    const end = startGestureDrag();
+    s().updateTransform(t, { start: 0.5 });
+    s().updateTransform(t, { start: 0.6 });
+    end();
+    expect(stale).toHaveBeenCalledTimes(1);
+    expect(s().display!.transforms![0].start).toBe(0.6);
+    s().undo();
+    expect(s().display!.transforms![0].start).toBe(0);
+    expect(cancelActiveDrag()).toBe(false);
+  });
+
+  it("a drag cancelled with a full history gives back the oldest step", async () => {
+    const { startGestureDrag, cancelActiveDrag } = await import("@/lib/editor/drag");
+    const { HISTORY_LIMIT } = await import("@/lib/store/project");
+    for (let i = 0; i < HISTORY_LIMIT; i++) s().setGlowScale(1 + (i + 1) / 1000);
+    startGestureDrag();
+    s().setGlowScale(2);
+    cancelActiveDrag();
+    let n = 0;
+    while (s().canUndo) {
+      s().undo();
+      n++;
+    }
+    expect(n).toBe(HISTORY_LIMIT);
+    expect(s().display!.glowScale).toBe(1);
+  });
+
+  it("paste stays inside the piece", () => {
+    const t = s().addTransform(0, 1.5)!;
+    const src = s().display!.transforms!.find((x) => x.id === t)!;
+    const r = s().pasteTransform(src, 1.8)!;
+    const pasted = s().display!.transforms!.find((x) => x.id === r.id)!;
+    expect(pasted.end).toBeLessThanOrEqual(2);
+    expect(pasted.end - pasted.start).toBeCloseTo(1.5);
   });
 });

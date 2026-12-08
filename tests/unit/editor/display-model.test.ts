@@ -100,6 +100,13 @@ describe("parseDisplay", () => {
     expect(d.transforms).toEqual([good]);
   });
 
+  it("a transforms value that isn't a list is dropped, not passed on", () => {
+    for (const bad of [{}, "x", 3]) {
+      const d = sanitizeDisplayExtras({ ...base(), transforms: bad } as unknown as Record<string, unknown>);
+      expect("transforms" in d).toBe(false);
+    }
+  });
+
   it("layer fields: defaults are left out, bad values and repeated ids are refused", () => {
     const t = { id: "a", name: "A", start: 0, end: 1, fadeIn: 0, fadeOut: 0, combine: "replace", targets: { kind: "all" } };
     const read = (x: object) => parseDisplay({ ...base(), transforms: [x] }).transforms![0];

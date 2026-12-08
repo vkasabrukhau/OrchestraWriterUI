@@ -414,6 +414,8 @@ export function sanitizeDisplayExtras<T extends Record<string, unknown>>(display
       }
     }
     out.transforms = kept;
+  } else if (out.transforms !== undefined) {
+    delete out.transforms;
   }
   for (const key of ["groups", "groupOf", "movement"] as const) {
     if (out[key] === undefined) continue;

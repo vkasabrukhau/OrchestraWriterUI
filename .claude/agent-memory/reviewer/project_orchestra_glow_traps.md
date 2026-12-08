@@ -15,3 +15,10 @@ Findings from the 2026-12-07 timing/state review of `feat/orchestra-glow` (WebGL
 **Why:** These patterns come back whenever a cache is keyed by URL or a job mutates server-side state while the client polls.
 
 **How to apply:** In any new cache or hook keyed on `audioUrl`, or any evict/bump after an await, check for this first. Related: [[recurring-review-findings]], [[sync-data-conventions]].
+
+**Transform layers review (2026-12-08, 31f8f78..df1385a, ADR 0032):** traps to re-check:
+- `startGestureDrag` calls `beginGesture` *before* `beginDrag`, and `beginDrag` cancels a stale drag, whose cancel runs `cancelGesture` on the *new* gesture. Any drag left registered (its element unmounted mid-drag, e.g. Alt+2 hides the Timeline) then makes the next drag flood history, and a lone Esc reverts every edit made since to the stale gesture's base.
+- Layer "session" closes from store subscriptions in `CustomizeEditor`; `selectClip` does `select(null)` then `setContext`, so creating a layer while a part is selected ends the session at once.
+- passThrough ⌘[ / ⌘] fall through to browser Back/Forward when the selected layer is already bottom/top.
+- `sanitizeDisplayExtras` now only rewrites an *array* `transforms`; a non-array value passes through (used to be deleted) and crashes `displayRules`.
+- `useProjectTiming()` returns a fresh object each render; using it as a memo dep rebuilds commands every render.
