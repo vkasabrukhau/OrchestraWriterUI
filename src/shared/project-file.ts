@@ -2,6 +2,7 @@ import type { InfoMap } from "./info-map";
 import type { Section } from "./sections";
 import type { SyncState } from "./sync";
 import type { ArrangementPresetId } from "./arrangement";
+import type { ColorGroup, Movement, Transform } from "./display";
 
 export interface PartPosition {
   /** 0–1, left → right */
@@ -31,6 +32,14 @@ export interface DisplaySettings {
    * setup flow, which opens straight in the editor.
    */
   layout?: DisplayLayout;
+  /** color groups (ADR 0030); missing → one per section, from `sectionColors`. Once saved, the only source of base colors. */
+  groups?: ColorGroup[];
+  /** part id → color group id; a missing or unknown entry → its section's group */
+  groupOf?: Record<string, string>;
+  /** whole-piece movement (ADR 0030); missing → the library's motion, no pull */
+  movement?: Movement;
+  /** clips on the Transforms track, in score seconds (ADR 0030) */
+  transforms?: Transform[];
 }
 
 export interface DisplayLayout {

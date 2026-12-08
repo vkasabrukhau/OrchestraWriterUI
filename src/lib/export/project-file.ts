@@ -2,6 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import type { InfoMap } from "@/shared/info-map";
 import { PROJECT_FILE_VERSION, type AudioSource, type DisplaySettings, type ProjectFile } from "@/shared/project-file";
 import type { SyncState } from "@/shared/sync";
+import { sanitizeDisplayExtras } from "@/shared/display";
 
 /**
  * The .ovproj container: a zip with project.json plus the original score and
@@ -241,7 +242,8 @@ function assertProjectShape(json: Json): ProjectFile {
     audio: { source: a.source as AudioSource, filename: (a.filename as string | null) ?? null, mp3: (a.mp3 as string | null) ?? null },
     ...(json.infoMap !== undefined ? { infoMap: json.infoMap as InfoMap } : {}),
     sync: (sync as SyncState | null | undefined) ?? null,
-    display: display as unknown as DisplaySettings,
+    // ADR 0030 fields that don't read cleanly are dropped, so the file still opens
+    display: sanitizeDisplayExtras(display as Record<string, unknown>) as unknown as DisplaySettings,
   };
 }
 
