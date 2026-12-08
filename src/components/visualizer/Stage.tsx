@@ -59,6 +59,8 @@ export interface StageProps {
   onFrame?: (parts: Array<{ id: string; playing: boolean; dynamic: Dynamic; level: number }>) => void;
   /** force label mode */
   labelMode?: DisplaySettings["labelMode"] | "none";
+  /** false: labels show names only, no dynamic marking (setup's Arrangement, where only seating matters) */
+  showDynamics?: boolean;
   /** canvas resolution as a fraction of the device's (the Viewer's ½ and ¼ for speed); default 1. Pixels only. */
   renderScale?: number;
   /** false: keep the clock, bar counter and part activity running without drawing (a collapsed panel) */
@@ -88,6 +90,7 @@ export function Stage({
   onMeasure,
   onFrame,
   labelMode,
+  showDynamics = true,
   renderScale = 1,
   draw = true,
 }: StageProps) {
@@ -463,7 +466,7 @@ export function Stage({
             }}
           >
             <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-stage-text-2">{l.text}</span>
-            {l.dynamic ? (
+            {!showDynamics ? null : l.dynamic ? (
               <Dyn value={l.dynamic} size="md" className="mt-1" style={{ color: l.color }} />
             ) : (
               // nothing in the group is playing: no glyph, same block height so the name doesn't jump

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings, PartPosition } from "@/shared/project-file";
 import { ARRANGEMENT_PRESETS, type ArrangementPresetId } from "@/shared/arrangement";
-import { DEFAULT_SECTION_COLORS, SECTION_ORDER } from "@/shared/sections";
+import { SECTIONS, SECTION_ORDER, type Section } from "@/shared/sections";
 import { useProject } from "@/lib/store/project";
 import { detectArrangement } from "@/lib/visualizer/arrangements";
 import { cx } from "@/lib/utils/format";
@@ -14,7 +14,7 @@ import { Stage } from "@/components/visualizer/Stage";
 
 /**
  * Setup step 2 (ADR 0027): pick an instrument arrangement. One white card in
- * three regions (presets on top, the parts with a temporary color key on the
+ * three regions (presets on top, the parts by section on the
  * left, the stage to drag them on) and Back / Confirm at the bottom. Colors
  * can't be changed here.
  *
@@ -22,6 +22,12 @@ import { Stage } from "@/components/visualizer/Stage";
  * Confirm closes it (and marks setup done, outside the history), Back or
  * leaving the page cancels it.
  */
+/**
+ * Arrangement is about where parts sit, so the stage here ignores colors:
+ * every glow is drawn in this one neutral tint (the renderer needs a hex).
+ */
+const NEUTRAL_GLOW = "#e6dfcf";
+
 export function ArrangementSetup({
   infoMap,
   display,
@@ -76,14 +82,20 @@ export function ArrangementSetup({
     onConfirm();
   };
 
-  const groups = useMemo(() => {
-    const colors = { ...DEFAULT_SECTION_COLORS, ...display.sectionColors };
-    return SECTION_ORDER.map((section) => ({
-      section,
-      color: colors[section],
-      parts: infoMap.instruments.filter((i) => (display.sections[i.id] ?? i.section) === section),
-    })).filter((g) => g.parts.length > 0);
-  }, [infoMap, display.sections, display.sectionColors]);
+  const groups = useMemo(
+    () =>
+      SECTION_ORDER.map((section) => ({
+        section,
+        parts: infoMap.instruments.filter((i) => (display.sections[i.id] ?? i.section) === section),
+      })).filter((g) => g.parts.length > 0),
+    [infoMap, display.sections],
+  );
+
+  // the stage's copy of the display: same seats, every color neutral (only for drawing; edits go to the real display)
+  const neutral = useMemo<DisplaySettings>(
+    () => ({ ...display, colors: {}, sectionColors: Object.fromEntries(SECTIONS.map((s) => [s, NEUTRAL_GLOW])) as Record<Section, string> }),
+    [display],
+  );
 
   return (
     <div className="flex min-h-0 flex-1 p-3 md:p-4">
@@ -127,7 +139,7 @@ export function ArrangementSetup({
         <p className="shrink-0 border-b border-line px-3.5 py-1.5 text-[12px] text-ink-2">Pick a seating, then drag any glow to move it. Colors and everything else can be changed after Confirm.</p>
 
         <div className="flex min-h-0 flex-1 flex-col-reverse lg:flex-row">
-          {/* left: parts with a temporary color key */}
+          {/* left: the parts, by section */}
           <ul aria-label="Parts" className="scroll-thin max-h-[30vh] shrink-0 overflow-y-auto border-t border-line py-1.5 lg:max-h-none lg:w-[220px] lg:border-r lg:border-t-0">
             {groups.map((g, gi) => (
               <li key={g.section} className={cx(gi > 0 && "mt-1.5 border-t border-line pt-1.5")}>
@@ -144,7 +156,6 @@ export function ArrangementSetup({
                           selectedId === p.id ? "bg-paper-3 text-ink" : "text-ink-2 hover:bg-paper-2 hover:text-ink",
                         )}
                       >
-                        <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: display.colors[p.id] ?? g.color }} />
                         <span className="truncate">{p.name}</span>
                       </button>
                     </li>
@@ -159,7 +170,7 @@ export function ArrangementSetup({
             <div className="w-full lg:w-[min(100cqw,calc(100cqh*16/9))]">
               <Stage
                 infoMap={infoMap}
-                display={display}
+                display={neutral}
                 sources={sources}
                 interactive
                 selectedId={selectedId}
@@ -168,6 +179,7 @@ export function ArrangementSetup({
                 previewAll
                 showLegend={false}
                 labelMode="parts"
+                showDynamics={false}
                 ariaLabel="Stage. Drag a part to move it."
                 className="rounded-[10px]"
               />
