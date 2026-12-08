@@ -14,7 +14,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { test as base, expect, type APIRequestContext, type APIResponse, type BrowserContext, type Page } from "@playwright/test";
+import { test as base, expect, type APIRequestContext, type APIResponse, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import type { DisplaySettings } from "@/shared/project-file";
 import type { ProjectDto, UploadTarget } from "@/shared/api";
 import type { SyncState } from "@/shared/sync";
@@ -366,4 +366,15 @@ export async function passCustomizeSetup(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Customize the display", level: 1 })).toBeAttached();
   // the chosen seating is on the server before a test reads it back
   await expect(page.getByText("Unsaved changes")).toBeHidden({ timeout: 15_000 });
+}
+
+/**
+ * Open a section's color group in the Customize panel (ADR 0030) and return
+ * its Color rule region; its "Hue color" input is the section's base color.
+ */
+export async function openSectionGroup(page: Page, section: string): Promise<Locator> {
+  await page.getByRole("list", { name: "Color groups" }).getByRole("button", { name: new RegExp(`^${section}\\b`) }).click();
+  const rule = page.getByRole("region", { name: "Color rule" });
+  await rule.waitFor();
+  return rule;
 }

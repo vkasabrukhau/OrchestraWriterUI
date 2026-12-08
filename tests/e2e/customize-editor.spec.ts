@@ -55,7 +55,7 @@ test("Customize: setup, then the Viewer, Editor panel and Timeline", async ({ pa
 
   await test.step("undo never sends the user back to setup, and a reload stays in the editor", async () => {
     await page.getByRole("button", { name: "Undo" }).click();
-    await expect(page.getByRole("region", { name: "Section colors" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Color groups" })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("heading", { name: "Customize the display", level: 1 })).toBeAttached();
     await expect(page.getByRole("button", { name: "Standard" })).toHaveCount(0);
@@ -137,11 +137,40 @@ test("Customize: setup, then the Viewer, Editor panel and Timeline", async ({ pa
     await labels.getByRole("radio", { name: "Sections" }).click();
   });
 
-  await test.step("the later-phase clip tracks are not offered", async () => {
+  await test.step("ticked parts become a color group whose color follows pitch", async () => {
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await page.getByRole("checkbox", { name: "Tick Violin I", exact: true }).check();
+    await page.getByRole("button", { name: "Make a color group of 1" }).click();
+    await page.getByLabel("New color group name").fill("Melody");
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(panelTitle).toHaveText("Melody");
+    await page.getByLabel("Hue varies by").selectOption("pitch");
+    await expect(page.getByRole("list", { name: "What color and brightness show here" })).toContainText("Melody: color follows pitch");
+    await expect(page.getByText("Unsaved changes")).toBeHidden({ timeout: 15_000 });
+    const { display } = await api(page.request).getProject(projectId);
+    const melody = display!.groups!.find((g) => g.name === "Melody")!;
+    expect(Object.values(display!.groupOf!).filter((g) => g === melody.id)).toHaveLength(1);
+    expect(melody.rule.hue.by).toBe("pitch");
+  });
+
+  await test.step("dragging across the ruler marks bars; Add transform makes a clip", async () => {
     const timeline = page.getByRole("region", { name: "Timeline" });
-    await expect(timeline.getByRole("button", { name: "Add transform" })).toHaveCount(0);
+    await expect(timeline.getByText("Drag across bars on the ruler to change a passage, or press T.")).toBeVisible();
+    const ruler = (await timeline.getByTitle(/drag across bars to mark a passage/).boundingBox())!;
+    await page.mouse.move(ruler.x + ruler.width * 0.2, ruler.y + ruler.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(ruler.x + ruler.width * 0.5, ruler.y + ruler.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await timeline.getByRole("button", { name: "Add transform", exact: true }).click();
+    await expect(panelTitle).toHaveText("Transform 1");
+    await expect(timeline.getByRole("button", { name: /^Transform 1, replaces/ })).toBeVisible();
     await expect(timeline.getByRole("button", { name: "Add effect" })).toHaveCount(0);
-    await expect(page.getByText("Movement", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Unsaved changes")).toBeHidden({ timeout: 15_000 });
+    const { display } = await api(page.request).getProject(projectId);
+    expect(display!.transforms).toHaveLength(1);
+    expect(display!.transforms![0].end).toBeGreaterThan(display!.transforms![0].start);
+    await page.getByRole("button", { name: "Delete transform" }).click();
+    await expect(timeline.getByRole("button", { name: /^Transform 1, replaces/ })).toHaveCount(0);
   });
 
   await test.step("render scale lowers the Viewer's canvas resolution", async () => {

@@ -651,7 +651,10 @@ export const useProject = create<ProjectState>((set, get) => {
       editDisplay((s) => {
         if (!s.display || !s.infoMap) return null;
         const { groups, groupOf } = resolveGroups(s.infoMap.instruments, s.display);
-        return { ...s.display, groups: groups.map((g) => (g.id === id ? { ...g, rule } : g)), groupOf };
+        const g = groups.find((x) => x.id === id);
+        // a section's group keeps the section color in step (legend key, older readers)
+        const sectionColors = g?.section ? { ...s.display.sectionColors, [g.section]: rule.hue.base } : s.display.sectionColors;
+        return { ...s.display, sectionColors, groups: groups.map((x) => (x.id === id ? { ...x, rule } : x)), groupOf };
       }, opts),
 
     moveToGroup: (partIds, groupId) =>
