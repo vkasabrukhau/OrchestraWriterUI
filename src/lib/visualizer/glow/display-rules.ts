@@ -19,7 +19,7 @@
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import type { Section } from "@/shared/sections";
-import { DEFAULT_MOVEMENT, PULL_MAX, type ColorRule, type Movement, type Pull, type Target, type Transform } from "@/shared/display";
+import { DEFAULT_MOVEMENT, PULL_MAX, brightnessIsDefault, type By, type ColorRule, type Movement, type Pull, type Target, type Transform } from "@/shared/display";
 import { groupsOf } from "../scene";
 import { dynamicLevel, hexToLch, lchToRgb, mixLch, ruleColorIsFlat, ruleColorIsStatic, ruleLch, ruleLevel, shiftLch, LEVEL_PP, type Drivers, type Lch } from "./color-rule";
 import type { Vec3 } from "./frame";
@@ -200,4 +200,43 @@ export function partLook(rules: DisplayRules, p: number, ts: number, drivers: Dr
 export function seatFor(pos: { x: number; y: number }, a: number, bx: number, by: number): { x: number; y: number } {
   const k = Math.max(1e-3, a);
   return { x: (pos.x - bx) / k, y: (pos.y - by) / k };
+}
+
+const ENDS: Record<By, string> = { none: "", pitch: "low → high", instrument: "across its parts", dynamic: "pp → fff" };
+
+function ruleNote(rule: Partial<ColorRule>): string[] {
+  const out: string[] = [];
+  if (rule.hue && rule.hue.by !== "none" && rule.hue.spread > 0) out.push(`color follows ${rule.hue.by === "instrument" ? "part" : rule.hue.by} (${ENDS[rule.hue.by]})`);
+  if (rule.saturation && rule.saturation.by !== "none") out.push(`saturation follows ${rule.saturation.by === "instrument" ? "part" : rule.saturation.by}`);
+  if (rule.brightness && !brightnessIsDefault(rule.brightness)) {
+    out.push(rule.brightness.by === "none" ? "brightness fixed, not the dynamic" : rule.brightness.by === "dynamic" ? "brightness: a narrower dynamic range" : `brightness follows ${rule.brightness.by === "instrument" ? "part" : rule.brightness.by} (${ENDS[rule.brightness.by]}), not the dynamic`);
+  }
+  return out;
+}
+
+/**
+ * What the legend must add to "color = group, brightness = written dynamic"
+ * (ui.md: every color encoding has a visible legend). Group lines always (for
+ * groups with a shown part); transform lines while the clip is on at score
+ * time ts, or every clip with `all` (for a stable layout box).
+ */
+export function legendNotes(infoMap: InfoMap, display: DisplaySettings, ts: number, all = false): string[] {
+  const { groups, groupOf } = groupsOf(infoMap, display);
+  const visible = new Set(display.visibleParts);
+  const lines: string[] = [];
+  for (const g of groups) {
+    if (!infoMap.instruments.some((i) => groupOf[i.id] === g.id && visible.has(i.id))) continue;
+    const bits = ruleNote(g.rule);
+    if (bits.length) lines.push(`${g.name}: ${bits.join("; ")}`);
+  }
+  for (const t of display.transforms ?? []) {
+    if (!all && (ts < t.start || ts >= t.end)) continue;
+    const bits = t.combine === "replace" ? ruleNote(t.rule ?? {}) : [];
+    if (t.combine === "add" && t.shift) {
+      if (t.shift.hue) bits.push(`color turned ${t.shift.hue > 0 ? "+" : ""}${Math.round(t.shift.hue)}°`);
+      if (t.shift.brightness) bits.push(`brightness ${t.shift.brightness > 0 ? "+" : ""}${Math.round(t.shift.brightness * 100)}%, not the dynamic`);
+    }
+    if (bits.length) lines.push(`${t.name}: ${bits.join("; ")}`);
+  }
+  return lines;
 }

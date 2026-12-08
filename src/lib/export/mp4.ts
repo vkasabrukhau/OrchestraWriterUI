@@ -11,6 +11,7 @@ import {
   drawGuides,
   drawLabels,
   drawLegend,
+  drawLegendNotes,
   legendBounds,
   measureAtScoreTime,
   placeLabels,
@@ -19,7 +20,7 @@ import {
   retargetLeaders,
   visibleSections,
 } from "@/lib/visualizer";
-import { composeFrame, displayLayer, GlowTrack, prepareEvents, WebGLGlowRenderer, type AudioDrive } from "@/lib/visualizer/glow";
+import { composeFrame, displayLayer, GlowTrack, legendNotes, prepareEvents, WebGLGlowRenderer, type AudioDrive } from "@/lib/visualizer/glow";
 import {
   AUDIO_BITRATE,
   AUDIO_CHUNK_FRAMES,
@@ -205,9 +206,14 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
             style,
           };
     const legend = legendOptions ? legendBounds(ctx, legendOptions) : null;
+    // rule and transform lines go under the legend; labels keep clear of the most there can be, so they don't jump
+    const notesY = legend && legend.height > 0 ? legend.y + legend.height + 8 : 16;
+    const allNotes = drawLegendNotes(ctx, 16, notesY, legendNotes(infoMap, display, 0, true), style, false);
+    const avoidRight = Math.max(legend ? legend.x + legend.width : 0, allNotes.width > 0 ? allNotes.x + allNotes.width : 0);
+    const avoidBottom = Math.max(legend ? legend.y + legend.height : 0, allNotes.height > 0 ? allNotes.y + allNotes.height : 0);
     const placeOptions = {
       bottomInset: showCaption ? 22 : 0,
-      avoidTopLeft: legend ? { right: legend.x + legend.width, bottom: legend.y + legend.height } : undefined,
+      avoidTopLeft: avoidRight > 0 ? { right: avoidRight, bottom: avoidBottom } : undefined,
     };
     const keyEvery = options.keyframeIntervalSec ?? 2;
 
@@ -227,9 +233,10 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawGuides(ctx, { width: lw, height: lh, palette, seating: true, conductor: true });
       const rendered = new Map(composed.rendered.map((r) => [r.id, r]));
-      const layout = mode ? retargetLeaders(placeLabels(computeLabels(infoMap, display, composed.activity, mode), lw, lh, placeOptions), rendered, lw, lh) : [];
+      const layout = mode ? retargetLeaders(placeLabels(computeLabels(infoMap, display, composed.activity, mode, false, composed.remapped), lw, lh, placeOptions), rendered, lw, lh) : [];
       drawLabels(ctx, layout, { width: lw, height: lh, showConductor: true, style });
       if (legendOptions) drawLegend(ctx, legendOptions);
+      drawLegendNotes(ctx, 16, notesY, legendNotes(infoMap, display, tScore), style);
       if (showCaption) drawCaption(ctx, { title: options.title, detail: captionDetail(measureAtScoreTime(infoMap, tScore), totalMeasures) }, { width: lw, height: lh, style });
 
       const vf = new VideoFrame(canvas, { timestamp: frameTimestampUs(i, frameRate), duration: frameDurationUs(frameRate) });

@@ -78,6 +78,8 @@ export function computeLabels(
   parts: LabelPart[],
   mode: LabelMode,
   previewAll?: boolean,
+  /** parts whose brightness isn't the written dynamic right now (ADR 0030): their dynamic isn't shown */
+  remapped?: ReadonlySet<string>,
 ): StageLabel[] {
   const visible = new Set(display.visibleParts);
   const byId = new Map(parts.map((p) => [p.id, p]));
@@ -107,7 +109,7 @@ export function computeLabels(
       const pf = byId.get(id);
       const lv = previewAll ? 0.55 : (pf?.level ?? 0);
       level = Math.max(level, lv);
-      if (pf && (pf.playing || previewAll)) dyn = dyn ? louder(dyn, pf.dynamic) : pf.dynamic;
+      if (pf && (pf.playing || previewAll) && !remapped?.has(id)) dyn = dyn ? louder(dyn, pf.dynamic) : pf.dynamic;
     }
     const n = g.ids.length;
     const x = sx / n;
@@ -657,4 +659,30 @@ export function retargetLeaders(layout: PlacedLabel[], rendered: ReadonlyMap<str
     line[line.length - 1] = [last[0] + dx, last[1] + dy];
     return { ...l, line };
   });
+}
+
+/**
+ * Legend lines for color rules and transforms that change what color or
+ * brightness means (ADR 0030), drawn under the legend in a glass panel.
+ * Returns the panel's box (zero-size when there are no lines).
+ */
+export function drawLegendNotes(ctx: LegendCtx, x: number, y: number, lines: string[], style: LabelStyle = FALLBACK_LABEL_STYLE, draw = true): LegendBox {
+  if (lines.length === 0) return { x, y, width: 0, height: 0 };
+  const size = 12;
+  const row = 17;
+  const padX = 10;
+  const padY = 7;
+  ctx.save();
+  ctx.font = `500 ${size}px ${style.sans}`;
+  const width = Math.min(360, Math.max(...lines.map((l) => ctx.measureText(l).width))) + padX * 2;
+  const height = padY * 2 + row * lines.length;
+  if (draw) {
+    glassPanel(ctx, x, y, width, height, 10);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = style.text;
+    lines.forEach((l, i) => ctx.fillText(l, x + padX, y + padY + row * i + row / 2, width - padX * 2));
+  }
+  ctx.restore();
+  return { x, y, width, height };
 }

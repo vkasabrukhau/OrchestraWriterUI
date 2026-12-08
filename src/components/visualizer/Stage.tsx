@@ -13,6 +13,7 @@ import {
   GlowTrack,
   NEUTRAL_DRIVE,
   prepareEvents,
+  legendNotes,
   seatFor,
   WebGLGlowRenderer,
   type DisplayLayer,
@@ -104,6 +105,8 @@ export function Stage({
   const displayRef = useRef(display);
   // labels with the rendered centers they were computed against (leader lines end at the drawn glow)
   const [labels, setLabels] = useState<{ list: StageLabel[]; rendered: ReadonlyMap<string, RenderedPart> }>({ list: [], rendered: new Map() });
+  // legend lines for rules and transforms that change what color or brightness means (ADR 0030)
+  const [notes, setNotes] = useState<string[]>([]);
   const [size, setSize] = useState({ w: 0, h: 0 });
   // the on-stage legend's corner box, so the left label column starts below it (as in export)
   const legendRef = useRef<HTMLDivElement>(null);
@@ -271,7 +274,9 @@ export function Stage({
       }
       if (now - labelAt > 1000 / LABEL_HZ) {
         labelAt = now;
-        if (p.mode !== "none") setLabels({ list: computeLabels(infoMap, d, composed.activity, p.mode, p.previewAll), rendered: renderedRef.current });
+        if (p.mode !== "none") setLabels({ list: computeLabels(infoMap, d, composed.activity, p.mode, p.previewAll, composed.remapped), rendered: renderedRef.current });
+        const lines = legendNotes(infoMap, d, scoreTime);
+        setNotes((prev) => (prev.length === lines.length && prev.every((l, i) => l === lines[i]) ? prev : lines));
         p.onFrame?.(composed.activity);
         // compute the next block ahead of the playhead while the browser is idle
         const ahead = transport + 2;
@@ -302,7 +307,7 @@ export function Stage({
     return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
   };
 
-  const legendShown = draw && !!showLegend;
+  const legendShown = draw && (!!showLegend || notes.length > 0);
   useEffect(() => {
     const el = legendRef.current;
     if (!legendShown || !el) {
@@ -501,7 +506,14 @@ export function Stage({
 
       {legendShown && (
         <div ref={legendRef} className="pointer-events-none absolute left-4 top-4">
-          <LadderDots />
+          {showLegend && <LadderDots />}
+          {notes.length > 0 && (
+            <ul aria-label="What color and brightness show here" className="mt-2 max-w-[22rem] space-y-0.5 rounded-[10px] border border-white/10 bg-black/45 px-2.5 py-1.5 text-[11.5px] leading-snug text-stage-text backdrop-blur-sm">
+              {notes.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </div>
