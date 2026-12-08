@@ -87,3 +87,49 @@ Append-only. Newest entry at the bottom. Written by `/handoff`.
 - `npm run lint`: clean.
 - `customize-editor.spec.ts` passes in full when Violin I is selected from the parts list instead of clicked at its saved seat. `workflow-score-only` passes.
 - `glow-visualizer.spec.ts:32` fails with both the committed and the new Stage.
+
+## 2026-12-07 — ADR 0030: color groups, transforms on the Timeline, pull toward a point
+
+**Done**
+- **Data and engine:**
+  - `src/shared/display.ts` defines the groups, rules, movement and transforms, and the strict reader the server, mock and `.ovproj` share.
+  - The renderer evaluates the rules (hue, saturation and brightness by pitch, part or dynamic, in OKLCH), transforms in score time, and the affine pull. Stage drags invert the pull.
+- **Store:** groups (create, rename, delete, rule, move, ungroup), movement and transforms are all undoable display edits.
+- **Customize UI:**
+  - Panel: Color groups, the Group view and Movement; the Transform view (bars, fades in beats, applies to, Replace / Add to, Color / Movement / Size, Play this passage).
+  - Parts list: Select mode, then Make a color group.
+  - Timeline: the Transforms track. Drag across the ruler or the pitch map to mark bars, then Add transform (or T). Clips snap to bars, drag and stretch, take arrows and Delete.
+  - Viewer: pick a pull point (Esc cancels) and drag the ⌖ marker.
+- **Legend honesty:** a line on the stage and in the MP4 for every rule or transform that changes what color or brightness means. Made groups name their parts. The labels-off video key lists groups. Labels drop the dynamic for remapped parts.
+- **Reviewer:** findings 1–8 and most nits fixed (commits f5663ef, 2065ae6, f5ee234).
+
+**Decisions**
+- ADR 0030 is accepted by the owner, with these defaults:
+  - one group per part;
+  - brightness can be remapped (default = written dynamic);
+  - pull applies to the whole piece and in transforms, capped at 60 %;
+  - transforms snap to bars;
+  - labels still group by section.
+- `ui.md` and `visualizer.md` are amended. The CLAUDE.md scope table and STATE.md change only at merge.
+
+**Open questions / blockers**
+- **Stash:** stash@{0} holds the palette/seat experiment the owner asked to undo. Drop it or pop it only with the owner.
+- **Not done:**
+  - A new transform is not one undo step until deselected.
+  - Labels use base colors, not the per-frame `composed.colors`, which nothing reads yet.
+  - ⌘Z during a drag splits later moves into many undo steps.
+  - Esc in pick mode also deselects a selected part.
+- **Effects** stay undefined and hidden.
+
+**Next steps**
+1. The owner tries the flow: Select → Make a color group → hue by pitch; drag bars on the ruler → Add transform → Color / pull.
+2. Decide whether labels should take per-frame colors (wire `composed.colors`, or drop it).
+3. Make a new transform one undo step; guard the gesture against ⌘Z mid-drag.
+4. At merge: STATE.md row 4 and the CLAUDE.md scope table (groups, rules and transforms move out of "later phase").
+
+**Verified by**
+- `npx vitest run tests/unit src`: 507 passed.
+- `npx tsc --noEmit`: clean apart from `scripts/_tmp_*`.
+- `npm run lint`: clean apart from `scripts/_tmp_*`.
+- Playwright: customize-editor, glow-visualizer (2), open-project, workflow-recording and workflow-score-only — 6 passed.
+- Screenshots of the group, range, transform and pull flows checked by eye.
