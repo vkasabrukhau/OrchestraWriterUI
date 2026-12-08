@@ -208,6 +208,13 @@ describe("buildEffectFx", () => {
     expect(buildEffectFx(infoMap, { motifMode: "clips", effectClips: clips }, emptyMotifMap()).index.entries.length).toBeGreaterThan(0);
   });
 
+  it("draws nothing when note rings are hidden, in either mode (ADR 0040)", () => {
+    const clips = [clip({ id: "a" })];
+    expect(buildEffectFx(infoMap, { motifMode: "clips", effectClips: clips, hiddenEffects: ["note-rings"] }, emptyMotifMap()).index.entries).toHaveLength(0);
+    expect(buildEffectFx(infoMap, { motifMode: "clips", effectClips: clips, hiddenEffects: ["spotlight"] }, emptyMotifMap()).index.entries.length).toBeGreaterThan(0);
+    expect(buildEffectFx(infoMap, { motifMode: "auto", effectClips: clips, hiddenEffects: ["note-rings"] }, emptyMotifMap()).events).toEqual([]);
+  });
+
   it("draws rings only for visible parts, and never touches the glows", () => {
     const display = { ...defaultDisplay(infoMap), motifMode: "clips" as const, effectClips: [clip({ id: "a", parts: ["vln", "vla"] })] };
     const fx = buildEffectFx(infoMap, display, null);

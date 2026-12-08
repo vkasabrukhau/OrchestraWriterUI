@@ -11,7 +11,7 @@ import type { DisplaySettings } from "./project-file";
 import { DEFAULT_SECTION_COLORS, SECTIONS, type Section } from "./sections";
 import { ARRANGEMENT_PRESET_IDS } from "./arrangement";
 import { MotifEffectsShapeError, parseMotifEffects } from "./motif-effects";
-import { EffectClipsShapeError, parseEffectClips, parseMotifMode } from "./effect-clips";
+import { EffectClipsShapeError, parseEffectClips, parseHiddenEffects, parseMotifMode } from "./effect-clips";
 
 /** What a color channel follows. */
 export type By = "none" | "pitch" | "instrument" | "dynamic";
@@ -470,13 +470,14 @@ export function parseDisplay(body: unknown): DisplaySettings {
 }
 
 /** Motif and effect-clip settings (ADR 0035, ADR 0036): each optional, each replaced by its checked copy. */
-export function readEffectExtras(body: Record<string, unknown>): Pick<DisplaySettings, "showMotifs" | "motifEffects" | "motifMode" | "effectClips"> {
-  const out: Pick<DisplaySettings, "showMotifs" | "motifEffects" | "motifMode" | "effectClips"> = {};
+export function readEffectExtras(body: Record<string, unknown>): Pick<DisplaySettings, "showMotifs" | "hiddenEffects" | "motifEffects" | "motifMode" | "effectClips"> {
+  const out: Pick<DisplaySettings, "showMotifs" | "hiddenEffects" | "motifEffects" | "motifMode" | "effectClips"> = {};
   try {
     if (body.showMotifs !== undefined) {
       if (typeof body.showMotifs !== "boolean") fail("showMotifs must be true or false");
       out.showMotifs = body.showMotifs as boolean;
     }
+    if (body.hiddenEffects !== undefined) out.hiddenEffects = parseHiddenEffects(body.hiddenEffects);
     if (body.motifEffects !== undefined) out.motifEffects = parseMotifEffects(body.motifEffects);
     if (body.motifMode !== undefined) out.motifMode = parseMotifMode(body.motifMode);
     if (body.effectClips !== undefined) out.effectClips = parseEffectClips(body.effectClips);

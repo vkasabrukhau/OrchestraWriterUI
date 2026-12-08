@@ -2,7 +2,7 @@ import type { InfoMap, Instrument } from "@/shared/info-map";
 import type { MotifMap } from "@/shared/motifs";
 import type { DisplaySettings } from "@/shared/project-file";
 import { DEFAULT_MOTIF_EFFECTS, MOTIF_COLOR_IDS, MOTIF_COLORS, type MotifParticlePreset } from "@/shared/motif-effects";
-import { clipSpan, isNoteRings, partLook, type ClipLook, type EffectClip, type NoteRingsClip } from "@/shared/effect-clips";
+import { clipSpan, isNoteRings, partLook, type ClipLook, type EffectClip, type EffectType, type NoteRingsClip } from "@/shared/effect-clips";
 import {
   addRingEntry,
   autoEffect,
@@ -238,12 +238,20 @@ export function buildClipRingIndex(infoMap: InfoMap, clips: EffectClip[] | null 
 
 /**
  * What the stage draws for motifs, by mode: kept motifs wherever they play
- * (auto, ADR 0035), or the effect clips (ADR 0036).
+ * (auto, ADR 0035), or the effect clips (ADR 0036). Nothing when note rings
+ * are hidden (ADR 0040).
  */
-export function buildEffectFx(infoMap: InfoMap, display: Pick<DisplaySettings, "motifMode" | "effectClips" | "motifEffects">, motifs: MotifMap | null | undefined): MotifFx {
+export function buildEffectFx(infoMap: InfoMap, display: Pick<DisplaySettings, "motifMode" | "effectClips" | "motifEffects" | "hiddenEffects">, motifs: MotifMap | null | undefined): MotifFx {
+  // hidden note rings (ADR 0040): neither kept motifs nor note-rings clips draw
+  if (hidden(display.hiddenEffects, "note-rings")) {
+    const index = finishRingIndex(emptyMotifRingIndex());
+    return { index, events: buildMotifEvents(index) };
+  }
   if (display.motifMode === "clips") {
     const index = buildClipRingIndex(infoMap, display.effectClips);
     return { index, events: buildMotifEvents(index) };
   }
   return buildMotifFx(infoMap, motifs, display.motifEffects);
 }
+
+const hidden = (list: readonly EffectType[] | undefined, type: EffectType) => (list ?? []).includes(type);

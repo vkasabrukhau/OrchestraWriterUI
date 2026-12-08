@@ -57,6 +57,8 @@ type Drag =
 export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: InfoMap; pxPerSec: number; width: number; layout: EffectTrackLayout }) {
   const clips = useProject((s) => s.display?.effectClips);
   const mode = useProject((s) => s.display?.motifMode ?? "auto");
+  // clips of a hidden effect type (ADR 0040) stay editable but read as off
+  const hiddenTypes = useProject((s) => s.display?.hiddenEffects);
   const selectedId = useClipUi((s) => s.selectedId);
   const [drag, setDrag] = useState<Drag | null>(null);
   /** where a dragged effect would land */
@@ -210,18 +212,19 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
         const top = PAD + (layout.count - 1 - row) * (ROW_H + ROW_GAP);
         const fadeIn = Math.min(w, c.fadeIn * pxPerSec);
         const fadeOut = Math.min(w, c.fadeOut * pxPerSec);
+        const typeHidden = (hiddenTypes ?? []).includes(c.effect);
         return (
           <div
             key={c.id}
             role="option"
             aria-selected={sel}
-            aria-label={`${c.name}${c.enabled ? "" : " (muted)"}, ${effectDef(c.effect).name}, ${effectDef(c.effect).target === "stage" ? "whole stage" : `${c.parts.length} ${c.parts.length === 1 ? "part" : "parts"}`}`}
+            aria-label={`${c.name}${c.enabled ? "" : " (muted)"}${typeHidden ? " (hidden)" : ""}, ${effectDef(c.effect).name}, ${effectDef(c.effect).target === "stage" ? "whole stage" : `${c.parts.length} ${c.parts.length === 1 ? "part" : "parts"}`}`}
             title={`${c.name} · bar ${c.start.bar} beat ${c.start.beat} to bar ${c.end.bar} beat ${c.end.beat}`}
             onPointerDown={(e) => onClipDown(e, c)}
             className={cx(
               "absolute flex cursor-grab items-center overflow-hidden rounded-[4px] border bg-stage text-[10.5px] font-semibold text-stage-text active:cursor-grabbing",
               sel ? "border-brass ring-1 ring-brass" : "border-stage-line",
-              !c.enabled && "opacity-45",
+              (!c.enabled || typeHidden) && "opacity-45",
             )}
             style={{
               left: x,

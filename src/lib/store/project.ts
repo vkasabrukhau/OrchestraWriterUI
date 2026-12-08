@@ -6,7 +6,7 @@ import { create } from "zustand";
 import type { InfoMap } from "@/shared/info-map";
 import { emptyMotifMap, type MotifMap } from "@/shared/motifs";
 import { DEFAULT_MOTIF_EFFECTS, type MotifEffects } from "@/shared/motif-effects";
-import { pruneClipParts, type EffectClip, type MotifMode } from "@/shared/effect-clips";
+import { pruneClipParts, withEffectHidden, type EffectClip, type EffectType, type MotifMode } from "@/shared/effect-clips";
 import type { DisplayLayout, DisplaySettings, PartPosition } from "@/shared/project-file";
 import type { ArrangementPresetId } from "@/shared/arrangement";
 import { DEFAULT_SECTION_COLORS, type Section } from "@/shared/sections";
@@ -161,6 +161,8 @@ interface ProjectState {
   setReducedMotion: (v: boolean) => void;
   /** motif progress rings on the stage (ADR 0035) */
   setShowMotifs: (v: boolean) => void;
+  /** hide or show one effect type on the stage (ADR 0040) */
+  setEffectHidden: (type: EffectType, hidden: boolean) => void;
   /** change how motifs look on the stage (ring, beam, particles); one undo step, autosaved with display */
   setMotifEffects: (fn: (effects: MotifEffects) => MotifEffects) => void;
   /** kept motifs wherever they play, or only inside effect clips (ADR 0036) */
@@ -965,6 +967,13 @@ export const useProject = create<ProjectState>((set, get) => {
     setLabelMode: (labelMode) => editDisplay((s) => (s.display ? { ...s.display, labelMode } : null)),
     setReducedMotion: (reducedMotion) => editDisplay((s) => (s.display ? { ...s.display, reducedMotion } : null)),
     setShowMotifs: (showMotifs) => editDisplay((s) => (s.display ? { ...s.display, showMotifs } : null)),
+    setEffectHidden: (type, hidden) =>
+      editDisplay((s) => {
+        if (!s.display) return null;
+        const { hiddenEffects: _old, ...rest } = s.display;
+        const hiddenEffects = withEffectHidden(_old, type, hidden);
+        return hiddenEffects ? { ...rest, hiddenEffects } : rest;
+      }),
     setMotifEffects: (fn) => editDisplay((s) => (s.display ? { ...s.display, motifEffects: fn(s.display.motifEffects ?? DEFAULT_MOTIF_EFFECTS) } : null)),
     setMotifMode: (motifMode) => editDisplay((s) => (s.display ? { ...s.display, motifMode } : null)),
     setEffectClips: (fn, opts) => editDisplay((s) => (s.display ? { ...s.display, effectClips: fn(s.display.effectClips ?? []) } : null), opts),

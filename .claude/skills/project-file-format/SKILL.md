@@ -23,7 +23,9 @@ the stage, `src/shared/motif-effects.ts`). Both are optional and absent means
 the defaults, so they need no version bump; the server checks `motifEffects`
 when the project is re-created. `motifMode` ("auto" | "clips") and
 `effectClips` (ADR 0036, `src/shared/effect-clips.ts`) are optional the same
-way and checked by `parseEffectClips` on the server and on open.
+way and checked by `parseEffectClips` on the server and on open. `hiddenEffects`
+(ADR 0040), a list of effect types not drawn, is optional too: strict on the
+server, and on open unknown types are dropped (`parseHiddenEffects`).
 
 Version history: 1 → 2 added `motifs` (ADR 0035; a v1 file migrates to
 `motifs: null`). On open, motif occurrences are checked against the freshly

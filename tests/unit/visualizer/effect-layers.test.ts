@@ -50,6 +50,16 @@ describe("buildEffectLayers", () => {
   });
 });
 
+describe("hidden effect types (ADR 0040)", () => {
+  it("drops clips of a hidden type and keeps the others", () => {
+    const clips = [spot("s", ["hn"]), line("l"), trail("t", ["vln"])];
+    const layers = buildEffectLayers(infoMap, { ...display(clips), hiddenEffects: ["spotlight"] });
+    expect(layers.spotlights).toEqual([]);
+    expect(layers.rhythm.length).toBeGreaterThan(0);
+    expect(layers.trails.length).toBeGreaterThan(0);
+  });
+});
+
 describe("spotlight", () => {
   it("opens a hole at each chosen part and follows the clip envelope", () => {
     const layers = layersOf([spot("s", ["hn", "vln"], { darkness: 0.6, fadeIn: 2 })]);

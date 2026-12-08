@@ -3,7 +3,7 @@ import type { InfoMap } from "@/shared/info-map";
 import { PROJECT_FILE_VERSION, type AudioSource, type DisplaySettings, type ProjectFile } from "@/shared/project-file";
 import type { SyncState } from "@/shared/sync";
 import { MotifShapeError, parseMotifMap, type MotifMap } from "@/shared/motifs";
-import { EffectClipsShapeError, parseEffectClips, parseMotifMode } from "@/shared/effect-clips";
+import { EffectClipsShapeError, parseEffectClips, parseHiddenEffects, parseMotifMode } from "@/shared/effect-clips";
 import { sanitizeDisplayExtras } from "@/shared/display";
 
 /**
@@ -258,6 +258,8 @@ function assertProjectShape(json: Json): ProjectFile {
     const d = display as Json;
     if (d.motifMode !== undefined) d.motifMode = parseMotifMode(d.motifMode);
     if (d.effectClips !== undefined) d.effectClips = parseEffectClips(d.effectClips);
+    // a hidden-effects list from a newer or hand-edited file keeps the types it knows
+    if (d.hiddenEffects !== undefined) d.hiddenEffects = parseHiddenEffects(d.hiddenEffects, { lenient: true });
   } catch (err) {
     if (err instanceof EffectClipsShapeError) fail(`the effect clips are invalid (${err.message})`);
     throw err;

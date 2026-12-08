@@ -43,6 +43,7 @@ import { barNumber } from "@/components/music/bars";
 import { EditorButton, FieldBox, PropLabel, PropSection, bareInput } from "@/components/editor/parts";
 import { EffectLibrary } from "./EffectLibrary";
 import { EffectIcon } from "@/components/effects/EffectIcon";
+import { EffectVisibility } from "@/components/effects/EffectVisibility";
 import { effectDef } from "@/lib/effects/registry";
 import { PitchTrailSettings, RhythmLineSettings, SpotlightSettings } from "./ClipTypeSettings";
 
@@ -62,6 +63,7 @@ export function EffectsOverview({ infoMap }: { infoMap: InfoMap }) {
   const index = useMemo(() => buildClipRingIndex(infoMap, clips), [infoMap, clips]);
   if (!display) return null;
   const mode = display.motifMode ?? "auto";
+  const hiddenTypes = display.hiddenEffects ?? [];
 
   return (
     <div role="group" aria-label="Effects">
@@ -92,6 +94,15 @@ export function EffectsOverview({ infoMap }: { infoMap: InfoMap }) {
         </p>
       </PropSection>
 
+      <PropSection title="Show on the stage" labelledBy="effects-shown-title">
+        <EffectVisibility size="sm" />
+        <p className="text-[10.5px] leading-relaxed text-ink-3">
+          {display.showMotifs === false
+            ? "All effects are off (Show motifs, in the Motifs section)."
+            : "A hidden effect keeps its clips but isn’t drawn on the stage, in Preview or in the video."}
+        </p>
+      </PropSection>
+
       <PropSection
         title="Clips"
         detail={clips.length > 0 ? `${clips.length}` : undefined}
@@ -104,13 +115,14 @@ export function EffectsOverview({ infoMap }: { infoMap: InfoMap }) {
             {[...clips].reverse().map((c) => {
               const look = index.styles.get(c.id);
               const sel = c.id === selectedId;
+              const typeHidden = hiddenTypes.includes(c.effect);
               return (
                 <li key={c.id}>
                   <button
                     type="button"
                     onClick={() => useClipUi.getState().select(sel ? null : c.id)}
                     aria-pressed={sel}
-                    className={cx("flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-1.5 py-1.5 text-left hover:bg-paper-3", sel && "bg-paper-2 ring-1 ring-line-strong", !c.enabled && "opacity-55")}
+                    className={cx("flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-1.5 py-1.5 text-left hover:bg-paper-3", sel && "bg-paper-2 ring-1 ring-line-strong", (!c.enabled || typeHidden) && "opacity-55")}
                   >
                     <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] bg-stage" aria-hidden>
                       {c.effect !== "note-rings" ? <EffectIcon type={c.effect} size={18} /> : look ? <MotifGlyph preset={look.preset} color={look.color} size={12} /> : null}
@@ -119,6 +131,7 @@ export function EffectsOverview({ infoMap }: { infoMap: InfoMap }) {
                       <span className="block truncate text-[12px] font-semibold text-ink">
                         {c.name}
                         {!c.enabled && <span className="ml-1.5 text-[10px] font-medium text-ink-3">Muted</span>}
+                        {typeHidden && <span className="ml-1.5 text-[10px] font-medium text-ink-3">Hidden</span>}
                       </span>
                       <span className="tnum block truncate text-[10.5px] text-ink-3">
                         {posText(infoMap, c.start)} → {posText(infoMap, c.end)} · {effectDef(c.effect).name} · {effectDef(c.effect).target === "stage" ? "whole stage" : `${c.parts.length} ${c.parts.length === 1 ? "part" : "parts"}`}
@@ -179,10 +192,20 @@ function ClipEditor({
     if (!pb.playing) pb.play();
   };
   const lastBar = infoMap.measures.length;
+  const typeHidden = useProject((s) => (s.display?.hiddenEffects ?? []).includes(clip.effect));
+  const effectName = effectDef(clip.effect).name;
 
   return (
     <div role="group" aria-label={`${clip.name} settings`}>
-      <PropSection title={clip.name} detail={clip.enabled ? undefined : "Muted"} labelledBy="clip-title">
+      <PropSection title={clip.name} detail={!clip.enabled ? "Muted" : typeHidden ? "Hidden" : undefined} labelledBy="clip-title">
+        {typeHidden && (
+          <p className="rounded-[var(--radius-sm)] bg-paper-3 px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-2">
+            Every {effectName.toLowerCase()} is hidden on the stage.{" "}
+            <button type="button" className="font-semibold text-brass-3 hover:underline" onClick={() => useProject.getState().setEffectHidden(clip.effect, false)}>
+              Show {effectName.toLowerCase()}
+            </button>
+          </p>
+        )}
         <NameField clip={clip} />
         <Toggle size="sm" label="Show this clip" description="Off mutes the clip without deleting it." checked={clip.enabled} onChange={(enabled) => edit((c) => ({ ...c, enabled }))} />
         <div className="grid grid-cols-2 gap-2">

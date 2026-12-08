@@ -1,5 +1,5 @@
 import type { InfoMap } from "./info-map";
-import type { EffectClip, MotifMode } from "./effect-clips";
+import type { EffectClip, EffectType, MotifMode } from "./effect-clips";
 import type { MotifEffects } from "./motif-effects";
 import type { MotifMap } from "./motifs";
 import type { Section } from "./sections";
@@ -31,6 +31,8 @@ export interface DisplaySettings {
   glowScale: number;
   /** draw motif progress rings on the stage (ADR 0035); absent = on */
   showMotifs?: boolean;
+  /** effect types not drawn on the stage, though their clips stay (ADR 0040); absent = none hidden */
+  hiddenEffects?: EffectType[];
   /** how motifs look on the stage: ring, beam and particles (ADR 0035); absent = DEFAULT_MOTIF_EFFECTS */
   motifEffects?: MotifEffects;
   /** auto: kept motifs wherever they play; clips: the effect only inside effect clips (ADR 0036); absent = auto */

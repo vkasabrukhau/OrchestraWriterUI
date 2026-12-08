@@ -4,6 +4,8 @@ import { membersColor } from "@/lib/visualizer/scene";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Maximize2, Music2, SlidersHorizontal, Users, Waves } from "lucide-react";
+import { EFFECT_TYPES, type EffectType } from "@/shared/effect-clips";
+import { EffectVisibility } from "@/components/effects/EffectVisibility";
 import { DYNAMIC_INDEX, type Dynamic } from "@/shared/dynamics";
 import { SECTION_ORDER } from "@/shared/sections";
 import type { DisplaySettings } from "@/shared/project-file";
@@ -53,6 +55,9 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
   const hasClips = useProject((s) => (s.display?.effectClips ?? []).some((c) => c.enabled && c.parts.length > 0));
   // the toggle covers whatever drives the effect: kept motifs, or effect clips (ADR 0036)
   const hasKeptMotifs = clipMode ? hasClips : (motifs?.motifs.some((m) => m.status === "accepted") ?? false);
+  // one switch per effect type the project draws (ADR 0040): the clip types in clips mode, note rings for kept motifs
+  const clipTypes = useProject((s) => (s.display?.effectClips ?? []).filter((c) => c.enabled && c.parts.length > 0).map((c) => c.effect).join(","));
+  const usedTypes = useMemo(() => (clipMode ? EFFECT_TYPES.filter((t) => clipTypes.split(",").includes(t)) : (["note-rings"] as EffectType[])), [clipMode, clipTypes]);
   const { clock, measureAt, seekMeasure, toScore, hasRecording, aligned } = useProjectTiming();
   const peaks = useWaveform({ peaks: storePeaks, infoMap });
   const sources = useGlowSources(infoMap);
@@ -241,6 +246,7 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
             <Toggle label="Show part labels" checked={display.showLabels} onChange={setShowLabels} />
             <Toggle label="Reduced motion" checked={display.reducedMotion} onChange={setReducedMotion} />
             {hasKeptMotifs && <Toggle label="Show motifs" checked={display.showMotifs !== false} onChange={setShowMotifs} />}
+            {hasKeptMotifs && display.showMotifs !== false && usedTypes.length > 1 && <EffectVisibility types={usedTypes} className="pl-3" />}
           </div>
         </aside>
       </div>

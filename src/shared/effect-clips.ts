@@ -41,6 +41,12 @@ export function cleanRecentEffects(list: readonly unknown[]): EffectType[] {
   return out;
 }
 
+/** `hiddenEffects` with `type` hidden or shown: effect order, no repeats; undefined when none is hidden. */
+export function withEffectHidden(list: readonly EffectType[] | undefined, type: EffectType, hidden: boolean): EffectType[] | undefined {
+  const next = EFFECT_TYPES.filter((t) => (t === type ? hidden : (list ?? []).includes(t)));
+  return next.length > 0 ? next : undefined;
+}
+
 export const MOTIF_MODES = ["auto", "clips"] as const;
 /** auto: every kept motif wherever it plays (ADR 0035); clips: only inside effect clips */
 export type MotifMode = (typeof MOTIF_MODES)[number];
@@ -416,6 +422,24 @@ export function parseEffectClips(value: unknown): EffectClip[] {
     ids.add(c.id);
   }
   return clips;
+}
+
+/**
+ * `display.hiddenEffects`: a list of effect types. Strict (server, autosave)
+ * throws on anything else; lenient (`.ovproj` import) drops unknown entries.
+ * Repeats are dropped and the list is kept in effect order either way.
+ */
+export function parseHiddenEffects(value: unknown, opts: { lenient?: boolean } = {}): EffectType[] {
+  if (!Array.isArray(value)) {
+    if (opts.lenient) return [];
+    throw new EffectClipsShapeError("hiddenEffects must be a list of effect types");
+  }
+  for (const v of value) {
+    if (!opts.lenient && (typeof v !== "string" || !(EFFECT_TYPES as readonly string[]).includes(v))) {
+      throw new EffectClipsShapeError(`hiddenEffects entries must be one of ${EFFECT_TYPES.join(", ")}`);
+    }
+  }
+  return EFFECT_TYPES.filter((t) => value.includes(t));
 }
 
 export function parseMotifMode(value: unknown): MotifMode {

@@ -129,8 +129,10 @@ export function stackEdges(items: Array<{ edge: ClipEdge; keys: string[] }>): Ar
 const withYield = (edge: ClipEdge, yieldTo: ClipEdge[] | undefined): ClipEnvelope => (yieldTo && yieldTo.length > 0 ? { ...edge, yieldTo } : edge);
 
 /** Everything the stage needs to draw the spotlight, rhythm line and pitch trail clips. */
-export function buildEffectLayers(infoMap: InfoMap, display: Pick<DisplaySettings, "motifMode" | "effectClips" | "visibleParts" | "sections">): EffectLayers {
-  const clips = display.motifMode === "clips" ? (display.effectClips ?? []) : [];
+export function buildEffectLayers(infoMap: InfoMap, display: Pick<DisplaySettings, "motifMode" | "effectClips" | "visibleParts" | "sections" | "hiddenEffects">): EffectLayers {
+  // clips of a hidden type (ADR 0040) are dropped before stacking, so they don't make others yield
+  const hiddenTypes = display.hiddenEffects ?? [];
+  const clips = display.motifMode === "clips" ? (display.effectClips ?? []).filter((c) => !hiddenTypes.includes(c.effect)) : [];
   if (clips.length === 0) return EMPTY_EFFECT_LAYERS;
   const live = (c: EffectClip) => {
     const span = clipSpan(infoMap, c);

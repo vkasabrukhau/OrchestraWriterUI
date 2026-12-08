@@ -178,8 +178,8 @@ export function Stage({
 
   // rings and particle events for kept motifs or effect clips; rebuilt when they or their look change, not on every display edit
   const motifFx = useMemo(
-    () => (motifEffects ? buildEffectFx(infoMap, { motifMode: display.motifMode, effectClips: display.effectClips, motifEffects: display.motifEffects }, motifs) : null),
-    [infoMap, motifs, motifEffects, display.motifMode, display.effectClips, display.motifEffects],
+    () => (motifEffects ? buildEffectFx(infoMap, { motifMode: display.motifMode, effectClips: display.effectClips, motifEffects: display.motifEffects, hiddenEffects: display.hiddenEffects }, motifs) : null),
+    [infoMap, motifs, motifEffects, display.motifMode, display.effectClips, display.motifEffects, display.hiddenEffects],
   );
   const motifFxRef = useRef(motifFx);
   useEffect(() => {
@@ -190,9 +190,9 @@ export function Stage({
   const effectLayers = useMemo(
     () =>
       motifEffects
-        ? buildEffectLayers(infoMap, { motifMode: display.motifMode, effectClips: display.effectClips, visibleParts: display.visibleParts, sections: display.sections })
+        ? buildEffectLayers(infoMap, { motifMode: display.motifMode, effectClips: display.effectClips, visibleParts: display.visibleParts, sections: display.sections, hiddenEffects: display.hiddenEffects })
         : EMPTY_EFFECT_LAYERS,
-    [infoMap, motifEffects, display.motifMode, display.effectClips, display.visibleParts, display.sections],
+    [infoMap, motifEffects, display.motifMode, display.effectClips, display.visibleParts, display.sections, display.hiddenEffects],
   );
   const effectLayersRef = useRef(effectLayers);
   useEffect(() => {

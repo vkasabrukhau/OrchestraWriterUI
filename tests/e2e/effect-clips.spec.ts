@@ -58,6 +58,23 @@ test("draws an effect clip, picks its parts and look, and saves it", async ({ pa
     await expect(page.getByRole("listbox", { name: /Effect clips/ }).getByRole("option", { name: /Opening glow/ })).toBeVisible();
   });
 
+  await test.step("hiding note rings keeps the clip, marks it hidden, and is saved (ADR 0040)", async () => {
+    await page.locator("body").click({ position: { x: 1, y: 1 } });
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#editor-panel-title")).toHaveText("Display");
+    await openDisplaySection(page, "effects");
+    const show = editorPanel(page).getByRole("switch", { name: "Show note rings" });
+    await expect(show).toBeChecked();
+    await show.click();
+    await expect(show).not.toBeChecked();
+    await expect(page.getByRole("listbox", { name: /Effect clips/ }).getByRole("option", { name: /Opening glow \(hidden\)/ })).toBeVisible();
+    await expect
+      .poll(async () => (await (await page.request.get(`/api/projects/${project.id}`)).json()).project.display?.hiddenEffects ?? null, { timeout: 10_000 })
+      .toEqual(["note-rings"]);
+    await show.click();
+    await expect(page.getByRole("listbox", { name: /Effect clips/ }).getByRole("option", { name: /Opening glow \(hidden\)/ })).toHaveCount(0);
+  });
+
   await test.step("Delete removes the selected clip", async () => {
     const option = page.getByRole("listbox", { name: /Effect clips/ }).getByRole("option", { name: /Opening glow/ });
     await option.click();
