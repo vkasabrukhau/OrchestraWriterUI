@@ -182,9 +182,9 @@ test("Customize: setup, then the Viewer, Editor panel and Timeline", async ({ pa
     await expect.poll(() => canvas.evaluate((c: HTMLCanvasElement) => c.width)).toBe(full);
   });
 
-  await test.step("the panels resize and toggle; sizes are remembered", async () => {
+  await test.step("dock: lines resize panels and columns, and sizes are remembered", async () => {
     const panelBox = async (id: string) => (await page.locator(`#panel-${id}`).boundingBox())!;
-    const drag = async (name: string, dx: number, dy: number) => {
+    const drag = async (name: string | RegExp, dx: number, dy: number) => {
       const h = (await page.getByRole("separator", { name }).boundingBox())!;
       const x = h.x + h.width / 2;
       const y = h.y + h.height / 2;
@@ -195,17 +195,32 @@ test("Customize: setup, then the Viewer, Editor panel and Timeline", async ({ pa
       await page.mouse.up();
     };
     const editor = (await panelBox("editor")).width;
-    await drag("Resize editor panel", -60, 0);
+    await drag(/^Resize between the Stage, .* column and Editor$/, -60, 0);
     await expect.poll(async () => (await panelBox("editor")).width).toBeCloseTo(editor + 60, -1);
-    const timeline = (await panelBox("timeline")).height;
-    await drag("Resize timeline", 0, -40);
-    await expect.poll(async () => (await panelBox("timeline")).height).toBeCloseTo(timeline + 40, -1);
+    const stage = (await panelBox("stage")).height;
+    await drag("Resize between Stage and Playback", 0, 40);
+    await expect.poll(async () => (await panelBox("stage")).height).toBeCloseTo(stage + 40, -1);
     await page.reload();
     await expect.poll(async () => (await panelBox("editor")).width).toBeCloseTo(editor + 60, -1);
-    await page.getByRole("separator", { name: "Resize editor panel" }).dblclick();
-    await page.getByRole("separator", { name: "Resize timeline" }).dblclick();
+    await expect.poll(async () => (await panelBox("stage")).height).toBeCloseTo(stage + 40, -1);
+  });
 
-    // Alt+2 hides the timeline, Alt+1 the Editor panel
+  await test.step("dock: minimize, maximize and hide; playback keeps working without its panel", async () => {
+    const timeline = page.getByRole("region", { name: "Timeline" });
+    await page.getByRole("button", { name: "Minimize Timeline" }).click();
+    await expect(timeline).toHaveCount(0);
+    await page.getByRole("button", { name: "Restore Timeline" }).first().click();
+    await expect(timeline).toBeVisible();
+
+    await page.getByRole("button", { name: "Maximize Stage" }).click();
+    await expect(page.locator("#panel-editor")).toBeHidden();
+    const full = (await page.locator("#panel-stage").boundingBox())!;
+    const dock = (await page.locator("[data-dock]").boundingBox())!;
+    expect(full.width).toBeCloseTo(dock.width, -1);
+    await page.getByRole("button", { name: "Restore the layout" }).click();
+    await expect(page.locator("#panel-editor")).toBeVisible();
+
+    // Alt+2 hides the timeline, Alt+1 the Editor panel, Alt+3 shows the score, Alt+4 hides playback
     await page.locator("body").click({ position: { x: 5, y: 5 } });
     await page.keyboard.press("Alt+2");
     await expect(page.locator("#panel-timeline")).toHaveCount(0);
@@ -215,6 +230,81 @@ test("Customize: setup, then the Viewer, Editor panel and Timeline", async ({ pa
     await expect(page.locator("#panel-editor")).toHaveCount(0);
     await page.keyboard.press("Alt+1");
     await expect(page.locator("#panel-editor")).toBeVisible();
+    await page.keyboard.press("Alt+4");
+    await expect(page.locator("#panel-playback")).toHaveCount(0);
+    // the clock and Space live with the page, not the transport
+    await page.locator("body").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("Space");
+    await expect.poll(() => page.evaluate(() => document.querySelector<HTMLElement>("[data-editor-stage]") !== null)).toBe(true);
+    await page.waitForTimeout(600);
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Alt+4");
+    await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+    await expect(page.locator("#panel-playback")).not.toContainText("0:00.000");
+  });
+
+  await test.step("dock: move a panel by its menu or by dragging; the stage is never rebuilt", async () => {
+    // mark the canvas: the same element after moves and resizes means no remount
+    await page.locator(".stage-frame canvas").first().evaluate((c) => ((c as HTMLCanvasElement & { __mark?: number }).__mark = 7));
+    await page.getByRole("button", { name: "Timeline panel options" }).click();
+    await page.getByRole("menuitem", { name: "New column on the right" }).click();
+    // a column of its own right beside the one it left: between the Stage's column and the Editor
+    const t = (await page.locator("#panel-timeline").boundingBox())!;
+    const st = (await page.locator("#panel-stage").boundingBox())!;
+    const e = (await page.locator("#panel-editor").boundingBox())!;
+    expect(t.x).toBeGreaterThan(st.x + st.width - 2);
+    expect(e.x).toBeGreaterThan(t.x + t.width - 2);
+    expect(t.y).toBeLessThan(st.y + 2);
+
+    // drag the Editor by its header to the far left
+    const header = (await page.locator("[data-dock-header=editor]").boundingBox())!;
+    const dock = (await page.locator("[data-dock]").boundingBox())!;
+    await page.mouse.move(header.x + 60, header.y + header.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(header.x + 120, header.y + 80, { steps: 4 });
+    await page.mouse.move(dock.x + 6, dock.y + dock.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(async () => (await page.locator("#panel-editor").boundingBox())!.x).toBeCloseTo(dock.x, -1);
+
+    // Esc cancels a move in progress
+    const before = (await page.locator("#panel-timeline").boundingBox())!;
+    const th = (await page.locator("[data-dock-header=timeline]").boundingBox())!;
+    await page.mouse.move(th.x + 60, th.y + th.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(dock.x + 6, dock.y + 100, { steps: 6 });
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    expect((await page.locator("#panel-timeline").boundingBox())!.x).toBeCloseTo(before.x, 0);
+
+    expect(await page.locator(".stage-frame canvas").first().evaluate((c) => (c as HTMLCanvasElement & { __mark?: number }).__mark)).toBe(7);
+    await page.reload();
+    await expect.poll(async () => (await page.locator("#panel-editor").boundingBox())!.x).toBeCloseTo(dock.x, -1);
+
+    // Reset layout puts everything back
+    await page.getByRole("button", { name: "Stage panel options" }).click();
+    await page.getByRole("menuitem", { name: "Reset layout" }).click();
+    await expect.poll(async () => (await page.locator("#panel-editor").boundingBox())!.x).toBeGreaterThan(dock.x + dock.width / 2);
+  });
+
+  await test.step("dock: the Score panel opens on demand and follows playback", async () => {
+    const score = page.locator("#panel-score");
+    await expect(score.getByText(/Page 1 of/)).toHaveCount(0);
+    await page.getByRole("button", { name: "Restore Score" }).first().click();
+    await expect(score.getByText(/Page 1 of \d+/)).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Minimize Score" }).click();
+  });
+
+  await test.step("dock: a narrow window stacks the panels, same elements", async () => {
+    await page.locator(".stage-frame canvas").first().evaluate((c) => ((c as HTMLCanvasElement & { __mark?: number }).__mark = 9));
+    const wide = page.viewportSize()!;
+    await page.setViewportSize({ width: 900, height: 900 });
+    const st = (await page.locator("#panel-stage").boundingBox())!;
+    const ed = (await page.locator("#panel-editor").boundingBox())!;
+    expect(Math.abs(st.x - ed.x)).toBeLessThan(2);
+    expect(ed.y).toBeGreaterThan(st.y);
+    await expect(page.getByRole("button", { name: "Maximize Stage" })).toHaveCount(0);
+    await page.setViewportSize(wide);
+    expect(await page.locator(".stage-frame canvas").first().evaluate((c) => (c as HTMLCanvasElement & { __mark?: number }).__mark)).toBe(9);
   });
 
   await test.step("Arrangement reopens setup from the editor; Back returns without changes", async () => {

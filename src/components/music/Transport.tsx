@@ -272,9 +272,15 @@ export function EditorTransport({
   className,
   measureLabel,
   sourceLabel,
+  standalone = true,
 }: {
   peaks: number[];
   className?: string;
+  /**
+   * false when the page mounts `PlaybackClock` and `PlaybackShortcuts` itself
+   * (Customize's dock: playback keeps running while this panel is hidden)
+   */
+  standalone?: boolean;
   /** "Bar 18 / 56" */
   measureLabel?: string;
   /** "Uploaded recording" / "Generated from score" */
@@ -296,9 +302,10 @@ export function EditorTransport({
 
   return (
     // narrow windows: the scrubber gets its own row under the buttons
-    <div className={cx("flex flex-wrap items-center gap-x-1.5 gap-y-1 px-4 py-1.5 sm:h-12 sm:flex-nowrap sm:py-0", className)}>
-      <PlaybackClock />
-      <PlaybackShortcuts />
+    <div className={cx("@container", className)}>
+    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 px-4 py-1.5 @min-[520px]:h-12 @min-[520px]:flex-nowrap @min-[520px]:py-0">
+      {standalone && <PlaybackClock />}
+      {standalone && <PlaybackShortcuts />}
       <Tooltip label="Back 5 s (⇧←) · previous note (←)">
         <button type="button" className={icon} aria-label="Back 5 seconds" onClick={() => skip(-5)}>
           <SkipBack size={14} />
@@ -326,11 +333,11 @@ export function EditorTransport({
           <Repeat size={14} />
         </button>
       </Tooltip>
-      <span className="mx-2 hidden h-5 w-px shrink-0 bg-line sm:block" aria-hidden />
+      <span className="mx-2 hidden h-5 w-px shrink-0 bg-line @min-[520px]:block" aria-hidden />
       <span className="tnum w-[4.6rem] shrink-0 text-[13px] font-semibold text-ink">{formatPrecise(time)}</span>
       <span className="tnum shrink-0 text-[11px] text-ink-3">/ {formatPrecise(duration)}</span>
-      <Waveform peaks={peaks} progress={duration ? time / duration : 0} onSeek={(f) => seek(f * duration)} height={26} className="order-last min-w-[120px] flex-1 basis-full sm:order-none sm:mx-3 sm:basis-auto" />
-      {measureLabel && <span className="tnum hidden shrink-0 text-[11.5px] text-ink-2 md:inline">{measureLabel}</span>}
+      <Waveform peaks={peaks} progress={duration ? time / duration : 0} onSeek={(f) => seek(f * duration)} height={26} className="order-last min-w-[120px] flex-1 basis-full @min-[520px]:order-none @min-[520px]:mx-3 @min-[520px]:basis-auto" />
+      {measureLabel && <span className="tnum hidden shrink-0 text-[11.5px] text-ink-2 @min-[640px]:inline">{measureLabel}</span>}
       <Tooltip label="Playback speed">
         <button
           type="button"
@@ -351,8 +358,9 @@ export function EditorTransport({
           <span className="truncate">{error ?? "Loading audio…"}</span>
         </span>
       ) : (
-        sourceLabel && <span className="hidden shrink-0 text-[11.5px] text-ink-3 lg:inline">{sourceLabel}</span>
+        sourceLabel && <span className="hidden shrink-0 text-[11.5px] text-ink-3 @min-[760px]:inline">{sourceLabel}</span>
       )}
+    </div>
     </div>
   );
 }

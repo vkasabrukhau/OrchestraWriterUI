@@ -10,8 +10,6 @@ import type { Dynamic } from "@/shared/dynamics";
  * resets when another project opens.
  */
 
-/** the Customize editor's collapsible panels (ADR 0027) */
-export type EditorPanel = "editor" | "timeline";
 export type PartFilter = "all" | "playing" | "hidden";
 export type EditorDialog = "rename" | "shortcuts" | "about" | "goto" | null;
 
@@ -19,7 +17,6 @@ interface EditorState {
   /** the project this state belongs to */
   projectId: string | null;
   selectedId: string | null;
-  panels: Record<EditorPanel, boolean>;
   /** select only, no dragging on the stage */
   locked: boolean;
   showSeating: boolean;
@@ -38,7 +35,6 @@ interface EditorState {
   /** forget everything when the editor opens another project */
   bind: (projectId: string) => void;
   select: (id: string | null) => void;
-  togglePanel: (panel: EditorPanel) => void;
   setLocked: (v: boolean) => void;
   setShowSeating: (v: boolean) => void;
   setShowLegend: (v: boolean) => void;
@@ -51,7 +47,6 @@ interface EditorState {
 
 const initial = {
   selectedId: null,
-  panels: { editor: true, timeline: true },
   locked: false,
   showSeating: true,
   showLegend: true,
@@ -67,10 +62,9 @@ export const useEditor = create<EditorState>((set, get) => ({
   ...initial,
   bind: (projectId) => {
     if (get().projectId === projectId) return;
-    set({ projectId, ...initial, panels: get().panels });
+    set({ projectId, ...initial });
   },
   select: (selectedId) => set({ selectedId }),
-  togglePanel: (panel) => set((s) => ({ panels: { ...s.panels, [panel]: !s.panels[panel] } })),
   setLocked: (locked) => set({ locked }),
   setShowSeating: (showSeating) => set({ showSeating }),
   setShowLegend: (showLegend) => set({ showLegend }),

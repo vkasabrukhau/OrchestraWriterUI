@@ -528,6 +528,12 @@ html.resizing-col * {
   cursor: col-resize !important;
   user-select: none !important;
 }
+/* moving a Customize panel by its header (ADR 0031) */
+html.dock-moving,
+html.dock-moving * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
 html.resizing-row,
 html.resizing-row * {
   cursor: row-resize !important;

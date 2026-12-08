@@ -46,7 +46,7 @@ function Harness() {
     selectedHasColor: false,
     soloed: null,
     allVisible: true,
-    panels: { editor: true, timeline: true },
+    panels: { editor: true, timeline: true, score: true, playback: true },
     showLabels: true,
     labelMode: "sections",
     showSeating: true,

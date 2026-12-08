@@ -24,18 +24,15 @@ const SCALE_LABEL: Record<RenderScale, string> = { 1: "Full", 0.5: "½", 0.25: "
 
 /**
  * The Viewer (ADR 0027), like Premiere's program monitor: the visualization
- * at 16:9, click a part to select it and drag to move it, a render scale for
- * speed while editing, and the transport underneath.
+ * at 16:9 in whatever box its panel has, click a part to select it and drag
+ * to move it, and a render scale for speed while editing. The transport is
+ * its own panel (`PlaybackPanel`).
  */
-export function Viewer({ infoMap, display, hasRecording }: { infoMap: InfoMap; display: DisplaySettings; hasRecording: boolean }) {
+export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: DisplaySettings }) {
   const onFrame = usePartActivity((s) => s.set);
   const { setPosition, beginGesture, endGesture } = useProject.getState();
-  const storePeaks = useProject((s) => s.peaks);
   const playing = usePlayback((s) => s.playing);
-  const { clock, measureAt } = useProjectTiming();
-  // re-render on bar changes only, not every frame
-  const bar = usePlayback((s) => measureAt(s.time));
-  const peaks = useWaveform({ peaks: storePeaks, infoMap });
+  const { clock } = useProjectTiming();
   const sources = useGlowSources(infoMap);
   const selectedId = useEditor((s) => s.selectedId);
   const locked = useEditor((s) => s.locked);
@@ -173,8 +170,8 @@ export function Viewer({ infoMap, display, hasRecording }: { infoMap: InfoMap; d
           </ToolButton>
         </div>
         {/* side by side and in full screen the 16:9 stage fits the space left over */}
-        <div className="grid min-h-0 flex-1 place-items-center p-3 lg:[container-type:size] [:fullscreen>&]:[container-type:size]">
-          <div ref={stageBoxRef} className="relative w-full lg:w-[min(100cqw,calc(100cqh*16/9))] [:fullscreen_&]:w-[min(100cqw,calc(100cqh*16/9))]">
+        <div className="grid min-h-0 flex-1 place-items-center p-2 [container-type:size]">
+          <div ref={stageBoxRef} className="relative w-[min(100cqw,calc(100cqh*16/9))]">
             <Stage
               infoMap={infoMap}
               display={display}
@@ -230,12 +227,29 @@ export function Viewer({ infoMap, display, hasRecording }: { infoMap: InfoMap; d
           </div>
         </div>
       </div>
+    </section>
+  );
+}
+
+/**
+ * The Playback panel (ADR 0031): the transport on its own, so it can be
+ * moved, minimized or hidden. The page mounts the playback clock and keys,
+ * so playback keeps going whatever happens to this panel.
+ */
+export function PlaybackPanel({ infoMap, hasRecording }: { infoMap: InfoMap; hasRecording: boolean }) {
+  const storePeaks = useProject((s) => s.peaks);
+  const { measureAt } = useProjectTiming();
+  // re-render on bar changes only, not every frame
+  const bar = usePlayback((s) => measureAt(s.time));
+  const peaks = useWaveform({ peaks: storePeaks, infoMap });
+  return (
+    <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden">
       <EditorTransport
         peaks={peaks}
-        className="shrink-0 border-t border-line"
+        standalone={false}
         measureLabel={`Bar ${barNumber(infoMap, bar)} / ${infoMap.measures.length}`}
         sourceLabel={hasRecording ? "Uploaded recording" : "Generated from score"}
       />
-    </section>
+    </div>
   );
 }

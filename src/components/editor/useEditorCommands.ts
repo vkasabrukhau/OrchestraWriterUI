@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { buildCommands, clampPosition, matchesShortcut, NUDGE_STEP, type Commands } from "@/lib/editor/commands";
 import { useEditor } from "@/lib/store/editor";
+import { useEditorLayout } from "@/lib/store/editor-layout";
 import { useProject } from "@/lib/store/project";
 import { usePlayback } from "@/lib/store/playback";
 import { usePreferences } from "@/lib/store/preferences";
@@ -19,7 +20,7 @@ export function useEditorCommands(projectId: string): Commands {
   const display = useProject((s) => s.display);
   const partCount = useProject((s) => s.infoMap?.instruments.length ?? 0);
   const selectedId = useEditor((s) => s.selectedId);
-  const panels = useEditor((s) => s.panels);
+  const hidden = useEditorLayout((s) => s.dock.hidden);
   const showSeating = useEditor((s) => s.showSeating);
   const showLegend = useEditor((s) => s.showLegend);
   const locked = useEditor((s) => s.locked);
@@ -45,7 +46,7 @@ export function useEditorCommands(projectId: string): Commands {
       selectedHasColor: sel ? Boolean(display?.colors[sel]) : false,
       soloed: visible.length === 1 ? visible[0] : null,
       allVisible: visible.length >= partCount,
-      panels,
+      panels: { editor: !hidden.includes("editor"), timeline: !hidden.includes("timeline"), score: !hidden.includes("score"), playback: !hidden.includes("playback") },
       showLabels: display?.showLabels ?? true,
       labelMode: display?.labelMode ?? "sections",
       showSeating,
@@ -76,7 +77,8 @@ export function useEditorCommands(projectId: string): Commands {
         resetPart: p.resetPart,
         resetPositions: p.resetPositions,
         resetColors: p.resetColors,
-        togglePanel: editor.togglePanel,
+        togglePanel: (id) => useEditorLayout.getState().togglePanel(id),
+        resetLayout: () => useEditorLayout.getState().resetLayout(),
         setShowLabels: p.setShowLabels,
         setLabelMode: p.setLabelMode,
         setShowSeating: editor.setShowSeating,
@@ -108,7 +110,7 @@ export function useEditorCommands(projectId: string): Commands {
         },
       },
     });
-  }, [router, projectId, ready, dirty, canUndo, canRedo, display, partCount, selectedId, panels, showSeating, showLegend, locked, playing, loop, muted, rate, theme]);
+  }, [router, projectId, ready, dirty, canUndo, canRedo, display, partCount, selectedId, hidden, showSeating, showLegend, locked, playing, loop, muted, rate, theme]);
 }
 
 function isTyping(el: Element | null): boolean {

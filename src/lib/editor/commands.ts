@@ -45,6 +45,9 @@ export type CommandId =
   | "edit.addTransform"
   | "view.editorPanel"
   | "view.timeline"
+  | "view.score"
+  | "view.playback"
+  | "view.resetLayout"
   | "view.labels"
   | "view.labelSections"
   | "view.labelParts"
@@ -85,7 +88,8 @@ export interface CommandContext {
   selectedHasColor: boolean;
   soloed: string | null;
   allVisible: boolean;
-  panels: { editor: boolean; timeline: boolean };
+  /** which dock panels are shown (ADR 0031); the Stage always is */
+  panels: { editor: boolean; timeline: boolean; score: boolean; playback: boolean };
   showLabels: boolean;
   labelMode: "sections" | "parts";
   showSeating: boolean;
@@ -108,7 +112,8 @@ export interface CommandContext {
     resetPart: (id: string) => void;
     resetPositions: () => void;
     resetColors: () => void;
-    togglePanel: (p: "editor" | "timeline") => void;
+    togglePanel: (p: "editor" | "timeline" | "score" | "playback") => void;
+    resetLayout: () => void;
     setShowLabels: (v: boolean) => void;
     setLabelMode: (m: "sections" | "parts") => void;
     setShowSeating: (v: boolean) => void;
@@ -161,6 +166,9 @@ export function buildCommands(c: CommandContext): Commands {
 
     cmd("view.editorPanel", "Editor panel", () => a.togglePanel("editor"), { checked: c.panels.editor, shortcut: { key: "1", alt: true } }),
     cmd("view.timeline", "Timeline", () => a.togglePanel("timeline"), { checked: c.panels.timeline, shortcut: { key: "2", alt: true } }),
+    cmd("view.score", "Score", () => a.togglePanel("score"), { checked: c.panels.score, shortcut: { key: "3", alt: true } }),
+    cmd("view.playback", "Playback", () => a.togglePanel("playback"), { checked: c.panels.playback, shortcut: { key: "4", alt: true } }),
+    cmd("view.resetLayout", "Reset layout", a.resetLayout),
     cmd("view.labels", "Part labels", () => a.setShowLabels(!c.showLabels), { checked: c.showLabels, enabled: c.ready }),
     cmd("view.labelSections", "Label by section", () => a.setLabelMode("sections"), { checked: c.labelMode === "sections", enabled: c.ready && c.showLabels }),
     cmd("view.labelParts", "Label every part", () => a.setLabelMode("parts"), { checked: c.labelMode === "parts", enabled: c.ready && c.showLabels }),

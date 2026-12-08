@@ -125,6 +125,9 @@ function ViewItems({ commands: k }: { commands: Commands }) {
     <>
       <Check c={k["view.editorPanel"]} />
       <Check c={k["view.timeline"]} />
+      <Check c={k["view.score"]} />
+      <Check c={k["view.playback"]} />
+      <Item c={k["view.resetLayout"]} />
       <MenubarSeparator />
       <Check c={k["view.labels"]} />
       <MenubarSub label="Label by" disabled={!k["view.labelSections"].enabled}>

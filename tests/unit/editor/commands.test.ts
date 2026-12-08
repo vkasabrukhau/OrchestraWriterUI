@@ -13,7 +13,7 @@ function ctx(over: Partial<CommandContext> = {}): CommandContext {
     selectedHasColor: false,
     soloed: null,
     allVisible: true,
-    panels: { editor: true, timeline: false },
+    panels: { editor: true, timeline: false, score: false, playback: true },
     showLabels: true,
     labelMode: "sections",
     showSeating: true,

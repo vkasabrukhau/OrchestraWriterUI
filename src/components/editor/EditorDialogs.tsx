@@ -127,7 +127,7 @@ const SHORTCUT_GROUPS: Array<{ title: string; ids: CommandId[] }> = [
   { title: "File", ids: ["file.save", "file.export", "file.open"] },
   { title: "Edit", ids: ["edit.undo", "edit.redo", "edit.deselect"] },
   { title: "Parts", ids: ["parts.toggleVisible", "parts.solo"] },
-  { title: "View", ids: ["view.editorPanel", "view.timeline", "view.lock", "view.fullscreen"] },
+  { title: "View", ids: ["view.editorPanel", "view.timeline", "view.score", "view.playback", "view.lock", "view.fullscreen"] },
   { title: "Playback", ids: ["play.toggle", "play.start", "play.back", "play.forward", "play.goto", "play.mute"] },
 ];
 
