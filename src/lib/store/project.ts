@@ -1,5 +1,7 @@
 "use client";
 
+import { DEFAULT_MOVEMENT, MAX_GROUPS, MAX_TRANSFORMS, flatRule, resolveGroups, type ColorRule, type Movement, type Transform } from "@/shared/display";
+import { nextGroupColor } from "@/lib/editor/group-colors";
 import { create } from "zustand";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplayLayout, DisplaySettings, PartPosition } from "@/shared/project-file";
@@ -102,6 +104,18 @@ interface ProjectState {
   setPosition: (id: string, pos: PartPosition, opts?: EditOptions) => void;
   resetPositions: () => void;
   resetColors: () => void;
+  /** color groups (ADR 0030): returns the new group's id */
+  createGroup: (name: string, partIds: string[]) => string | null;
+  renameGroup: (id: string, name: string) => void;
+  deleteGroup: (id: string) => void;
+  setGroupRule: (id: string, rule: ColorRule, opts?: EditOptions) => void;
+  /** move parts into a group (they leave their old one) */
+  moveToGroup: (partIds: string[], groupId: string) => void;
+  setMovement: (patch: Partial<Movement>, opts?: EditOptions) => void;
+  /** transforms (ADR 0030), score seconds: returns the new clip's id */
+  addTransform: (start: number, end: number) => string | null;
+  updateTransform: (id: string, patch: Partial<Omit<Transform, "id">>, opts?: EditOptions) => void;
+  removeTransform: (id: string) => void;
   setShowLabels: (v: boolean) => void;
   setLabelMode: (m: DisplaySettings["labelMode"]) => void;
   setReducedMotion: (v: boolean) => void;
@@ -575,7 +589,13 @@ export const useProject = create<ProjectState>((set, get) => {
       }, opts),
 
     setSectionColor: (section, color, opts) =>
-      editDisplay((s) => (s.display ? { ...s.display, sectionColors: { ...s.display.sectionColors, [section]: color } } : null), opts),
+      editDisplay((s) => {
+        if (!s.display) return null;
+        const sectionColors = { ...s.display.sectionColors, [section]: color };
+        // once groups are saved they carry the color: the section's own group follows
+        const groups = s.display.groups?.map((g) => (g.section === section ? { ...g, rule: { ...g.rule, hue: { ...g.rule.hue, base: color } } } : g));
+        return { ...s.display, sectionColors, ...(groups ? { groups } : {}) };
+      }, opts),
 
     setPartSection: (id, section) => editDisplay((s) => (s.display ? { ...s.display, sections: { ...s.display.sections, [id]: section } } : null)),
 
@@ -584,7 +604,87 @@ export const useProject = create<ProjectState>((set, get) => {
     resetPositions: () =>
       editDisplay((s) => (s.display && s.infoMap ? { ...s.display, positions: resetSeats(s.infoMap, s.display) } : null)),
 
-    resetColors: () => editDisplay((s) => (s.display ? { ...s.display, colors: {}, sectionColors: { ...DEFAULT_SECTION_COLORS } } : null)),
+    resetColors: () =>
+      editDisplay((s) => {
+        if (!s.display) return null;
+        // back to one group per section, in the default colors
+        const { groups: _g, groupOf: _o, ...rest } = s.display;
+        void _g;
+        void _o;
+        return { ...rest, colors: {}, sectionColors: { ...DEFAULT_SECTION_COLORS } };
+      }),
+
+    createGroup: (name, partIds) => {
+      const { display, infoMap } = get();
+      if (!display || !infoMap) return null;
+      const { groups, groupOf } = resolveGroups(infoMap.instruments, display);
+      if (groups.length >= MAX_GROUPS) return null;
+      const id = `g-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const color = nextGroupColor(groups.map((g) => g.rule.hue.base));
+      const rule: ColorRule = { ...flatRule(color), hue: { base: color, by: partIds.length > 1 ? "instrument" : "none", spread: partIds.length > 1 ? 30 : 0 } };
+      const nextOf = { ...groupOf };
+      for (const p of partIds) nextOf[p] = id;
+      editDisplay((s) => (s.display ? { ...s.display, groups: [...groups, { id, name: name.trim() || `Group ${groups.length + 1}`, rule }], groupOf: nextOf } : null));
+      return id;
+    },
+
+    renameGroup: (id, name) =>
+      editDisplay((s) => {
+        if (!s.display || !s.infoMap || !name.trim()) return null;
+        const { groups, groupOf } = resolveGroups(s.infoMap.instruments, s.display);
+        return { ...s.display, groups: groups.map((g) => (g.id === id ? { ...g, name: name.trim().slice(0, 80) } : g)), groupOf };
+      }),
+
+    deleteGroup: (id) =>
+      editDisplay((s) => {
+        if (!s.display || !s.infoMap) return null;
+        const { groups, groupOf } = resolveGroups(s.infoMap.instruments, s.display);
+        const nextOf = { ...groupOf };
+        // its parts go back to their section's group (resolveGroups recreates one if needed)
+        for (const [p, g] of Object.entries(nextOf)) if (g === id) delete nextOf[p];
+        const kept = groups.filter((g) => g.id !== id);
+        const again = resolveGroups(s.infoMap.instruments, { ...s.display, groups: kept, groupOf: nextOf });
+        return { ...s.display, groups: again.groups, groupOf: again.groupOf };
+      }),
+
+    setGroupRule: (id, rule, opts) =>
+      editDisplay((s) => {
+        if (!s.display || !s.infoMap) return null;
+        const { groups, groupOf } = resolveGroups(s.infoMap.instruments, s.display);
+        return { ...s.display, groups: groups.map((g) => (g.id === id ? { ...g, rule } : g)), groupOf };
+      }, opts),
+
+    moveToGroup: (partIds, groupId) =>
+      editDisplay((s) => {
+        if (!s.display || !s.infoMap) return null;
+        const { groups, groupOf } = resolveGroups(s.infoMap.instruments, s.display);
+        if (!groups.some((g) => g.id === groupId)) return null;
+        const nextOf = { ...groupOf };
+        for (const p of partIds) nextOf[p] = groupId;
+        return { ...s.display, groups, groupOf: nextOf };
+      }),
+
+    setMovement: (patch, opts) =>
+      editDisplay((s) => (s.display ? { ...s.display, movement: { ...DEFAULT_MOVEMENT, ...(s.display.movement ?? {}), ...patch } } : null), opts),
+
+    addTransform: (start, end) => {
+      const display = get().display;
+      if (!display || (display.transforms?.length ?? 0) >= MAX_TRANSFORMS || !(end > start)) return null;
+      const id = `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const n = (display.transforms ?? []).reduce((m, t) => Math.max(m, Number(/^Transform (\d+)$/.exec(t.name)?.[1] ?? 0)), 0) + 1;
+      const clip: Transform = { id, name: `Transform ${n}`, start: Math.max(0, start), end, fadeIn: 0, fadeOut: 0, combine: "replace", targets: { kind: "all" } };
+      editDisplay((s) => (s.display ? { ...s.display, transforms: [...(s.display.transforms ?? []), clip] } : null));
+      return id;
+    },
+
+    updateTransform: (id, patch, opts) =>
+      editDisplay((s) => {
+        if (!s.display?.transforms) return null;
+        return { ...s.display, transforms: s.display.transforms.map((t) => (t.id === id ? { ...t, ...patch, id } : t)) };
+      }, opts),
+
+    removeTransform: (id) =>
+      editDisplay((s) => (s.display?.transforms ? { ...s.display, transforms: s.display.transforms.filter((t) => t.id !== id) } : null)),
 
     setShowLabels: (showLabels) => editDisplay((s) => (s.display ? { ...s.display, showLabels } : null)),
     setLabelMode: (labelMode) => editDisplay((s) => (s.display ? { ...s.display, labelMode } : null)),
