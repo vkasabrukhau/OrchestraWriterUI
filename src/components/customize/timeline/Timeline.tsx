@@ -141,7 +141,9 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
     if (id) selectClip(id);
   };
   const addAtPlayhead = () => {
-    const i = barIndex(clock());
+    // at the very end there is no bar after the playhead: use the last bar
+    const i = Math.min(bars.length - 2, barIndex(clock()));
+    if (i < 0) return;
     addClip(bars[i], bars[Math.min(bars.length - 1, i + 4)]);
   };
   // T, from the editor's shortcuts
@@ -461,17 +463,21 @@ function TransformBlock({
     );
   };
   const len = clip.end - clip.start;
+  const last = bars[bars.length - 1];
   const body = gestureDrag((dt) => {
-    const s = Math.max(0, snap(clip.start + dt));
-    const e = snap(clip.end + (s - clip.start));
-    update({ start: s, end: e > s ? e : s + len });
+    // the whole clip stays inside the piece: it stops at the last bar line
+    let s = Math.max(0, snap(Math.min(clip.start + dt, last - len)));
+    if (s >= last) s = bars[Math.max(0, bars.length - 2)];
+    let e = Math.min(last, snap(s + len));
+    if (e <= s) e = bars[Math.min(bars.length - 1, barIndex(s) + 1)];
+    update({ start: s, end: e });
   });
   const edgeL = gestureDrag((dt) => {
     const s = snap(clip.start + dt);
     if (s < clip.end) update({ start: Math.max(0, s) });
   });
   const edgeR = gestureDrag((dt) => {
-    const e = snap(clip.end + dt);
+    const e = Math.min(last, snap(clip.end + dt));
     if (e > clip.start) update({ end: e });
   });
   const shiftBars = (n: number, stretch: boolean) => {

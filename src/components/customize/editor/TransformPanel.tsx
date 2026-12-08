@@ -121,8 +121,8 @@ export function TransformContext({ infoMap, display, clip }: { infoMap: InfoMap;
             <BarSelect infoMap={infoMap} value={i1} onChange={(v) => setBars(Math.min(i0, v), v)} label="Last bar" />
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <BeatsField label="Fade in" seconds={clip.fadeIn} beat={beat} max={(clip.end - clip.start) / 2} onCommit={(fadeIn) => update({ fadeIn })} />
-            <BeatsField label="Fade out" seconds={clip.fadeOut} beat={beat} max={(clip.end - clip.start) / 2} onCommit={(fadeOut) => update({ fadeOut })} />
+            <BeatsField label="Fade in" seconds={clip.fadeIn} beat={beat} max={Math.min(600, (clip.end - clip.start) / 2)} onCommit={(fadeIn) => update({ fadeIn })} />
+            <BeatsField label="Fade out" seconds={clip.fadeOut} beat={beat} max={Math.min(600, (clip.end - clip.start) / 2)} onCommit={(fadeOut) => update({ fadeOut })} />
           </div>
           <button type="button" onClick={playPassage} className="flex h-7 items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong px-2 text-[12px] text-ink hover:bg-paper-3">
             <Play size={12} aria-hidden />

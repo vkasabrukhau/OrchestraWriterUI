@@ -34,12 +34,15 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
   const checked = useCustomizeUi((s) => s.checked);
   const selecting = checked !== null;
   const [naming, setNaming] = useState<string | null>(null);
-  const tick = (id: string, on: boolean) => {
-    const set = new Set(checked ?? []);
-    if (on) set.add(id);
-    else set.delete(id);
+  const tickMany = (ids: string[], on: boolean) => {
+    const set = new Set(useCustomizeUi.getState().checked ?? []);
+    for (const id of ids) {
+      if (on) set.add(id);
+      else set.delete(id);
+    }
     useCustomizeUi.getState().setChecked(infoMap.instruments.map((i) => i.id).filter((x) => set.has(x)));
   };
+  const tick = (id: string, on: boolean) => tickMany([id], on);
   const makeGroup = () => {
     const ids = checked ?? [];
     if (!ids.length) return;
@@ -175,7 +178,7 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
                   type="checkbox"
                   aria-label={`Tick all ${g.section}`}
                   checked={g.parts.every((p) => checked.includes(p.id))}
-                  onChange={(e) => g.parts.forEach((p) => tick(p.id, e.target.checked))}
+                  onChange={(e) => tickMany(g.parts.map((p) => p.id), e.target.checked)}
                   className="mr-1.5 h-3.5 w-3.5 accent-brass"
                 />
               ) : (

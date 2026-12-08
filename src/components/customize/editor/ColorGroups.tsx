@@ -113,11 +113,8 @@ export function GroupContext({ infoMap, display, group }: { infoMap: InfoMap; di
                 {!group.section || (display.sections[m.id] ?? m.section) !== group.section ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      // back to its section's group
-                      const back = groups.find((g) => g.section === (display.sections[m.id] ?? m.section));
-                      if (back) p.moveToGroup([m.id], back.id);
-                    }}
+                    // back to its section's group (recreated if it was deleted)
+                    onClick={() => p.ungroupParts([m.id])}
                     aria-label={`Remove ${m.name} from ${group.name}`}
                     className="grid h-4 w-4 place-items-center rounded-full text-ink-3 hover:bg-paper-3 hover:text-ink"
                   >
@@ -142,12 +139,9 @@ export function GroupContext({ infoMap, display, group }: { infoMap: InfoMap; di
             onChange={(ids) => {
               const added = ids.filter((id) => groupOf[id] !== group.id);
               if (added.length) p.moveToGroup(added, group.id);
-              // unticked parts go back to their section's group
-              for (const m of members) {
-                if (ids.includes(m.id)) continue;
-                const back = groups.find((g) => g.section === (display.sections[m.id] ?? m.section) && g.id !== group.id);
-                if (back) p.moveToGroup([m.id], back.id);
-              }
+              // unticked parts go back to their section's group, in one step
+              const removed = members.filter((m) => !ids.includes(m.id)).map((m) => m.id);
+              if (removed.length) p.ungroupParts(removed);
             }}
           />
         )}

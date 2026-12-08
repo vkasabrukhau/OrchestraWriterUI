@@ -97,7 +97,7 @@ export function EditorPanel({ infoMap, display }: { infoMap: InfoMap; display: D
             <button
               type="button"
               onClick={toGlobal}
-              title="Back to the whole display (Esc)"
+              title={selectedId ? "Back to the whole display (Esc)" : "Back to the whole display"}
               className="focus-round flex h-6.5 shrink-0 items-center gap-1 rounded-[var(--radius-sm)] px-1.5 text-[12px] text-ink-2 hover:bg-paper-3 hover:text-ink"
             >
               <ArrowLeft size={13} aria-hidden />

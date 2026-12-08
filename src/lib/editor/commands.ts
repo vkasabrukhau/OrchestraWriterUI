@@ -157,7 +157,7 @@ export function buildCommands(c: CommandContext): Commands {
     cmd("edit.resetPart", "Reset selected part", () => sel && a.resetPart(sel), { enabled: sel !== null }),
     cmd("edit.resetPositions", "Reset all positions", a.resetPositions, { enabled: c.ready }),
     cmd("edit.resetColors", "Reset all colors", a.resetColors, { enabled: c.ready }),
-    cmd("edit.addTransform", "Add transform at the playhead", () => a.addTransform?.(), { shortcut: { key: "t" }, enabled: c.ready && Boolean(a.addTransform) }),
+    cmd("edit.addTransform", "Add transform at the playhead", () => a.addTransform?.(), { shortcut: { key: "t" }, enabled: c.ready && c.panels.timeline && Boolean(a.addTransform) }),
 
     cmd("view.editorPanel", "Editor panel", () => a.togglePanel("editor"), { checked: c.panels.editor, shortcut: { key: "1", alt: true } }),
     cmd("view.timeline", "Timeline", () => a.togglePanel("timeline"), { checked: c.panels.timeline, shortcut: { key: "2", alt: true } }),
