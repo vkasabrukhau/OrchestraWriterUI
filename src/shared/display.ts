@@ -102,7 +102,16 @@ export interface Transform {
   movement?: Partial<Pick<Movement, "shake" | "together" | "pull">>;
   /** glow size multiplier, 0.3–3 */
   size?: number;
+  /** off: kept, but skipped everywhere (renderer, Preview, video); missing = on (ADR 0032) */
+  enabled?: boolean;
+  /** how much of the layer's change is mixed in, 0–1; missing = 1 */
+  opacity?: number;
+  /** the mask is everyone except `targets`; missing = false */
+  invert?: boolean;
 }
+
+/** a layer that is on and mixes in something (ADR 0032) */
+export const layerActive = (t: Pick<Transform, "enabled" | "opacity">) => t.enabled !== false && (t.opacity ?? 1) > 0;
 
 export const MAX_GROUPS = 32;
 export const MAX_TRANSFORMS = 64;
@@ -289,6 +298,19 @@ function readTransform(v: unknown, name: string): Transform {
     };
   }
   if (v.size !== undefined) out.size = num(v.size, `${name}.size`, 0.3, 3);
+  // layer fields (ADR 0032): written only when they differ from the default
+  if (v.enabled !== undefined) {
+    if (typeof v.enabled !== "boolean") fail(`${name}.enabled must be true or false`);
+    if (!v.enabled) out.enabled = false;
+  }
+  if (v.opacity !== undefined) {
+    const o = num(v.opacity, `${name}.opacity`, 0, 1);
+    if (o !== 1) out.opacity = o;
+  }
+  if (v.invert !== undefined) {
+    if (typeof v.invert !== "boolean") fail(`${name}.invert must be true or false`);
+    if (v.invert) out.invert = true;
+  }
   return out;
 }
 
@@ -317,6 +339,11 @@ export function readDisplayExtras(body: Record<string, unknown>): Pick<DisplaySe
   if (body.transforms !== undefined) {
     if (!Array.isArray(body.transforms) || body.transforms.length > MAX_TRANSFORMS) fail(`transforms must be a list of at most ${MAX_TRANSFORMS}`);
     out.transforms = body.transforms.map((t, i) => readTransform(t, `transforms[${i}]`));
+    const ids = new Set<string>();
+    out.transforms.forEach((t, i) => {
+      if (ids.has(t.id)) fail(`transforms[${i}].id is repeated`);
+      ids.add(t.id);
+    });
   }
   return out;
 }
@@ -371,7 +398,24 @@ export function parseDisplay(body: unknown): DisplaySettings {
 /** `.ovproj` import: keep the extras that read cleanly, drop the ones that don't (an old or hand-edited file still opens). */
 export function sanitizeDisplayExtras<T extends Record<string, unknown>>(display: T): T {
   const out: Record<string, unknown> = { ...display };
-  for (const key of ["groups", "groupOf", "movement", "transforms"] as const) {
+  // transforms one by one: a bad layer is dropped, not every layer
+  if (Array.isArray(out.transforms)) {
+    const ids = new Set<string>();
+    const kept = [];
+    for (const t of out.transforms.slice(0, MAX_TRANSFORMS)) {
+      try {
+        const [read] = readDisplayExtras({ transforms: [t] }).transforms ?? [];
+        if (read && !ids.has(read.id)) {
+          ids.add(read.id);
+          kept.push(read);
+        }
+      } catch {
+        // dropped
+      }
+    }
+    out.transforms = kept;
+  }
+  for (const key of ["groups", "groupOf", "movement"] as const) {
     if (out[key] === undefined) continue;
     try {
       Object.assign(out, readDisplayExtras({ [key]: out[key] }));

@@ -93,9 +93,21 @@ describe("parseDisplay", () => {
   });
 
   it("an imported file keeps the extras that read and drops the ones that don't", () => {
-    const d = sanitizeDisplayExtras({ ...base(), movement: { shake: 1, together: 1, pull: null }, transforms: [{ nonsense: true }] } as unknown as Record<string, unknown>);
+    const good = { id: "a", name: "A", start: 0, end: 1, fadeIn: 0, fadeOut: 0, combine: "add", targets: { kind: "all" }, enabled: false, opacity: 0.5, invert: true };
+    const d = sanitizeDisplayExtras({ ...base(), movement: { shake: 1, together: 1, pull: null }, transforms: [{ nonsense: true }, good, { ...good, name: "dup" }] } as unknown as Record<string, unknown>);
     expect(d.movement).toEqual({ shake: 1, together: 1, pull: null });
-    expect("transforms" in d).toBe(false);
+    // a bad layer is dropped on its own, and so is a repeated id; the good one keeps its layer fields
+    expect(d.transforms).toEqual([good]);
+  });
+
+  it("layer fields: defaults are left out, bad values and repeated ids are refused", () => {
+    const t = { id: "a", name: "A", start: 0, end: 1, fadeIn: 0, fadeOut: 0, combine: "replace", targets: { kind: "all" } };
+    const read = (x: object) => parseDisplay({ ...base(), transforms: [x] }).transforms![0];
+    expect(read({ ...t, enabled: true, opacity: 1, invert: false })).toEqual(t);
+    expect(read({ ...t, enabled: false, opacity: 0.25, invert: true })).toMatchObject({ enabled: false, opacity: 0.25, invert: true });
+    expect(() => read({ ...t, opacity: 2 })).toThrow();
+    expect(() => read({ ...t, enabled: "no" })).toThrow();
+    expect(() => parseDisplay({ ...base(), transforms: [t, t] })).toThrow(/repeated/);
   });
 });
 

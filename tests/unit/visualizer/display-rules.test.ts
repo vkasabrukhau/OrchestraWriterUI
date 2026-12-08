@@ -111,6 +111,67 @@ describe("transforms", () => {
   });
 });
 
+describe("transforms as layers (ADR 0032)", () => {
+  const red = { hue: { base: "#ff0000", by: "none" as const, spread: 0 } };
+  const blue = { hue: { base: "#0000ff", by: "none" as const, spread: 0 } };
+  const hueOf = (c: ReturnType<typeof frame>, id: string) => rgbToLch(orb(c, id).color)[2];
+  const near = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180) < 6;
+  const red0 = rgbToLch(hexToRgb01("#ff0000"))[2];
+  const blue0 = rgbToLch(hexToRgb01("#0000ff"))[2];
+  const steady = { fadeIn: 0, fadeOut: 0 };
+
+  it("the higher layer wins, whatever its start time", () => {
+    const d = defaultDisplay(infoMap);
+    // the top layer starts first: by start time it would be under; as a layer it's on top
+    const top = clip({ id: "top", start: 1, end: 9, rule: blue, ...steady });
+    const bottom = clip({ id: "bottom", start: 2, end: 8, rule: red, ...steady });
+    expect(near(hueOf(frame({ ...d, transforms: [bottom, top] }), "tpt"), blue0)).toBe(true);
+    expect(near(hueOf(frame({ ...d, transforms: [top, bottom] }), "tpt"), red0)).toBe(true);
+  });
+
+  it("a layer that is off, or at 0 %, draws exactly what no layer draws", () => {
+    const d = defaultDisplay(infoMap);
+    const none = frame(d);
+    expect(frame({ ...d, transforms: [clip({ rule: red, enabled: false })] }).frame).toEqual(none.frame);
+    expect(frame({ ...d, transforms: [clip({ rule: red, opacity: 0 })] }).frame).toEqual(none.frame);
+    // and the renderer's untouched path comes back
+    expect(displayLayer(infoMap, { ...d, transforms: [clip({ rule: red, enabled: false })] }).rules?.plain ?? true).toBe(true);
+  });
+
+  it("opacity mixes in part of the change", () => {
+    const d = defaultDisplay(infoMap);
+    const full = frame({ ...d, transforms: [clip({ size: 2, ...steady })] });
+    const half = frame({ ...d, transforms: [clip({ size: 2, opacity: 0.5, ...steady })] });
+    const none = frame(d);
+    const r = (c: ReturnType<typeof frame>) => orb(c, "tpt").radius;
+    expect(r(half)).toBeGreaterThan(r(none));
+    expect(r(half)).toBeLessThan(r(full));
+  });
+
+  it("invert touches everyone except the targets; Add stacks on the layer below", () => {
+    const d = defaultDisplay(infoMap);
+    // (blue: the brass default is itself near red)
+    const inv = frame({ ...d, transforms: [clip({ rule: blue, targets: { kind: "parts", ids: ["tpt"] }, invert: true, ...steady })] });
+    expect(near(hueOf(inv, "low"), blue0)).toBe(true);
+    expect(near(hueOf(inv, "tpt"), blue0)).toBe(false);
+    const stacked = frame({ ...d, transforms: [clip({ rule: red, ...steady }), clip({ id: "t2", combine: "add", shift: { hue: 40, saturation: 0, brightness: 0 }, ...steady })] });
+    expect(near(hueOf(stacked, "tpt"), red0)).toBe(false);
+  });
+
+  it("64 layers on 64 parts compose a frame quickly", () => {
+    const many = map(Array.from({ length: 64 }, (_, i) => inst(`p${i}`, "Strings", [note(0, 10, 40 + (i % 40))])));
+    const ev = prepareEvents(many, null);
+    const tr = new GlowTrack(ev, NEUTRAL_DRIVE);
+    const layers = Array.from({ length: 64 }, (_, i) => clip({ id: `t${i}`, start: i % 5, end: 20, combine: i % 2 ? "add" : "replace", shift: { hue: 5, saturation: 0, brightness: 0 }, rule: red }));
+    const layer = displayLayer(many, { ...defaultDisplay(many), transforms: layers });
+    composeFrame(ev, NEUTRAL_DRIVE, tr, layer, { time: 5, reducedMotion: false });
+    const t0 = performance.now();
+    for (let i = 0; i < 20; i++) composeFrame(ev, NEUTRAL_DRIVE, tr, layer, { time: 5 + i / 60, reducedMotion: false });
+    // a 60 fps frame is 16.7 ms; composing must be a small part of it
+    expect((performance.now() - t0) / 20).toBeLessThan(8);
+  });
+});
+
 describe("pull toward a point", () => {
   const point = { x: 0.5, y: 0.3, strength: 1 };
 

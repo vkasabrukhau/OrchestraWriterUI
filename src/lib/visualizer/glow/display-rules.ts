@@ -5,8 +5,10 @@
  * Order per part, per frame:
  * 1. its color group's rule (with its own color override as the base hue);
  * 2. the whole-piece movement (shake, togetherness, pull);
- * 3. the active transforms that target it, by start time then by list order,
- *    each weighted by its envelope e (fades in score seconds):
+ * 3. the transforms as layers (ADR 0032), bottom to top in list order, each
+ *    on top of the result below it. A layer touches the parts in its mask
+ *    (its targets, or everyone else when inverted), is skipped when off, and
+ *    is weighted by e = envelope (fades in score seconds) × opacity:
  *    - replace: what the clip sets is mixed in by e (color, level, size,
  *      shake, togetherness; a pull moves toward the clip's own target seat);
  *    - add: offsets on top (hue degrees, chroma and brightness change, size
@@ -19,7 +21,7 @@
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import type { Section } from "@/shared/sections";
-import { DEFAULT_MOVEMENT, PULL_MAX, brightnessIsDefault, type By, type ColorRule, type Movement, type Pull, type Target, type Transform } from "@/shared/display";
+import { DEFAULT_MOVEMENT, PULL_MAX, brightnessIsDefault, layerActive, type By, type ColorRule, type Movement, type Pull, type Target, type Transform } from "@/shared/display";
 import { groupsOf } from "../scene";
 import { dynamicLevel, hexToLch, lchToRgb, mixLch, ruleColorIsFlat, ruleColorIsStatic, ruleLch, ruleLevel, shiftLch, LEVEL_PP, type Drivers, type Lch } from "./color-rule";
 import type { Vec3 } from "./frame";
@@ -66,6 +68,12 @@ function targetMask(infoMap: InfoMap, display: DisplaySettings, groupOf: Record<
   return ids.map((i) => set.has(display.sections[i.id] ?? i.section));
 }
 
+/** Which parts a layer touches: its targets, or everyone else when inverted. */
+export function layerMask(infoMap: InfoMap, display: DisplaySettings, groupOf: Record<string, string>, t: Pick<Transform, "targets" | "invert">): boolean[] {
+  const mask = targetMask(infoMap, display, groupOf, t.targets);
+  return t.invert ? mask.map((m) => !m) : mask;
+}
+
 export function displayRules(infoMap: InfoMap, display: DisplaySettings): DisplayRules {
   const { groups, groupOf } = groupsOf(infoMap, display);
   const byId = new Map(groups.map((g) => [g.id, g]));
@@ -90,10 +98,8 @@ export function displayRules(infoMap: InfoMap, display: DisplaySettings): Displa
   });
   const movement = { ...DEFAULT_MOVEMENT, ...(display.movement ?? {}) };
   if (movement.shake !== 1 || movement.together !== 1 || (movement.pull && movement.pull.strength > 0)) plain = false;
-  const transforms = (display.transforms ?? [])
-    .map((t, i) => ({ t, i, mask: targetMask(infoMap, display, groupOf, t.targets) }))
-    .sort((a, b) => a.t.start - b.t.start || a.i - b.i)
-    .map(({ t, mask }) => ({ t, mask }));
+  // the stack in list order (bottom first); layers that are off or at 0 % don't exist for the renderer
+  const transforms = (display.transforms ?? []).filter(layerActive).map((t) => ({ t, mask: layerMask(infoMap, display, groupOf, t) }));
   if (transforms.length) plain = false;
   return { parts, movement, pullMask: targetMask(infoMap, display, groupOf, movement.pullTargets), transforms, plain };
 }
@@ -146,9 +152,8 @@ export function partLook(rules: DisplayRules, p: number, ts: number, drivers: Dr
 
   let colorTouched = false;
   for (const { t, mask } of rules.transforms) {
-    if (t.start > ts) break;
-    if (!mask[p]) continue;
-    const e = envelope(t, ts, reduced);
+    if (ts < t.start || ts >= t.end || !mask[p]) continue;
+    const e = envelope(t, ts, reduced) * (t.opacity ?? 1);
     if (e <= 0) continue;
     if (t.combine === "replace") {
       if (t.rule && (t.rule.hue || t.rule.saturation)) {
@@ -239,6 +244,7 @@ export function legendNotes(infoMap: InfoMap, display: DisplaySettings, ts: numb
     if (bits.length) lines.push(`${g.name}: ${bits.join("; ")}`);
   }
   for (const t of display.transforms ?? []) {
+    if (!layerActive(t)) continue;
     if (!all && (ts < t.start || ts >= t.end)) continue;
     const bits = t.combine === "replace" ? ruleNote(t.rule ?? {}, true) : [];
     if (t.combine === "add" && t.shift) {
