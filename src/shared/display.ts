@@ -102,16 +102,53 @@ export interface Transform {
   movement?: Partial<Pick<Movement, "shake" | "together" | "pull">>;
   /** glow size multiplier, 0.3–3 */
   size?: number;
-  /** off: kept, but skipped everywhere (renderer, Preview, video); missing = on (ADR 0032) */
-  enabled?: boolean;
-  /** how much of the layer's change is mixed in, 0–1; missing = 1 */
-  opacity?: number;
   /** the mask is everyone except `targets`; missing = false */
   invert?: boolean;
+  /** the layer (track) it sits on (ADR 0033); missing or unknown → the bottom layer */
+  layer?: string;
 }
 
-/** a layer that is on and mixes in something (ADR 0032) */
-export const layerActive = (t: Pick<Transform, "enabled" | "opacity">) => t.enabled !== false && (t.opacity ?? 1) > 0;
+/**
+ * A Timeline layer (ADR 0033): a track of transforms that don't overlap.
+ * Layers stack bottom to top above the whole piece; a higher one applies on
+ * top of the ones below.
+ */
+export interface TransformLayer {
+  id: string;
+  name: string;
+  /** off: its transforms are kept but skipped everywhere; missing = on */
+  enabled?: boolean;
+  /** how much of its transforms' change is mixed in, 0–1; missing = 1 */
+  opacity?: number;
+}
+
+/** a layer that is on and mixes in something */
+export const layerActive = (l: Pick<TransformLayer, "enabled" | "opacity">) => l.enabled !== false && (l.opacity ?? 1) > 0;
+
+export const MAX_LAYERS = 16;
+/** the layer that holds transforms saved before layers existed */
+export const FIRST_LAYER: TransformLayer = { id: "layer-1", name: "Layer 1" };
+
+/** The layers bottom to top, each with its transforms in time order. */
+export function layerStack(display: { layers?: TransformLayer[]; transforms?: Transform[] }): Array<{ layer: TransformLayer; transforms: Transform[] }> {
+  const transforms = display.transforms ?? [];
+  const layers = display.layers?.length ? display.layers : transforms.length ? [FIRST_LAYER] : [];
+  const known = new Set(layers.map((l) => l.id));
+  const bottom = layers[0]?.id;
+  const of = (t: Transform) => (t.layer && known.has(t.layer) ? t.layer : bottom);
+  return layers.map((layer) => ({ layer, transforms: transforms.filter((t) => of(t) === layer.id).sort((a, b) => a.start - b.start) }));
+}
+
+/** The layer a transform is on (see `layerStack`). */
+export function layerOf(display: { layers?: TransformLayer[] }, t: Pick<Transform, "layer">): string {
+  const layers = display.layers?.length ? display.layers : [FIRST_LAYER];
+  return t.layer && layers.some((l) => l.id === t.layer) ? t.layer : layers[0].id;
+}
+
+/** Is [start, end) free on a layer, apart from `except`? */
+export function layerFree(display: { layers?: TransformLayer[]; transforms?: Transform[] }, layer: string, start: number, end: number, except?: string): boolean {
+  return !(display.transforms ?? []).some((t) => t.id !== except && layerOf(display, t) === layer && t.start < end - 1e-6 && start < t.end - 1e-6);
+}
 
 export const MAX_GROUPS = 32;
 export const MAX_TRANSFORMS = 64;
@@ -298,15 +335,8 @@ function readTransform(v: unknown, name: string): Transform {
     };
   }
   if (v.size !== undefined) out.size = num(v.size, `${name}.size`, 0.3, 3);
-  // layer fields (ADR 0032): written only when they differ from the default
-  if (v.enabled !== undefined) {
-    if (typeof v.enabled !== "boolean") fail(`${name}.enabled must be true or false`);
-    if (!v.enabled) out.enabled = false;
-  }
-  if (v.opacity !== undefined) {
-    const o = num(v.opacity, `${name}.opacity`, 0, 1);
-    if (o !== 1) out.opacity = o;
-  }
+  if (v.layer !== undefined) out.layer = str(v.layer, `${name}.layer`, 120);
+  // (a draft's per-transform enabled / opacity from before layers are dropped: they live on the layer now)
   if (v.invert !== undefined) {
     if (typeof v.invert !== "boolean") fail(`${name}.invert must be true or false`);
     if (v.invert) out.invert = true;
@@ -315,8 +345,32 @@ function readTransform(v: unknown, name: string): Transform {
 }
 
 /** The ADR 0030 fields, strictly; unknown keys are dropped. */
-export function readDisplayExtras(body: Record<string, unknown>): Pick<DisplaySettings, "groups" | "groupOf" | "movement" | "transforms"> {
-  const out: Pick<DisplaySettings, "groups" | "groupOf" | "movement" | "transforms"> = {};
+function readLayer(v: unknown, name: string): TransformLayer {
+  if (!isObj(v)) fail(`${name} must be an object`);
+  const out: TransformLayer = { id: str(v.id, `${name}.id`, 120), name: str(v.name, `${name}.name`) };
+  // written only when they differ from the default
+  if (v.enabled !== undefined) {
+    if (typeof v.enabled !== "boolean") fail(`${name}.enabled must be true or false`);
+    if (!v.enabled) out.enabled = false;
+  }
+  if (v.opacity !== undefined) {
+    const o = num(v.opacity, `${name}.opacity`, 0, 1);
+    if (o !== 1) out.opacity = o;
+  }
+  return out;
+}
+
+export function readDisplayExtras(body: Record<string, unknown>): Pick<DisplaySettings, "groups" | "groupOf" | "movement" | "transforms" | "layers"> {
+  const out: Pick<DisplaySettings, "groups" | "groupOf" | "movement" | "transforms" | "layers"> = {};
+  if (body.layers !== undefined) {
+    if (!Array.isArray(body.layers) || body.layers.length > MAX_LAYERS) fail(`layers must be a list of at most ${MAX_LAYERS}`);
+    out.layers = body.layers.map((l, i) => readLayer(l, `layers[${i}]`));
+    const ids = new Set<string>();
+    out.layers.forEach((l, i) => {
+      if (ids.has(l.id)) fail(`layers[${i}].id is repeated`);
+      ids.add(l.id);
+    });
+  }
   if (body.groups !== undefined) {
     if (!Array.isArray(body.groups) || body.groups.length > MAX_GROUPS) fail(`groups must be a list of at most ${MAX_GROUPS}`);
     const seen = new Set<string>();
@@ -417,7 +471,7 @@ export function sanitizeDisplayExtras<T extends Record<string, unknown>>(display
   } else if (out.transforms !== undefined) {
     delete out.transforms;
   }
-  for (const key of ["groups", "groupOf", "movement"] as const) {
+  for (const key of ["groups", "groupOf", "movement", "layers"] as const) {
     if (out[key] === undefined) continue;
     try {
       Object.assign(out, readDisplayExtras({ [key]: out[key] }));

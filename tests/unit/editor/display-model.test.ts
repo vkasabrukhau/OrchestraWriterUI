@@ -93,10 +93,10 @@ describe("parseDisplay", () => {
   });
 
   it("an imported file keeps the extras that read and drops the ones that don't", () => {
-    const good = { id: "a", name: "A", start: 0, end: 1, fadeIn: 0, fadeOut: 0, combine: "add", targets: { kind: "all" }, enabled: false, opacity: 0.5, invert: true };
+    const good = { id: "a", name: "A", start: 0, end: 1, fadeIn: 0, fadeOut: 0, combine: "add", targets: { kind: "all" }, invert: true, layer: "l1" };
     const d = sanitizeDisplayExtras({ ...base(), movement: { shake: 1, together: 1, pull: null }, transforms: [{ nonsense: true }, good, { ...good, name: "dup" }] } as unknown as Record<string, unknown>);
     expect(d.movement).toEqual({ shake: 1, together: 1, pull: null });
-    // a bad layer is dropped on its own, and so is a repeated id; the good one keeps its layer fields
+    // a bad transform is dropped on its own, and so is a repeated id; the good one keeps its fields
     expect(d.transforms).toEqual([good]);
   });
 
@@ -107,14 +107,36 @@ describe("parseDisplay", () => {
     }
   });
 
-  it("layer fields: defaults are left out, bad values and repeated ids are refused", () => {
+  it("layers (ADR 0033): defaults are left out, bad values and repeated ids are refused", () => {
+    const l = { id: "l1", name: "Layer 1" };
+    const read = (x: object) => parseDisplay({ ...base(), layers: [x] }).layers![0];
+    expect(read({ ...l, enabled: true, opacity: 1 })).toEqual(l);
+    expect(read({ ...l, enabled: false, opacity: 0.25 })).toEqual({ ...l, enabled: false, opacity: 0.25 });
+    expect(() => read({ ...l, opacity: 2 })).toThrow();
+    expect(() => read({ ...l, enabled: "no" })).toThrow();
+    expect(() => parseDisplay({ ...base(), layers: [l, l] })).toThrow(/repeated/);
+    expect(() => parseDisplay({ ...base(), layers: Array.from({ length: 17 }, (_, i) => ({ id: `l${i}`, name: "L" })) })).toThrow();
+  });
+
+  it("transforms: invert and layer are kept; a draft's per-transform on/off and opacity are dropped", () => {
     const t = { id: "a", name: "A", start: 0, end: 1, fadeIn: 0, fadeOut: 0, combine: "replace", targets: { kind: "all" } };
     const read = (x: object) => parseDisplay({ ...base(), transforms: [x] }).transforms![0];
-    expect(read({ ...t, enabled: true, opacity: 1, invert: false })).toEqual(t);
-    expect(read({ ...t, enabled: false, opacity: 0.25, invert: true })).toMatchObject({ enabled: false, opacity: 0.25, invert: true });
-    expect(() => read({ ...t, opacity: 2 })).toThrow();
-    expect(() => read({ ...t, enabled: "no" })).toThrow();
+    expect(read({ ...t, invert: false })).toEqual(t);
+    expect(read({ ...t, invert: true, layer: "l1", enabled: false, opacity: 0.3 })).toEqual({ ...t, invert: true, layer: "l1" });
     expect(() => parseDisplay({ ...base(), transforms: [t, t] })).toThrow(/repeated/);
+  });
+
+  it("layerStack: layers bottom to top, transforms in time order, strays on the bottom layer", async () => {
+    const { layerStack } = await import("@/shared/display");
+    const t = (id: string, start: number, layer?: string) => ({ id, name: id, start, end: start + 1, fadeIn: 0, fadeOut: 0, combine: "replace" as const, targets: { kind: "all" as const }, layer });
+    const stack = layerStack({ layers: [{ id: "a", name: "A" }, { id: "b", name: "B" }], transforms: [t("x", 5, "b"), t("y", 1, "b"), t("z", 0, "gone"), t("w", 2)] });
+    expect(stack.map((x) => [x.layer.id, x.transforms.map((y) => y.id)])).toEqual([
+      ["a", ["z", "w"]],
+      ["b", ["y", "x"]],
+    ]);
+    // no layers saved yet: one implicit layer holds them all
+    expect(layerStack({ transforms: [t("x", 0)] }).map((x) => x.layer.name)).toEqual(["Layer 1"]);
+    expect(layerStack({})).toEqual([]);
   });
 });
 

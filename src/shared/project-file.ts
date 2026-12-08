@@ -2,7 +2,7 @@ import type { InfoMap } from "./info-map";
 import type { Section } from "./sections";
 import type { SyncState } from "./sync";
 import type { ArrangementPresetId } from "./arrangement";
-import type { ColorGroup, Movement, Transform } from "./display";
+import type { ColorGroup, Movement, Transform, TransformLayer } from "./display";
 
 export interface PartPosition {
   /** 0–1, left → right */
@@ -38,8 +38,10 @@ export interface DisplaySettings {
   groupOf?: Record<string, string>;
   /** whole-piece movement (ADR 0030); missing → the library's motion, no pull */
   movement?: Movement;
-  /** clips on the Transforms track, in score seconds (ADR 0030) */
+  /** transforms over a passage, in score seconds (ADR 0030), each on a layer */
   transforms?: Transform[];
+  /** the Timeline's layers, bottom to top (ADR 0033); missing → one layer if there are transforms */
+  layers?: TransformLayer[];
 }
 
 export interface DisplayLayout {

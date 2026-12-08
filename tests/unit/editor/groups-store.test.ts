@@ -189,7 +189,7 @@ describe("review fixes", () => {
 });
 
 
-describe("transform layers (ADR 0032)", () => {
+describe("transform layers (ADR 0032, 0033)", () => {
   const ids = () => s().display!.transforms!.map((t) => t.id);
   const names = () => s().display!.transforms!.map((t) => t.name);
 
@@ -202,8 +202,8 @@ describe("transform layers (ADR 0032)", () => {
     s().updateTransform(t, { start: 0.5, end: 1.5 });
     s().updateTransform(t, { start: 0.6, end: 1.6 });
     s().endGesture();
-    s().moveLayer(t, 0);
-    // one undo removes the layer and everything done to it
+    s().updateTransform(t, { invert: true });
+    // one undo removes the transform and everything done to it
     s().undo();
     expect(s().display!.transforms ?? []).toEqual([]);
     expect(s().display!.glowScale).toBe(1.1);
@@ -238,38 +238,85 @@ describe("transform layers (ADR 0032)", () => {
     expect(s().canUndo).toBe(true);
   });
 
-  it("reorder, duplicate, split and paste", () => {
-    const a = s().addTransform(0, 1)!;
-    const b = s().addTransform(0, 1)!;
-    s().endLayerSession();
-    s().moveLayer(b, 0);
-    expect(ids()).toEqual([b, a]);
+  const layers = () => s().display!.layers!.map((l) => l.id);
+  const layerOfT = (id: string) => s().display!.transforms!.find((t) => t.id === id)!.layer;
 
+  it("a transform goes on the top layer when it's free there, else on a new layer on top (ADR 0033)", () => {
+    const a = s().addTransform(0, 1)!;
+    const b = s().addTransform(1, 2)!;
+    expect(layers()).toHaveLength(1);
+    expect(layerOfT(a)).toBe(layerOfT(b));
+    const c = s().addTransform(0.5, 1.5)!;
+    expect(layers()).toHaveLength(2);
+    expect(layerOfT(c)).toBe(layers()[1]);
+    // a chosen layer is used when it's free there
+    const d = s().addTransform(1.5, 2, layers()[1])!;
+    expect(layerOfT(d)).toBe(layers()[1]);
+  });
+
+  it("transforms on one layer never overlap: such an edit is refused", () => {
+    const a = s().addTransform(0, 1)!;
+    const b = s().addTransform(1, 2)!;
+    s().updateTransform(b, { start: 0.5 });
+    expect(s().display!.transforms!.find((t) => t.id === b)!.start).toBe(1);
+    s().updateTransform(a, { end: 1 });
+    // to another layer: only where it's free
+    const l2 = s().addLayer()!;
+    s().updateTransform(b, { layer: l2 });
+    expect(layerOfT(b)).toBe(l2);
+    s().updateTransform(b, { start: 0.5 });
+    expect(s().display!.transforms!.find((t) => t.id === b)!.start).toBe(0.5);
+  });
+
+  it("layers: order, on/off, opacity, delete with their transforms; a new layer is one undo step", () => {
+    const a = s().addTransform(0, 1)!;
+    const l1 = layers()[0];
+    s().endLayerSession();
+    const l2 = s().addLayer()!;
+    s().updateLayer(l2, { name: "Glow" });
+    s().undo();
+    expect(layers()).toEqual([l1]);
+    const l3 = s().addLayer()!;
+    s().endLayerSession();
+    s().moveLayer(l3, 0);
+    expect(layers()).toEqual([l3, l1]);
+    s().updateLayer(l1, { enabled: false, opacity: 0.4 });
+    expect(s().display!.layers!.find((l) => l.id === l1)).toMatchObject({ enabled: false, opacity: 0.4 });
+    s().removeLayer(l1);
+    expect(layers()).toEqual([l3]);
+    expect(s().display!.transforms!.some((t) => t.id === a)).toBe(false);
+  });
+
+  it("duplicate, split and paste", () => {
+    const a = s().addTransform(0, 1)!;
+    s().endLayerSession();
+    // room after it on its layer: there
     const c = s().duplicateTransform(a, 2)!;
-    expect(ids()).toEqual([b, a, c]);
-    expect(s().display!.transforms![2]).toMatchObject({ start: 1, end: 2, name: "Transform 1 copy" });
-    // no room after it: same bars
+    expect(s().display!.transforms!.find((t) => t.id === c)).toMatchObject({ start: 1, end: 2, name: "Transform 1 copy", layer: layerOfT(a) });
+    // no room: the same bars one layer up
     const d = s().duplicateTransform(c, 2)!;
     expect(s().display!.transforms!.find((t) => t.id === d)).toMatchObject({ start: 1, end: 2 });
+    expect(layerOfT(d)).toBe(layers()[1]);
 
     s().updateTransform(a, { fadeIn: 0.3, fadeOut: 0.3 });
     expect(s().splitTransform(a, 1)).toBeNull();
     const e = s().splitTransform(a, 0.5)!;
     const [first, second] = s().display!.transforms!.filter((t) => t.id === a || t.id === e);
     expect(first).toMatchObject({ start: 0, end: 0.5, fadeIn: 0.3, fadeOut: 0 });
-    expect(second).toMatchObject({ start: 0.5, end: 1, fadeIn: 0, fadeOut: 0.3, name: "Transform 1 (2)" });
+    expect(second).toMatchObject({ start: 0.5, end: 1, fadeIn: 0, fadeOut: 0.3, name: "Transform 1 (2)", layer: layerOfT(a) });
 
     const src = s().display!.transforms![0];
     const pasted = s().pasteTransform({ ...src, targets: { kind: "groups", ids: ["gone"] } }, 1.5)!;
     expect(pasted.fellBack).toBe(true);
-    expect(s().display!.transforms!.at(-1)).toMatchObject({ id: pasted.id, start: 1, end: 2, targets: { kind: "all" } }); // kept inside the piece (2 s)
-    expect(new Set(ids()).size).toBe(ids().length);
+    expect(s().display!.transforms!.at(-1)).toMatchObject({ id: pasted.id, start: 1.5, end: 2, targets: { kind: "all" } }); // kept inside the piece (2 s)
+    const ids = s().display!.transforms!.map((t) => t.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("layer fields go through updateTransform", () => {
+  it("invert goes through updateTransform", () => {
     const t = s().addTransform(0, 1)!;
-    s().updateTransform(t, { enabled: false, opacity: 0.4, invert: true });
-    expect(s().display!.transforms![0]).toMatchObject({ enabled: false, opacity: 0.4, invert: true });
+    s().updateTransform(t, { invert: true });
+    expect(s().display!.transforms![0]).toMatchObject({ invert: true });
   });
 });
 
@@ -286,7 +333,7 @@ describe("transform layers: review fixes (ADR 0032)", () => {
       useEditor.getState().select(null);
       useCustomizeUi.getState().setContext({ kind: "transform", id: t });
       s().updateTransform(t, { combine: "add" });
-      s().updateTransform(t, { opacity: 0.5 });
+      s().updateTransform(t, { invert: true });
       s().undo();
       expect(s().display!.transforms ?? []).toEqual([]);
       // selecting a part closes it

@@ -5,10 +5,12 @@
  * Order per part, per frame:
  * 1. its color group's rule (with its own color override as the base hue);
  * 2. the whole-piece movement (shake, togetherness, pull);
- * 3. the transforms as layers (ADR 0032), bottom to top in list order, each
- *    on top of the result below it. A layer touches the parts in its mask
- *    (its targets, or everyone else when inverted), is skipped when off, and
- *    is weighted by e = envelope (fades in score seconds) × opacity:
+ * 3. the Timeline's layers (ADR 0033), bottom to top, each on top of the
+ *    result below it; inside a layer its transforms, which don't overlap, in
+ *    time order. A layer that is off or at 0 % is skipped. A transform
+ *    touches the parts in its mask (its targets, or everyone else when
+ *    inverted) and is weighted by e = envelope (fades in score seconds) ×
+ *    its layer's opacity:
  *    - replace: what the clip sets is mixed in by e (color, level, size,
  *      shake, togetherness; a pull moves toward the clip's own target seat);
  *    - add: offsets on top (hue degrees, chroma and brightness change, size
@@ -16,12 +18,14 @@
  * Reduced motion makes envelopes steps (fades become instant switches).
  *
  * Pulls keep the position an affine map of the seat, pos = a·seat + b, so a
- * drag can put the seat where the pointer wants the glow (`seatFor`).
+ * drag can put the seat where the pointer wants the glow (`seatFor`). The
+ * map is where full drift takes a part; compose mixes it in by how strongly
+ * the part sounds (ADR 0033).
  */
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import type { Section } from "@/shared/sections";
-import { DEFAULT_MOVEMENT, PULL_MAX, brightnessIsDefault, layerActive, type By, type ColorRule, type Movement, type Pull, type Target, type Transform } from "@/shared/display";
+import { DEFAULT_MOVEMENT, PULL_MAX, brightnessIsDefault, layerActive, layerStack, type By, type ColorRule, type Movement, type Pull, type Target, type Transform } from "@/shared/display";
 import { groupsOf } from "../scene";
 import { dynamicLevel, hexToLch, lchToRgb, mixLch, ruleColorIsFlat, ruleColorIsStatic, ruleLch, ruleLevel, shiftLch, LEVEL_PP, type Drivers, type Lch } from "./color-rule";
 import type { Vec3 } from "./frame";
@@ -41,6 +45,8 @@ export interface PreparedTransform {
   t: Transform;
   /** per part index: does it apply */
   mask: boolean[];
+  /** its layer's opacity */
+  opacity: number;
 }
 
 export interface DisplayRules {
@@ -98,8 +104,10 @@ export function displayRules(infoMap: InfoMap, display: DisplaySettings): Displa
   });
   const movement = { ...DEFAULT_MOVEMENT, ...(display.movement ?? {}) };
   if (movement.shake !== 1 || movement.together !== 1 || (movement.pull && movement.pull.strength > 0)) plain = false;
-  // the stack in list order (bottom first); layers that are off or at 0 % don't exist for the renderer
-  const transforms = (display.transforms ?? []).filter(layerActive).map((t) => ({ t, mask: layerMask(infoMap, display, groupOf, t) }));
+  // the stack, bottom layer first; layers that are off or at 0 % don't exist for the renderer
+  const transforms = layerStack(display)
+    .filter(({ layer }) => layerActive(layer))
+    .flatMap(({ layer, transforms: ts }) => ts.map((t) => ({ t, mask: layerMask(infoMap, display, groupOf, t), opacity: layer.opacity ?? 1 })));
   if (transforms.length) plain = false;
   return { parts, movement, pullMask: targetMask(infoMap, display, groupOf, movement.pullTargets), transforms, plain };
 }
@@ -151,9 +159,9 @@ export function partLook(rules: DisplayRules, p: number, ts: number, drivers: Dr
   if (pull && pull.strength > 0 && rules.pullMask[p]) applyPull(look, pull, pull.x * w, pull.y * h, PULL_MAX * pull.strength);
 
   let colorTouched = false;
-  for (const { t, mask } of rules.transforms) {
+  for (const { t, mask, opacity } of rules.transforms) {
     if (ts < t.start || ts >= t.end || !mask[p]) continue;
-    const e = envelope(t, ts, reduced) * (t.opacity ?? 1);
+    const e = envelope(t, ts, reduced) * opacity;
     if (e <= 0) continue;
     if (t.combine === "replace") {
       if (t.rule && (t.rule.hue || t.rule.saturation)) {
@@ -243,8 +251,7 @@ export function legendNotes(infoMap: InfoMap, display: DisplaySettings, ts: numb
     }
     if (bits.length) lines.push(`${g.name}: ${bits.join("; ")}`);
   }
-  for (const t of display.transforms ?? []) {
-    if (!layerActive(t)) continue;
+  for (const t of layerStack(display).flatMap(({ layer, transforms: ts }) => (layerActive(layer) ? ts : []))) {
     if (!all && (ts < t.start || ts >= t.end)) continue;
     const bits = t.combine === "replace" ? ruleNote(t.rule ?? {}, true) : [];
     if (t.combine === "add" && t.shift) {

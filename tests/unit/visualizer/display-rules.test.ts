@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InfoMap, Instrument, Note } from "@/shared/info-map";
-import { flatRule, resolveGroups, type ColorRule, type Transform } from "@/shared/display";
+import { flatRule, resolveGroups, type ColorRule, type Transform, type TransformLayer } from "@/shared/display";
 import { defaultDisplay } from "@/lib/store/display-defaults";
 import { composeFrame, displayLayer, envelope, F, FIELDS, GlowTrack, hexToLch, lchToRgb, NEUTRAL_DRIVE, prepareEvents, ruleStrip, seatFor } from "@/lib/visualizer/glow";
 import { hexToRgb01, rgbToLch } from "@/lib/visualizer/glow/color-rule";
@@ -120,50 +120,73 @@ describe("transforms as layers (ADR 0032)", () => {
   const blue0 = rgbToLch(hexToRgb01("#0000ff"))[2];
   const steady = { fadeIn: 0, fadeOut: 0 };
 
-  it("the higher layer wins, whatever its start time", () => {
+  const L = (id: string, extra: Partial<TransformLayer> = {}): TransformLayer => ({ id, name: id, ...extra });
+
+  it("the higher layer wins, whatever its start time (ADR 0033)", () => {
     const d = defaultDisplay(infoMap);
-    // the top layer starts first: by start time it would be under; as a layer it's on top
-    const top = clip({ id: "top", start: 1, end: 9, rule: blue, ...steady });
-    const bottom = clip({ id: "bottom", start: 2, end: 8, rule: red, ...steady });
-    expect(near(hueOf(frame({ ...d, transforms: [bottom, top] }), "tpt"), blue0)).toBe(true);
-    expect(near(hueOf(frame({ ...d, transforms: [top, bottom] }), "tpt"), red0)).toBe(true);
+    // the top transform starts first: by start time it would be under; on the higher layer it's on top
+    const top = clip({ id: "top", start: 1, end: 9, rule: blue, ...steady, layer: "b" });
+    const bottom = clip({ id: "bottom", start: 2, end: 8, rule: red, ...steady, layer: "a" });
+    expect(near(hueOf(frame({ ...d, layers: [L("a"), L("b")], transforms: [top, bottom] }), "tpt"), blue0)).toBe(true);
+    expect(near(hueOf(frame({ ...d, layers: [L("b"), L("a")], transforms: [top, bottom] }), "tpt"), red0)).toBe(true);
+  });
+
+  it("a draft from before layers: its transforms sit on one layer, in time order", () => {
+    const d = defaultDisplay(infoMap);
+    const early = clip({ id: "early", start: 1, end: 9, rule: blue, ...steady });
+    const late = clip({ id: "late", start: 2, end: 8, rule: red, ...steady });
+    expect(near(hueOf(frame({ ...d, transforms: [late, early] }), "tpt"), red0)).toBe(true);
+  });
+
+  it("one layer holds several transforms, each over its own bars", () => {
+    const d = { ...defaultDisplay(infoMap), layers: [L("a")] };
+    const ts = [clip({ id: "x", start: 0, end: 4, rule: blue, ...steady, layer: "a" }), clip({ id: "y", start: 4, end: 9, rule: red, ...steady, layer: "a" })];
+    expect(near(hueOf(frame({ ...d, transforms: ts }, 2), "tpt"), blue0)).toBe(true);
+    expect(near(hueOf(frame({ ...d, transforms: ts }, 6), "tpt"), red0)).toBe(true);
   });
 
   it("a layer that is off, or at 0 %, draws exactly what no layer draws", () => {
     const d = defaultDisplay(infoMap);
     const none = frame(d);
-    expect(frame({ ...d, transforms: [clip({ rule: red, enabled: false })] }).frame).toEqual(none.frame);
-    expect(frame({ ...d, transforms: [clip({ rule: red, opacity: 0 })] }).frame).toEqual(none.frame);
+    const t = clip({ rule: red, layer: "a" });
+    expect(frame({ ...d, layers: [L("a", { enabled: false })], transforms: [t] }).frame).toEqual(none.frame);
+    expect(frame({ ...d, layers: [L("a", { opacity: 0 })], transforms: [t] }).frame).toEqual(none.frame);
     // and the renderer's untouched path comes back
-    expect(displayLayer(infoMap, { ...d, transforms: [clip({ rule: red, enabled: false })] }).rules?.plain ?? true).toBe(true);
+    expect(displayLayer(infoMap, { ...d, layers: [L("a", { enabled: false })], transforms: [t] }).rules?.plain ?? true).toBe(true);
   });
 
-  it("opacity mixes in part of the change", () => {
+  it("a layer's opacity mixes in part of its transforms' change", () => {
     const d = defaultDisplay(infoMap);
-    const full = frame({ ...d, transforms: [clip({ size: 2, ...steady })] });
-    const half = frame({ ...d, transforms: [clip({ size: 2, opacity: 0.5, ...steady })] });
+    const t = clip({ size: 2, ...steady, layer: "a" });
+    const full = frame({ ...d, layers: [L("a")], transforms: [t] });
+    const half = frame({ ...d, layers: [L("a", { opacity: 0.5 })], transforms: [t] });
     const none = frame(d);
     const r = (c: ReturnType<typeof frame>) => orb(c, "tpt").radius;
     expect(r(half)).toBeGreaterThan(r(none));
     expect(r(half)).toBeLessThan(r(full));
   });
 
-  it("invert touches everyone except the targets; Add stacks on the layer below", () => {
+  it("invert touches everyone except the targets; Add on a higher layer stacks on the one below", () => {
     const d = defaultDisplay(infoMap);
     // (blue: the brass default is itself near red)
     const inv = frame({ ...d, transforms: [clip({ rule: blue, targets: { kind: "parts", ids: ["tpt"] }, invert: true, ...steady })] });
     expect(near(hueOf(inv, "low"), blue0)).toBe(true);
     expect(near(hueOf(inv, "tpt"), blue0)).toBe(false);
-    const stacked = frame({ ...d, transforms: [clip({ rule: red, ...steady }), clip({ id: "t2", combine: "add", shift: { hue: 40, saturation: 0, brightness: 0 }, ...steady })] });
+    const stacked = frame({
+      ...d,
+      layers: [L("a"), L("b")],
+      transforms: [clip({ rule: red, ...steady, layer: "a" }), clip({ id: "t2", combine: "add", shift: { hue: 40, saturation: 0, brightness: 0 }, ...steady, layer: "b" })],
+    });
     expect(near(hueOf(stacked, "tpt"), red0)).toBe(false);
   });
 
-  it("64 layers on 64 parts compose a frame quickly", () => {
+  it("16 layers of 4 transforms on 64 parts compose a frame quickly", () => {
     const many = map(Array.from({ length: 64 }, (_, i) => inst(`p${i}`, "Strings", [note(0, 10, 40 + (i % 40))])));
     const ev = prepareEvents(many, null);
     const tr = new GlowTrack(ev, NEUTRAL_DRIVE);
-    const layers = Array.from({ length: 64 }, (_, i) => clip({ id: `t${i}`, start: i % 5, end: 20, combine: i % 2 ? "add" : "replace", shift: { hue: 5, saturation: 0, brightness: 0 }, rule: red }));
-    const layer = displayLayer(many, { ...defaultDisplay(many), transforms: layers });
+    const layers = Array.from({ length: 16 }, (_, i) => L(`l${i}`));
+    const ts = Array.from({ length: 64 }, (_, i) => clip({ id: `t${i}`, start: (i % 4) * 5, end: (i % 4) * 5 + 5, layer: `l${i >> 2}`, combine: i % 2 ? "add" : "replace", shift: { hue: 5, saturation: 0, brightness: 0 }, rule: red }));
+    const layer = displayLayer(many, { ...defaultDisplay(many), layers, transforms: ts });
     composeFrame(ev, NEUTRAL_DRIVE, tr, layer, { time: 5, reducedMotion: false });
     const t0 = performance.now();
     for (let i = 0; i < 20; i++) composeFrame(ev, NEUTRAL_DRIVE, tr, layer, { time: 5 + i / 60, reducedMotion: false });
