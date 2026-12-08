@@ -1,9 +1,14 @@
 # 0030. Color groups, timeline transforms and pull toward a point
 
 Date: 2026-12-07
-Status: proposed. It amends ADR 0028, ADR 0029, `.claude/rules/visualizer.md`
-and `.claude/rules/ui.md`. It needs the owner's approval of
-`docs/plan/color-groups-transforms-movement.md`.
+Status: accepted (the owner approved the plan on 2026-12-07); built on
+`feat/orchestra-glow`. It amends ADR 0028, ADR 0029,
+`.claude/rules/visualizer.md` and `.claude/rules/ui.md`. The scope table in
+`CLAUDE.md` and `docs/STATE.md` change only on `main`, in the merging PR.
+
+Not built yet: a new transform is not one undo step until it is deselected
+(each edit is its own step; the panel has Delete transform). Effects stay
+undefined and hidden.
 
 ## Context
 

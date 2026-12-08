@@ -17,6 +17,13 @@ Three things, and only three, are on screen in the MVP:
 Pitch, articulation, ramps, look-ahead rings, gradients, and custom mappings
 are later phase. If you find yourself encoding a fourth thing, stop.
 
+**Amended by ADR 0030 (owner-approved):** a color group's rule may let hue,
+saturation or brightness follow pitch, part or dynamic, transforms change
+them over a passage, and movement may pull parts toward a point. The default
+stays color = group (section), brightness = written dynamic. Any rule that
+changes what color or brightness means gets a legend line on the stage and in
+the video, and remapped parts' labels drop the dynamic.
+
 - Start from a **labeled orchestra seating layout**. Every part is independently
   selectable and movable; positions and colors are saved in the project file.
 - About **8–10 distinct hues** is the practical maximum. With 64 parts, use
