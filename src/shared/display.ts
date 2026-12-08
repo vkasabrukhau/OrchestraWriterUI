@@ -309,7 +309,7 @@ export function readDisplayExtras(body: Record<string, unknown>): Pick<DisplaySe
     });
   }
   if (body.groupOf !== undefined) {
-    if (!isObj(body.groupOf)) fail("groupOf must be an object");
+    if (!isObj(body.groupOf) || Object.keys(body.groupOf).length > 256) fail("groupOf must be an object of at most 256 parts");
     out.groupOf = {};
     for (const [k, v] of Object.entries(body.groupOf)) out.groupOf[k] = str(v, `groupOf.${k}`, 120);
   }

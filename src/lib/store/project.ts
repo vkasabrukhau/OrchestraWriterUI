@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_MOVEMENT, MAX_GROUPS, MAX_TRANSFORMS, flatRule, resolveGroups, type ColorRule, type Movement, type Transform } from "@/shared/display";
+import { DEFAULT_MOVEMENT, MAX_GROUPS, MAX_TRANSFORMS, flatRule, resolveGroups, type ColorRule, type Movement, type Target, type Transform } from "@/shared/display";
 import { nextGroupColor } from "@/lib/editor/group-colors";
 import { create } from "zustand";
 import type { InfoMap } from "@/shared/info-map";
@@ -109,6 +109,8 @@ interface ProjectState {
   renameGroup: (id: string, name: string) => void;
   deleteGroup: (id: string) => void;
   setGroupRule: (id: string, rule: ColorRule, opts?: EditOptions) => void;
+  /** send parts back to their section's group, in one undo step */
+  ungroupParts: (partIds: string[]) => void;
   /** move parts into a group (they leave their old one) */
   moveToGroup: (partIds: string[], groupId: string) => void;
   setMovement: (patch: Partial<Movement>, opts?: EditOptions) => void;
@@ -611,7 +613,8 @@ export const useProject = create<ProjectState>((set, get) => {
         const { groups: _g, groupOf: _o, ...rest } = s.display;
         void _g;
         void _o;
-        return { ...rest, colors: {}, sectionColors: { ...DEFAULT_SECTION_COLORS } };
+        const live = new Set(resolveGroups(s.infoMap?.instruments ?? [], { ...rest, sectionColors: DEFAULT_SECTION_COLORS }).groups.map((g) => g.id));
+        return dropDeadGroupTargets({ ...rest, colors: {}, sectionColors: { ...DEFAULT_SECTION_COLORS } }, live);
       }),
 
     createGroup: (name, partIds) => {
@@ -644,6 +647,17 @@ export const useProject = create<ProjectState>((set, get) => {
         for (const [p, g] of Object.entries(nextOf)) if (g === id) delete nextOf[p];
         const kept = groups.filter((g) => g.id !== id);
         const again = resolveGroups(s.infoMap.instruments, { ...s.display, groups: kept, groupOf: nextOf });
+        return dropDeadGroupTargets({ ...s.display, groups: again.groups, groupOf: again.groupOf }, new Set(again.groups.map((g) => g.id)));
+      }),
+
+    ungroupParts: (partIds) =>
+      editDisplay((s) => {
+        if (!s.display || !s.infoMap || partIds.length === 0) return null;
+        const { groups, groupOf } = resolveGroups(s.infoMap.instruments, s.display);
+        const nextOf = { ...groupOf };
+        for (const p of partIds) delete nextOf[p];
+        // resolveGroups puts them in their section's group, recreating it if it was deleted
+        const again = resolveGroups(s.infoMap.instruments, { ...s.display, groups, groupOf: nextOf });
         return { ...s.display, groups: again.groups, groupOf: again.groupOf };
       }),
 
@@ -683,7 +697,14 @@ export const useProject = create<ProjectState>((set, get) => {
     updateTransform: (id, patch, opts) =>
       editDisplay((s) => {
         if (!s.display?.transforms) return null;
-        return { ...s.display, transforms: s.display.transforms.map((t) => (t.id === id ? { ...t, ...patch, id } : t)) };
+        // keep within what the server's reader accepts, so one field can't fail every save
+        const fit = (v: number) => Math.min(600, Math.max(0, v));
+        const safe = { ...patch };
+        if (safe.fadeIn !== undefined) safe.fadeIn = fit(safe.fadeIn);
+        if (safe.fadeOut !== undefined) safe.fadeOut = fit(safe.fadeOut);
+        if (safe.start !== undefined) safe.start = Math.max(0, safe.start);
+        if (safe.name !== undefined) safe.name = safe.name.slice(0, 80);
+        return { ...s.display, transforms: s.display.transforms.map((t) => (t.id === id ? { ...t, ...safe, id } : t)) };
       }, opts),
 
     removeTransform: (id) =>
@@ -854,4 +875,12 @@ if (typeof window !== "undefined") {
     pendingKinds.delete("display");
     pendingKinds.delete("sync");
   });
+}
+
+/** Group targets that name a deleted group would apply to nothing, with no way to see or remove them. */
+function dropDeadGroupTargets(display: DisplaySettings, live: Set<string>): DisplaySettings {
+  const fix = (t: Target | undefined): Target | undefined => (t?.kind === "groups" ? { kind: "groups", ids: t.ids.filter((id) => live.has(id)) } : t);
+  const transforms = display.transforms?.map((t) => ({ ...t, targets: fix(t.targets)! }));
+  const movement = display.movement?.pullTargets ? { ...display.movement, pullTargets: fix(display.movement.pullTargets) } : display.movement;
+  return { ...display, ...(transforms ? { transforms } : {}), ...(movement ? { movement } : {}) };
 }

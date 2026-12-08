@@ -132,7 +132,7 @@ describe("color groups", () => {
     const id = s().createGroup("Melody", ["P1"])!;
     const g = s().display!.groups!.find((x) => x.id === id)!;
     s().setGroupRule(id, { ...g.rule, hue: { ...g.rule.hue, by: "pitch", spread: 30 }, brightness: { by: "none", from: 0.6, to: 0.6 } });
-    expect(legendNotes(infoMap, s().display!, 0)).toEqual(["Melody: color follows pitch (low → high); brightness fixed, not the dynamic"]);
+    expect(legendNotes(infoMap, s().display!, 0)).toEqual(["Melody: Vln. I; color follows pitch (low → high); brightness fixed, not the dynamic"]);
   });
 });
 
@@ -155,3 +155,36 @@ describe("transforms", () => {
     expect(s().display!.movement).toEqual({ shake: 1, together: 1, pull: { x: 0.5, y: 0.5, strength: 0.4 } });
   });
 });
+
+describe("review fixes", () => {
+  it("deleting a group drops it from transform targets; ungrouping is one step even if the section group was deleted", () => {
+    const g = s().createGroup("Melody", ["P1"])!;
+    const t = s().addTransform(0, 1)!;
+    s().updateTransform(t, { targets: { kind: "groups", ids: [g, "sec-strings"] } });
+    s().deleteGroup(g);
+    expect(s().display!.transforms![0].targets).toEqual({ kind: "groups", ids: ["sec-strings"] });
+
+    const m = s().createGroup("Pair", ["P1", "P2"])!;
+    s().deleteGroup("sec-strings");
+    s().ungroupParts(["P1", "P2"]);
+    expect(groupOf("P1")).toBe("sec-strings");
+    expect(groupOf("P2")).toBe("sec-strings");
+    s().undo();
+    expect(groupOf("P1")).toBe(m);
+  });
+
+  it("fades are kept within what the server accepts", () => {
+    const t = s().addTransform(0, 2000)!;
+    s().updateTransform(t, { fadeIn: 750, fadeOut: -3 });
+    expect(s().display!.transforms![0]).toMatchObject({ fadeIn: 600, fadeOut: 0 });
+  });
+
+  it("a transform that sets one color says so; a made group names its parts", () => {
+    const g = s().createGroup("Solo", ["P3"])!;
+    const t = s().addTransform(0, 1)!;
+    s().updateTransform(t, { combine: "replace", rule: { hue: { base: "#ff0000", by: "none", spread: 0 } } });
+    expect(legendNotes(infoMap, s().display!, 0.5)).toEqual(["Solo: Fl. I", "Transform 1: color changed"]);
+    void g;
+  });
+});
+
