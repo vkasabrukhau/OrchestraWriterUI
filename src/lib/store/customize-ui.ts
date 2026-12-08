@@ -19,6 +19,7 @@ export type EditorContext =
   | { kind: "part"; id: string }
   | { kind: "group"; id: string }
   | { kind: "transform"; id: string }
+  | { kind: "layer"; id: string }
   | { kind: "effect"; id: string };
 
 /** the Editor panel's sections (ADR 0029, 0030); "effects" is the hidden later-phase scaffold */
@@ -47,8 +48,8 @@ interface CustomizeUiState {
   picking: PickTarget | null;
   /** parts ticked in the parts list's Select mode (for "Make a color group") */
   checked: string[] | null;
-  /** a bar range marked on the timeline, score seconds */
-  range: { start: number; end: number } | null;
+  /** a bar range marked on the timeline, score seconds; `layer` when marked on a layer's row */
+  range: { start: number; end: number; layer?: string } | null;
   /** a copied transform layer (⌘C), pasted with ⌘V; per tab, cleared when another project opens */
   clipboard: Transform | null;
   setClipboard: (t: Transform | null) => void;
@@ -60,7 +61,7 @@ interface CustomizeUiState {
   toggleSection: (id: EditorSectionId, solo?: boolean) => void;
   setPicking: (p: PickTarget | null) => void;
   setChecked: (ids: string[] | null) => void;
-  setRange: (r: { start: number; end: number } | null) => void;
+  setRange: (r: { start: number; end: number; layer?: string } | null) => void;
   addEffect: (at: number) => string;
   updateEffect: (id: string, patch: Partial<Omit<EffectClip, "id">>) => void;
   removeEffect: (id: string) => void;
@@ -77,7 +78,7 @@ const initial = {
   effects: [] as EffectClip[],
   picking: null as PickTarget | null,
   checked: null as string[] | null,
-  range: null as { start: number; end: number } | null,
+  range: null as { start: number; end: number; layer?: string } | null,
   clipboard: null as Transform | null,
 };
 

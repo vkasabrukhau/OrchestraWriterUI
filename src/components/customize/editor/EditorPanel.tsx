@@ -24,7 +24,8 @@ import { ColorSwatch } from "../ColorSwatch";
 import { HexInput, PercentField } from "./fields";
 import { PartsList } from "./PartsList";
 import { ColorGroups, GroupContext } from "./ColorGroups";
-import { MovementSettings, TransformContext } from "./TransformPanel";
+import { LayerContext, MovementSettings, TransformContext } from "./TransformPanel";
+import { layerStack } from "@/shared/display";
 import { Group, Row } from "./rules";
 
 /**
@@ -33,7 +34,8 @@ import { Group, Row } from "./rules";
  * - Display (nothing selected): Parts, Color groups, Stage, Movement
  * - Part: a part picked on the Viewer or in the parts list
  * - Group: a color group opened from Color groups
- * - Transform: a clip on the Timeline's Transforms track
+ * - Transform: a transform on one of the Timeline's layers
+ * - Layer: a Timeline layer (on/off, opacity, order for all its transforms)
  */
 export function EditorPanel({ infoMap, display }: { infoMap: InfoMap; display: DisplaySettings }) {
   const selectedId = useEditor((s) => s.selectedId);
@@ -41,9 +43,10 @@ export function EditorPanel({ infoMap, display }: { infoMap: InfoMap; display: D
   const part = selectedId ? infoMap.instruments.find((i) => i.id === selectedId) : undefined;
   const group = context.kind === "group" ? groupsOf(infoMap, display).groups.find((g) => g.id === context.id) : undefined;
   const transform = context.kind === "transform" ? display.transforms?.find((t) => t.id === context.id) : undefined;
+  const layer = context.kind === "layer" ? layerStack(display).find((x) => x.layer.id === context.id)?.layer : undefined;
 
   // undo (or a delete elsewhere) can take away what the panel was showing: fall back to Display
-  const missing = (context.kind === "group" && !group) || (context.kind === "transform" && !transform) || context.kind === "effect";
+  const missing = (context.kind === "group" && !group) || (context.kind === "transform" && !transform) || (context.kind === "layer" && !layer) || context.kind === "effect";
   useEffect(() => {
     if (missing) useCustomizeUi.getState().setContext({ kind: "global" });
   }, [missing]);
@@ -84,10 +87,26 @@ export function EditorPanel({ infoMap, display }: { infoMap: InfoMap; display: D
       </ToolButton>
     );
     body = <TransformContext infoMap={infoMap} display={display} clip={transform} />;
+  } else if (layer) {
+    title = layer.name;
+    kind = "Layer";
+    actions = (
+      <ToolButton
+        label="Delete layer and its transforms"
+        size="sm"
+        onClick={() => {
+          useProject.getState().removeLayer(layer.id);
+          toGlobal();
+        }}
+      >
+        <Trash2 size={13} aria-hidden />
+      </ToolButton>
+    );
+    body = <LayerContext infoMap={infoMap} display={display} layer={layer} />;
   } else {
     body = <Sections infoMap={infoMap} display={display} />;
   }
-  const global = !part && !group && !transform;
+  const global = !part && !group && !transform && !layer;
 
   return (
     <aside className="flex min-h-0 flex-1 flex-col bg-paper" aria-labelledby="editor-panel-title">

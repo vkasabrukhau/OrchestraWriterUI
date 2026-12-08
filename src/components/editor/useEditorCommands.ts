@@ -9,7 +9,7 @@ import { useCustomizeUi } from "@/lib/store/customize-ui";
 import { useProjectTiming } from "@/lib/store/useProjectTiming";
 import { setMaximized } from "@/lib/editor/dock";
 import { cancelActiveDrag, dragActive } from "@/lib/editor/drag";
-import { layerActions } from "@/lib/editor/layer-actions";
+import { layerActions, timelineSelection } from "@/lib/editor/layer-actions";
 import { useProject } from "@/lib/store/project";
 import { usePlayback } from "@/lib/store/playback";
 import { usePreferences } from "@/lib/store/preferences";
@@ -57,11 +57,7 @@ export function useEditorCommands(projectId: string): Commands {
       soloed: visible.length === 1 ? visible[0] : null,
       allVisible: visible.length >= partCount,
       escapable: Boolean(picking || maximized || context.kind !== "global"),
-      layer: (() => {
-        const list = display?.transforms ?? [];
-        const i = context.kind === "transform" && !sel ? list.findIndex((t) => t.id === context.id) : -1;
-        return { selected: i >= 0, enabled: i >= 0 ? list[i].enabled !== false : true, top: i === list.length - 1, bottom: i === 0, canPaste: Boolean(clipboard) };
-      })(),
+      layer: timelineSelection(display, sel ? { kind: "global" } : context, Boolean(clipboard)),
       panels: { editor: !hidden.includes("editor"), timeline: !hidden.includes("timeline"), score: !hidden.includes("score"), playback: !hidden.includes("playback") },
       showLabels: display?.showLabels ?? true,
       labelMode: display?.labelMode ?? "sections",

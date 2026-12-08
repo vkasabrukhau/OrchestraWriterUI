@@ -121,10 +121,12 @@ function EditItems({ commands: k }: { commands: Commands }) {
       <Item c={k["layer.paste"]} />
       <Item c={k["layer.duplicate"]} />
       <Item c={k["layer.split"]} />
+      <Item c={k["layer.delete"]} />
+      <MenubarSeparator />
+      <Item c={k["layer.add"]} />
       <Item c={k["layer.forward"]} />
       <Item c={k["layer.back"]} />
       <Item c={k["layer.toggle"]} />
-      <Item c={k["layer.delete"]} />
     </>
   );
 }

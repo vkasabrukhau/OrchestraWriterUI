@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Copy, CopyPlus, Play, Scissors } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, CopyPlus, Play, Plus, Scissors } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
-import { DEFAULT_MOVEMENT, flatRule, type ColorRule, type Movement, type Transform } from "@/shared/display";
+import { DEFAULT_MOVEMENT, flatRule, layerFree, layerOf, layerStack, type ColorRule, type Movement, type Transform, type TransformLayer } from "@/shared/display";
+import { useEditor } from "@/lib/store/editor";
+import { toast } from "@/components/ui/toast";
 import { groupsOf } from "@/lib/visualizer/scene";
 import { layerMask } from "@/lib/visualizer/glow/display-rules";
 import { layerActions } from "@/lib/editor/layer-actions";
@@ -76,14 +78,13 @@ export function TransformContext({ infoMap, display, clip }: { infoMap: InfoMap;
     return groups[0];
   })();
   const fallback: ColorRule = firstGroup?.rule ?? flatRule("#e2b04c");
-  // what the layer touches, inverted or not, whether it's on or off
+  // what it touches, inverted or not, whether its layer is on or off
   const mask = layerMask(infoMap, display, groupOf, clip);
   const count = mask.filter(Boolean).length;
   const plainCount = clip.invert ? mask.length - count : count;
-  const list = display.transforms ?? [];
-  const index = list.findIndex((t) => t.id === clip.id);
+  const stack = layerStack(display);
+  const myLayer = layerOf(display, clip);
   const act = layerActions(timing, () => infoMap);
-  const on = clip.enabled !== false;
   const changesColor = clip.combine === "replace" ? Boolean(clip.rule && Object.keys(clip.rule).length) : Boolean(clip.shift);
   const changesMovement = Boolean(clip.movement && Object.keys(clip.movement).length);
   const changesSize = clip.size !== undefined;
@@ -121,21 +122,38 @@ export function TransformContext({ infoMap, display, clip }: { infoMap: InfoMap;
     <>
       <section aria-label="Transform" className="space-y-3 border-b border-line px-3 py-2.5">
         <ClipName key={clip.id} clip={clip} onCommit={(name) => update({ name })} />
-        <Group title="Layer" hint={`Layer ${list.length - index} of ${list.length} from the top. Higher layers apply on top of lower ones.`}>
+        <Group title="Layer">
           <div className="flex min-h-7 items-center gap-2">
-            <span className="flex-1 text-[12px] text-ink">On</span>
-            <Toggle size="sm" checked={on} onChange={(v) => update({ enabled: v ? undefined : false })} ariaLabel="Layer on" />
+            <FieldBox className="flex-1 pr-1.5">
+              <select
+                aria-label="Layer"
+                value={myLayer}
+                onChange={(e) => {
+                  if (layerFree(display, e.target.value, clip.start, clip.end, clip.id)) update({ layer: e.target.value });
+                  else toast.info("That layer already has a transform on these bars.");
+                }}
+                className={cx(bareInput, "cursor-pointer")}
+              >
+                {[...stack].reverse().map(({ layer }) => (
+                  <option key={layer.id} value={layer.id} disabled={layer.id !== myLayer && !layerFree(display, layer.id, clip.start, clip.end, clip.id)}>
+                    {layer.name}
+                    {layer.enabled === false ? " (off)" : ""}
+                  </option>
+                ))}
+              </select>
+            </FieldBox>
+            <button
+              type="button"
+              onClick={() => {
+                useEditor.getState().select(null);
+                useCustomizeUi.getState().setContext({ kind: "layer", id: myLayer });
+              }}
+              className="shrink-0 text-[12px] font-medium text-brass-3 hover:underline"
+            >
+              Layer settings
+            </button>
           </div>
-          <SliderRow label="Opacity" value={clip.opacity ?? 1} min={0} max={1} step={0.05} format={pct} onChange={(opacity, merge) => update({ opacity: opacity >= 1 ? undefined : opacity }, merge ? "opacity" : undefined)} reset={1} />
           <div className="flex flex-wrap gap-1">
-            <LayerButton label="Bring forward (⌘])" onClick={act.forward} disabled={index >= list.length - 1}>
-              <ArrowUp size={12} aria-hidden />
-              Forward
-            </LayerButton>
-            <LayerButton label="Send back (⌘[)" onClick={act.back} disabled={index <= 0}>
-              <ArrowDown size={12} aria-hidden />
-              Back
-            </LayerButton>
             <LayerButton label="Duplicate (⌘D)" onClick={act.duplicate}>
               <CopyPlus size={12} aria-hidden />
               Duplicate
@@ -304,7 +322,7 @@ function BeatsField({ label, seconds, beat, max, onCommit }: { label: string; se
   );
 }
 
-function ClipName({ clip, onCommit }: { clip: Transform; onCommit: (name: string) => void }) {
+function ClipName({ clip, onCommit }: { clip: { name: string }; onCommit: (name: string) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const commit = () => {
     if (draft !== null && draft.trim() && draft.trim() !== clip.name) onCommit(draft.trim().slice(0, 80));
@@ -344,5 +362,76 @@ function LayerButton({ label, onClick, disabled, children }: { label: string; on
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * The Layer view (ADR 0033): a Timeline layer, the track its transforms sit
+ * on. On/off, opacity and order apply to all of them.
+ */
+export function LayerContext({ infoMap, display, layer }: { infoMap: InfoMap; display: DisplaySettings; layer: TransformLayer }) {
+  const p = useProject.getState();
+  const timing = useProjectTiming();
+  const stack = layerStack(display);
+  const index = stack.findIndex((x) => x.layer.id === layer.id);
+  const items = stack[index]?.transforms ?? [];
+  const on = layer.enabled !== false;
+  const update = (patch: Partial<Omit<TransformLayer, "id">>, merge?: string) => p.updateLayer(layer.id, patch, merge ? { merge: `layer:${layer.id}:${merge}` } : undefined);
+  const addHere = () => {
+    const bars = [...infoMap.measures.map((m) => m.startTime), infoMap.duration];
+    let i = 0;
+    for (let k = 0; k < bars.length - 1; k++) if (bars[k] <= timing.clock() + 1e-6) i = k;
+    const id = p.addTransform(bars[i], bars[Math.min(bars.length - 1, i + 4)], layer.id);
+    if (!id) return void toast.info("There can be at most 64 transforms on 16 layers.");
+    useCustomizeUi.getState().setContext({ kind: "transform", id });
+  };
+  return (
+    <section aria-label="Layer" className="space-y-3 px-3 py-2.5">
+      <ClipName key={layer.id} clip={layer} onCommit={(name) => update({ name })} />
+      <p className="text-[11.5px] leading-snug text-ink-2">
+        Layer {stack.length - index} of {stack.length} from the top. Higher layers apply on top of lower ones; inside a layer, transforms follow each other in time.
+      </p>
+      <div className="flex min-h-7 items-center gap-2">
+        <span className="flex-1 text-[12px] text-ink">On</span>
+        <Toggle size="sm" checked={on} onChange={(v) => update({ enabled: v ? undefined : false })} ariaLabel="Layer on" />
+      </div>
+      <SliderRow label="Opacity" value={layer.opacity ?? 1} min={0} max={1} step={0.05} format={pct} onChange={(opacity, merge) => update({ opacity: opacity >= 1 ? undefined : opacity }, merge ? "opacity" : undefined)} reset={1} />
+      <div className="flex flex-wrap gap-1">
+        <LayerButton label="Move layer up (⌘])" onClick={() => p.moveLayer(layer.id, index + 1)} disabled={index >= stack.length - 1}>
+          <ArrowUp size={12} aria-hidden />
+          Up
+        </LayerButton>
+        <LayerButton label="Move layer down (⌘[)" onClick={() => p.moveLayer(layer.id, index - 1)} disabled={index <= 0}>
+          <ArrowDown size={12} aria-hidden />
+          Down
+        </LayerButton>
+        <LayerButton label="A 4-bar transform at the playhead on this layer" onClick={addHere}>
+          <Plus size={12} aria-hidden />
+          Add transform
+        </LayerButton>
+      </div>
+      <Group title={`Transforms on this layer · ${items.length}`}>
+        {items.length === 0 ? (
+          <p className="text-[12px] text-ink-2">None yet. Drag across bars on this layer’s row, or Add transform.</p>
+        ) : (
+          <ul className="space-y-0.5">
+            {items.map((t) => (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  onClick={() => useCustomizeUi.getState().setContext({ kind: "transform", id: t.id })}
+                  className="flex w-full items-center justify-between rounded-[var(--radius-sm)] px-1.5 py-1 text-left text-[12px] text-ink hover:bg-paper-3"
+                >
+                  <span className="truncate">{t.name}</span>
+                  <span className="tnum shrink-0 text-[11px] text-ink-3">
+                    bars {barNumber(infoMap, infoMap.measures[barAt(infoMap, t.start)].number)}–{barNumber(infoMap, infoMap.measures[barAt(infoMap, t.end - 1e-3)].number)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Group>
+    </section>
   );
 }

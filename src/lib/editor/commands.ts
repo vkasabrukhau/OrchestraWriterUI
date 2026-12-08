@@ -56,6 +56,7 @@ export type CommandId =
   | "layer.back"
   | "layer.toggle"
   | "layer.delete"
+  | "layer.add"
   | "view.editorPanel"
   | "view.timeline"
   | "view.score"
@@ -105,8 +106,11 @@ export interface CommandContext {
   panels: { editor: boolean; timeline: boolean; score: boolean; playback: boolean };
   /** Esc has something to do: cancel picking, restore a maximized panel, leave a group or transform view */
   escapable?: boolean;
-  /** the selected transform layer (ADR 0032), and what can be done with it */
-  layer?: { selected: boolean; enabled: boolean; top: boolean; bottom: boolean; canPaste: boolean } | null;
+  /**
+   * the Timeline selection (ADR 0033): `transform` when a transform is
+   * selected; `layer` when a layer is, directly or as that transform's layer
+   */
+  layer?: { transform: boolean; layer: boolean; enabled: boolean; top: boolean; bottom: boolean; canPaste: boolean } | null;
   showLabels: boolean;
   labelMode: "sections" | "parts";
   showSeating: boolean;
@@ -154,8 +158,9 @@ export interface CommandContext {
     addTransform?: () => void;
     /** Esc in priority order (picking, maximized panel, part, view) */
     escape?: () => void;
-    /** Customize only: the selected transform layer */
+    /** Customize only: the selected transform and its layer */
     layer?: {
+      add: () => void;
       duplicate: () => void;
       copy: () => void;
       paste: () => void;
@@ -299,23 +304,30 @@ export function clampPosition(p: { x: number; y: number }): { x: number; y: numb
   return { x: Math.min(0.97, Math.max(0.03, p.x)), y: Math.min(0.9, Math.max(0.05, p.y)) };
 }
 
-/** The transform layer commands (ADR 0032); their ⌘ keys pass through to the browser when they can't act. */
+/**
+ * The Timeline commands (ADR 0032, 0033). Transform commands need a selected
+ * transform; order and on/off act on the selected layer (or the selected
+ * transform's). Their ⌘ keys pass through to the browser when they can't act.
+ */
 function layerCommands(c: CommandContext): Command[] {
   const l = c.layer;
   const a = c.act.layer;
-  const on = Boolean(c.ready && l?.selected && a);
+  const ready = Boolean(c.ready && a);
+  const tf = ready && Boolean(l?.transform);
+  const ly = ready && Boolean(l?.layer);
   const run = (k: keyof NonNullable<CommandContext["act"]["layer"]>) => () => a?.[k]();
   const pass = { passThrough: true };
   return [
-    { id: "layer.duplicate", label: "Duplicate transform", shortcut: { key: "d", mod: true }, enabled: on, run: run("duplicate"), ...pass },
-    { id: "layer.copy", label: "Copy transform", shortcut: { key: "c", mod: true }, enabled: on, run: run("copy"), ...pass },
-    // paste needs a copied layer and no part selected (with a part selected, ⌘V stays the browser's)
-    { id: "layer.paste", label: "Paste transform at the playhead", shortcut: { key: "v", mod: true }, enabled: Boolean(c.ready && l?.canPaste && a && !c.selectedId), run: run("paste"), ...pass },
-    { id: "layer.split", label: "Split transform at the playhead", shortcut: { key: "k", mod: true }, enabled: on, run: run("split"), ...pass },
+    { id: "layer.duplicate", label: "Duplicate transform", shortcut: { key: "d", mod: true }, enabled: tf, run: run("duplicate"), ...pass },
+    { id: "layer.copy", label: "Copy transform", shortcut: { key: "c", mod: true }, enabled: tf, run: run("copy"), ...pass },
+    // paste needs a copied transform and no part selected (with a part selected, ⌘V stays the browser's)
+    { id: "layer.paste", label: "Paste transform at the playhead", shortcut: { key: "v", mod: true }, enabled: ready && Boolean(l?.canPaste) && !c.selectedId, run: run("paste"), ...pass },
+    { id: "layer.split", label: "Split transform at the playhead", shortcut: { key: "k", mod: true }, enabled: tf, run: run("split"), ...pass },
+    { id: "layer.delete", label: "Delete transform", enabled: tf, run: run("remove") },
+    { id: "layer.add", label: "New layer", enabled: Boolean(c.ready && a), run: run("add") },
     // at the top or bottom these still take the key (doing nothing): ⌘[ / ⌘] must not become the browser's Back / Forward
-    { id: "layer.forward", label: "Bring transform forward", shortcut: { key: "]", mod: true }, enabled: on, run: run("forward"), ...pass },
-    { id: "layer.back", label: "Send transform back", shortcut: { key: "[", mod: true }, enabled: on, run: run("back"), ...pass },
-    { id: "layer.toggle", label: l?.enabled === false ? "Turn transform on" : "Turn transform off", enabled: on, checked: on ? l?.enabled !== false : undefined, run: run("toggle") },
-    { id: "layer.delete", label: "Delete transform", enabled: on, run: run("remove") },
+    { id: "layer.forward", label: "Move layer up", shortcut: { key: "]", mod: true }, enabled: ly, run: run("forward"), ...pass },
+    { id: "layer.back", label: "Move layer down", shortcut: { key: "[", mod: true }, enabled: ly, run: run("back"), ...pass },
+    { id: "layer.toggle", label: l?.enabled === false ? "Turn layer on" : "Turn layer off", enabled: ly, checked: ly ? l?.enabled !== false : undefined, run: run("toggle") },
   ];
 }

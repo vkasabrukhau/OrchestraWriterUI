@@ -2,7 +2,7 @@
 
 import { partColors } from "@/lib/visualizer/scene";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Crosshair, Eye, EyeOff, GripVertical, Minus, Plus, X } from "lucide-react";
+import { Crosshair, Eye, EyeOff, GripVertical, Layers, Minus, Plus, X } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { buildRollIndex, queryWindow, zoomAt } from "@/lib/sync/roll";
@@ -12,7 +12,8 @@ import { useProject } from "@/lib/store/project";
 import { abandonDrag, beginDrag, endDrag, startGestureDrag } from "@/lib/editor/drag";
 import { layerMask } from "@/lib/visualizer/glow/display-rules";
 import { groupsOf } from "@/lib/visualizer/scene";
-import type { Transform } from "@/shared/display";
+import { layerActive, layerFree, layerOf, layerStack, type Transform, type TransformLayer } from "@/shared/display";
+import { toast } from "@/components/ui/toast";
 import { useProjectTiming } from "@/lib/store/useProjectTiming";
 import { cx } from "@/lib/utils/format";
 import { SHOW_LATER_PHASE } from "@/lib/editor/later-phase";
@@ -123,15 +124,23 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
 
   const zoom = (factor: number) => setView((v) => clampView(zoomAt(v, (v.t0 + v.t1) / 2, factor, { min: MIN_SPAN, max: duration }), duration));
 
-  // top layer first (the saved list is bottom to top)
-  const layers = useMemo(() => [...transforms].reverse(), [transforms]);
+  // the stack, top layer first (saved bottom to top)
+  const stack = useMemo(() => layerStack(display), [display]);
+  const rows = useMemo(() => [...stack].reverse(), [stack]);
+  const rowOf = useMemo(() => new Map(rows.flatMap(({ transforms: ts }, r) => ts.map((t) => [t.id, r] as const))), [rows]);
+  const layerRow = (id: string) => rows.findIndex((x) => x.layer.id === id);
   // a layer being dragged to a new place in the stack: `to` is its new index, bottom = 0
   const [reorder, setReorder] = useState<{ id: string; to: number } | null>(null);
 
-  // with a part selected, the layers that touch it stand out and the rest step back (off layers too)
+  // with a part selected, the transforms that touch it stand out and the rest step back
   const { groupOf } = useMemo(() => groupsOf(infoMap, display), [infoMap, display]);
   const masks = useMemo(() => new Map(transforms.map((t) => [t.id, layerMask(infoMap, display, groupOf, t)])), [infoMap, display, groupOf, transforms]);
   const selIndex = selectedId ? infoMap.instruments.findIndex((i) => i.id === selectedId) : -1;
+
+  // what's selected on the Timeline: the whole piece, a layer, or a transform (and so its layer)
+  const selTransform = !selectedId && context.kind === "transform" ? context.id : null;
+  const selLayer = selectedId ? null : context.kind === "layer" ? context.id : selTransform ? (stack.find((x) => x.transforms.some((t) => t.id === selTransform))?.layer.id ?? null) : null;
+  const wholePiece = !selectedId && context.kind === "global";
 
   const selectClip = (id: string) => {
     useEditor.getState().select(null);
@@ -141,23 +150,37 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
     const now = clock();
     if (clip && (now < clip.start || now >= clip.end)) seekScoreTime(Math.min(clip.end - 0.01, clip.start + clip.fadeIn + 0.01));
   };
+  const selectLayer = (id: string) => {
+    useEditor.getState().select(null);
+    ui().setContext({ kind: "layer", id });
+  };
+  const selectWhole = () => {
+    useEditor.getState().select(null);
+    ui().setContext({ kind: "global" });
+  };
 
-  const addClip = (start: number, end: number) => {
-    const id = useProject.getState().addTransform(start, end);
+  const addClip = (start: number, end: number, layer?: string) => {
+    const id = useProject.getState().addTransform(start, end, layer ?? selLayer ?? undefined);
     ui().setRange(null);
     if (id) selectClip(id);
+    else toast.info("There can be at most 64 transforms on 16 layers.");
   };
-  const addAtPlayhead = () => {
+  const addAtPlayhead = (layer?: string) => {
     // at the very end there is no bar after the playhead: use the last bar
     const i = Math.min(bars.length - 2, barIndex(clock()));
     if (i < 0) return;
-    addClip(bars[i], bars[Math.min(bars.length - 1, i + 4)]);
+    addClip(bars[i], bars[Math.min(bars.length - 1, i + 4)], layer);
+  };
+  const addLayer = () => {
+    const id = useProject.getState().addLayer(selLayer ?? undefined);
+    if (id) selectLayer(id);
+    else toast.info("There can be at most 16 layers.");
   };
   // T, from the editor's shortcuts
-  useEditorRequest("addTransform", () => (range ? addClip(range.start, range.end) : addAtPlayhead()));
+  useEditorRequest("addTransform", () => (range ? addClip(range.start, range.end, range.layer) : addAtPlayhead()));
 
-  // drag across the ruler or the pitch map: after a few px it marks a bar range; a click on the ruler still seeks
-  const rangeDrag = (e: ReactPointerEvent, seekOnClick: boolean) => {
+  // drag across a track, the ruler or the pitch map: after a few px it marks a bar range; a click does `onClick`
+  const rangeDrag = (e: ReactPointerEvent, onClick?: () => void, layer?: string) => {
     if (e.button !== 0) return;
     const sx = e.clientX;
     const t0 = tOf(sx);
@@ -171,15 +194,15 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
       const a = snap(Math.min(t0, t1));
       let b = snap(Math.max(t0, t1));
       if (b <= a) b = bars[Math.min(bars.length - 1, barIndex(a) + 1)];
-      ui().setRange({ start: a, end: b });
+      ui().setRange({ start: a, end: b, ...(layer ? { layer } : {}) });
     };
     const up = () => {
       target.removeEventListener("pointermove", move);
       target.removeEventListener("pointerup", up);
       target.removeEventListener("pointercancel", up);
-      if (!dragging && seekOnClick) {
+      if (!dragging && onClick) {
         ui().setRange(null);
-        seekScoreTime(t0);
+        onClick();
       }
     };
     target.addEventListener("pointermove", move);
@@ -187,104 +210,125 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
     target.addEventListener("pointercancel", up);
   };
 
+  const rangeRow = range ? (range.layer ? layerRow(range.layer) : -1) : -1;
+
   return (
     <section aria-label="Timeline" style={{ "--tl-label": `${LABEL}px` } as React.CSSProperties} className="relative flex min-h-0 flex-1 select-none flex-col bg-paper text-[11px]">
       {/* ruler */}
       <TrackRow
         label={
-          <span className="flex items-center gap-0.5">
+          <span className="flex w-full items-center gap-0.5">
             <ToolButton label="Zoom out" size="sm" onClick={() => zoom(1.5)} disabled={span >= duration - 1e-6}>
               <Minus size={12} aria-hidden />
             </ToolButton>
             <ToolButton label="Zoom in" size="sm" onClick={() => zoom(1 / 1.5)} disabled={span <= MIN_SPAN + 1e-6}>
               <Plus size={12} aria-hidden />
             </ToolButton>
+            <span className="ml-auto" />
+            <ToolButton label="New layer" size="sm" onClick={addLayer}>
+              <Layers size={12} aria-hidden />
+            </ToolButton>
           </span>
         }
         className="h-6"
       >
-        <Ruler infoMap={infoMap} view={view} width={width} onPointerDown={(e) => rangeDrag(e, true)} />
+        <Ruler infoMap={infoMap} view={view} width={width} onPointerDown={(e) => rangeDrag(e, () => seekScoreTime(tOf(e.clientX)))} />
+      </TrackRow>
+
+      {/* Effects go here, above the layers, when the motif-detection work lands (ADR 0033) */}
+
+      {/* layers, top first: each holds transforms that don't overlap (ADR 0033) */}
+      {rows.length > 0 && (
+        <div className="relative max-h-[50%] min-h-[26px] shrink-0 overflow-y-auto overflow-x-hidden">
+          <div role="list" aria-label="Layers, top first" className="relative">
+            {rows.map(({ layer, transforms: ts }, row) => {
+              const index = stack.length - 1 - row;
+              const selected = selLayer === layer.id;
+              const dropRow = reorder ? stack.length - 1 - reorder.to : -1;
+              const off = !layerActive(layer);
+              return (
+                <div
+                  key={layer.id}
+                  role="listitem"
+                  aria-label={`${layer.name}${off ? " (off)" : ""}, ${ts.length} transform${ts.length === 1 ? "" : "s"}`}
+                  className={cx("relative flex border-b border-line/70", selected && "bg-brass-soft/40", reorder?.id === layer.id && "opacity-60")}
+                  style={{ height: ROW }}
+                >
+                  {reorder && reorder.id !== layer.id && dropRow === row && (
+                    <span aria-hidden className={cx("pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-brass", reorder.to > stack.findIndex((x) => x.layer.id === reorder.id) ? "top-0" : "bottom-0")} />
+                  )}
+                  <LayerHeader layer={layer} index={index} count={stack.length} selected={selected} onSelect={() => selectLayer(layer.id)} onReorder={setReorder} />
+                  <div
+                    className={cx("relative min-w-0 flex-1 cursor-crosshair", off && "bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--line)_6px_7px)]")}
+                    onPointerDown={(e) => rangeDrag(e, () => selectLayer(layer.id), layer.id)}
+                    title="Click to select the layer; drag across bars to mark a passage on it"
+                  />
+                </div>
+              );
+            })}
+            {/* every transform in one place, so a drag to another layer moves it without remounting it */}
+            <div className="pointer-events-none absolute inset-y-0 right-0 overflow-hidden" style={{ left: LABEL + 1 }}>
+              {rangeRow >= 0 && range && (
+                <span className="pointer-events-auto absolute flex items-center gap-1" style={{ top: rangeRow * ROW + 3, left: Math.min(width - 150, Math.max(0, xOf(range.end) + 4)) }}>
+                  <AddRangeButtons onAdd={() => addClip(range.start, range.end, range.layer)} onClear={() => ui().setRange(null)} />
+                </span>
+              )}
+              {transforms.map((c) => {
+                const row = rowOf.get(c.id) ?? 0;
+                const mask = masks.get(c.id);
+                const layer = rows[row]?.layer;
+                return (
+                  <TransformBlock
+                    key={c.id}
+                    clip={c}
+                    top={row * ROW + 3}
+                    left={xOf(c.start)}
+                    width={Math.max(6, xOf(c.end) - xOf(c.start))}
+                    pxPerSec={width / span}
+                    selected={selTransform === c.id}
+                    dim={selIndex >= 0 && !mask?.[selIndex]}
+                    off={layer ? !layerActive(layer) : false}
+                    dtOf={dtOf}
+                    snap={snap}
+                    bars={bars}
+                    barIndex={barIndex}
+                    row={row}
+                    rows={rows.map((x) => x.layer.id)}
+                    onSelect={() => selectClip(c.id)}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* the whole piece: selecting it edits everything (Display) */}
+      <TrackRow label={<span className="truncate font-medium text-ink-2">Whole piece</span>} className="h-7">
+        <div className="absolute inset-0 cursor-crosshair" onPointerDown={(e) => rangeDrag(e, selectWhole)} title="Click to edit the whole piece; drag across bars to mark a passage">
+          <span
+            className={cx(
+              "pointer-events-none absolute inset-x-0.5 inset-y-1 flex items-center rounded-[var(--radius-xs)] border px-2 text-[10.5px] font-medium",
+              wholePiece ? "border-brass-3 bg-brass text-[#1d1a16]" : "border-line-strong bg-paper-2 text-ink-2",
+            )}
+          >
+            {transforms.length === 0 && !range ? "The whole piece. Drag across bars, or press T, to change a passage." : "The whole piece"}
+          </span>
+        </div>
+        {range && rangeRow < 0 && (
+          <span className="absolute top-1 flex items-center gap-1" style={{ left: Math.min(width - 150, Math.max(0, xOf(range.end) + 4)) }}>
+            <AddRangeButtons onAdd={() => addClip(range.start, range.end)} onClear={() => ui().setRange(null)} />
+          </span>
+        )}
       </TrackRow>
 
       {/* pitch map */}
       <div className="flex min-h-[40px] flex-1 border-b border-line">
         <div className="flex w-[var(--tl-label)] shrink-0 items-start border-r border-line px-2 py-1 text-ink-3">Pitch</div>
-        <div ref={plotRef} className="relative min-w-0 flex-1 cursor-crosshair overflow-hidden" onPointerDown={(e) => rangeDrag(e, false)} title="Drag across bars to mark a passage for a transform">
+        <div ref={plotRef} className="relative min-w-0 flex-1 cursor-crosshair overflow-hidden" onPointerDown={(e) => rangeDrag(e)} title="Drag across bars to mark a passage for a transform">
           <PitchMap infoMap={infoMap} display={display} view={view} />
         </div>
       </div>
-
-      {/* Transforms: what changes over a passage (ADR 0030), as layers (ADR 0032) */}
-      <TrackRow label={<TrackLabel name={transforms.length ? `Transforms · ${transforms.length}` : "Transforms"} add="Add transform (T)" onAdd={addAtPlayhead} />} className="h-6">
-        {transforms.length === 0 && !range && (
-          <p className="pointer-events-none absolute inset-0 flex items-center px-2 text-[11.5px] text-ink-2">Drag across bars on the ruler to change a passage, or press T.</p>
-        )}
-        {transforms.length > 1 && (
-          <p className="pointer-events-none absolute inset-0 flex items-center px-2 text-[10.5px] text-ink-3">Higher layers apply on top of lower ones.</p>
-        )}
-        {range && (
-          <span className="absolute top-1 flex items-center gap-1" style={{ left: Math.min(width - 150, Math.max(0, xOf(range.end) + 4)) }}>
-            <button
-              type="button"
-              onClick={() => addClip(range.start, range.end)}
-              className="flex h-[18px] items-center gap-1 rounded-full bg-ink px-2 text-[11px] font-medium text-paper shadow-xs"
-            >
-              <Plus size={11} aria-hidden />
-              Add transform
-            </button>
-            <button type="button" onClick={() => ui().setRange(null)} aria-label="Clear the marked passage" className="grid h-[18px] w-[18px] place-items-center rounded-full text-ink-2 hover:bg-paper-3">
-              <X size={11} aria-hidden />
-            </button>
-          </span>
-        )}
-      </TrackRow>
-      {layers.length > 0 && (
-        <div role="list" aria-label="Transform layers, top first" className="max-h-[45%] min-h-[24px] shrink-0 overflow-y-auto overflow-x-hidden">
-          {layers.map((c, row) => {
-            const index = transforms.length - 1 - row;
-            const mask = masks.get(c.id);
-            const dim = selIndex >= 0 && !mask?.[selIndex];
-            const selected = !selectedId && context.kind === "transform" && context.id === c.id;
-            const dropRow = reorder ? transforms.length - 1 - reorder.to : -1;
-            return (
-              <div
-                key={c.id}
-                role="listitem"
-                className={cx("relative flex border-b border-line/70", selected && "bg-brass-soft/40", reorder?.id === c.id && "opacity-60")}
-                style={{ height: ROW }}
-              >
-                {reorder && reorder.id !== c.id && dropRow === row && (
-                  <span aria-hidden className={cx("pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-brass", reorder.to > transforms.findIndex((t) => t.id === reorder.id) ? "top-0" : "bottom-0")} />
-                )}
-                <LayerHeader
-                  clip={c}
-                  index={index}
-                  count={transforms.length}
-                  selected={selected}
-                  onSelect={() => selectClip(c.id)}
-                  onReorder={setReorder}
-                />
-                <div className="relative min-w-0 flex-1 overflow-hidden">
-                  <TransformBlock
-                    clip={c}
-                    top={3}
-                    left={xOf(c.start)}
-                    width={Math.max(6, xOf(c.end) - xOf(c.start))}
-                    pxPerSec={width / span}
-                    selected={selected}
-                    dim={dim}
-                    dtOf={dtOf}
-                    snap={snap}
-                    bars={bars}
-                    barIndex={barIndex}
-                    onSelect={() => selectClip(c.id)}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
 
       {/* Effects: later phase and undefined (ADR 0030), hidden */}
       {SHOW_LATER_PHASE && (
@@ -312,6 +356,20 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
         <div ref={headRef} className="absolute inset-y-0 left-0 w-px bg-brass" style={{ opacity: 0 }} />
       </div>
     </section>
+  );
+}
+
+function AddRangeButtons({ onAdd, onClear }: { onAdd: () => void; onClear: () => void }) {
+  return (
+    <>
+      <button type="button" onClick={onAdd} className="flex h-[18px] items-center gap-1 rounded-full bg-ink px-2 text-[11px] font-medium text-paper shadow-xs">
+        <Plus size={11} aria-hidden />
+        Add transform
+      </button>
+      <button type="button" onClick={onClear} aria-label="Clear the marked passage" className="grid h-[18px] w-[18px] place-items-center rounded-full text-ink-2 hover:bg-paper-3">
+        <X size={11} aria-hidden />
+      </button>
+    </>
   );
 }
 
@@ -433,13 +491,14 @@ function PitchMap({ infoMap, display, view }: { infoMap: InfoMap; display: Displ
 }
 
 /** Drag helper: calls `onMove(dx)` with the pointer's travel since the press. */
-function dragHandler(onMove: (dx: number) => void, onEnd?: () => void) {
+function dragHandler(onMove: (dx: number, dy: number) => void, onEnd?: () => void) {
   return (e: ReactPointerEvent) => {
     if (e.button !== 0) return;
     const startX = e.clientX;
+    const startY = e.clientY;
     const target = e.currentTarget as HTMLElement;
     target.setPointerCapture(e.pointerId);
-    const move = (ev: PointerEvent) => onMove(ev.clientX - startX);
+    const move = (ev: PointerEvent) => onMove(ev.clientX - startX, ev.clientY - startY);
     const up = () => {
       target.removeEventListener("pointermove", move);
       target.removeEventListener("pointerup", up);
@@ -458,14 +517,14 @@ function dragHandler(onMove: (dx: number) => void, onEnd?: () => void) {
  * (or arrow keys on the grip).
  */
 function LayerHeader({
-  clip,
+  layer: clip,
   index,
   count,
   selected,
   onSelect,
   onReorder,
 }: {
-  clip: Transform;
+  layer: TransformLayer;
   index: number;
   count: number;
   selected: boolean;
@@ -535,7 +594,7 @@ function LayerHeader({
       </button>
       <button
         type="button"
-        onClick={() => p().updateTransform(clip.id, { enabled: !on })}
+        onClick={() => p().updateLayer(clip.id, { enabled: on ? false : undefined })}
         aria-pressed={on}
         aria-label={on ? `Turn ${clip.name} off` : `Turn ${clip.name} on`}
         title={on ? "On: click to turn this layer off" : "Off: click to turn it on"}
@@ -561,7 +620,7 @@ function LayerHeader({
           aria-label="Layer name"
           onChange={(e) => setDraft(e.target.value)}
           onBlur={() => {
-            if (draft.trim()) p().updateTransform(clip.id, { name: draft.trim() });
+            if (draft.trim()) p().updateLayer(clip.id, { name: draft.trim() });
             setDraft(null);
           }}
           onKeyDown={(e) => {
@@ -591,6 +650,9 @@ function TransformBlock({
   snap,
   bars,
   barIndex,
+  off,
+  row,
+  rows,
   onSelect,
 }: {
   clip: Transform;
@@ -604,6 +666,11 @@ function TransformBlock({
   snap: (t: number) => number;
   bars: number[];
   barIndex: (t: number) => number;
+  /** its layer is off or at 0 % */
+  off: boolean;
+  /** its layer's row (top first), and every layer's id by row */
+  row: number;
+  rows: string[];
   onSelect: () => void;
 }) {
   const p = useProject.getState;
@@ -613,24 +680,24 @@ function TransformBlock({
   useEffect(() => () => liveEnd.current?.(), [liveEnd]);
   // each drag is one undo step; nothing is recorded until the pointer actually moves
   // Esc or ⌘Z mid-drag cancels it: the clip goes back and later moves do nothing
-  const gestureDrag = (apply: (dt: number) => void) => {
+  const gestureDrag = (apply: (dt: number, dy: number) => void) => {
     let end: (() => void) | null = null;
     let cancelled = false;
     return (e: ReactPointerEvent) => {
       cancelled = false;
       end = null;
       dragHandler(
-        (dx) => {
+        (dx, dy) => {
           if (cancelled) return;
           if (!end) {
-            if (Math.abs(dx) < 3) return;
+            if (Math.abs(dx) < 3 && Math.abs(dy) < ROW / 2) return;
             end = startGestureDrag(() => {
               cancelled = true;
               liveEnd.current = null;
             });
             liveEnd.current = end;
           }
-          apply(dtOf(dx));
+          apply(dtOf(dx), dy);
         },
         () => {
           end?.();
@@ -642,14 +709,38 @@ function TransformBlock({
   };
   const len = clip.end - clip.start;
   const last = bars[bars.length - 1];
-  const body = gestureDrag((dt) => {
+  // moving: along the bars, and up or down to another layer; it stops against its neighbors
+  const place = (s0: number, layer: string): { start: number; end: number } | null => {
+    const d = p().display;
+    if (!d) return null;
     // the whole clip stays inside the piece: it stops at the last bar line
-    let s = Math.max(0, snap(Math.min(clip.start + dt, last - len)));
+    let s = Math.max(0, snap(Math.min(s0, last - len)));
     if (s >= last) s = bars[Math.max(0, bars.length - 2)];
     let e = Math.min(last, snap(s + len));
     if (e <= s) e = bars[Math.min(bars.length - 1, barIndex(s) + 1)];
-    update({ start: s, end: e });
+    if (layerFree(d, layer, s, e, clip.id)) return { start: s, end: e };
+    // against the neighbor it runs into: the nearest free place of the same length
+    const others = (d.transforms ?? []).filter((t) => t.id !== clip.id && layerOf(d, t) === layer);
+    const tries = others.flatMap((t) => [t.end, t.start - (e - s)]).filter((x) => x >= 0 && x + (e - s) <= last + 1e-6);
+    tries.sort((a, b) => Math.abs(a - s) - Math.abs(b - s));
+    for (const x of tries) if (layerFree(d, layer, x, x + (e - s), clip.id)) return { start: x, end: x + (e - s) };
+    return null;
+  };
+  const body = gestureDrag((dt, dy) => {
+    const want = Math.max(0, Math.min(rows.length - 1, row + Math.round(dy / ROW)));
+    const layer = rows[want] ?? rows[row];
+    // onto the layer under the pointer when there's room there, else along its own
+    const there = place(clip.start + dt, layer);
+    if (there) return update({ ...there, layer });
+    const here = layer !== rows[row] ? place(clip.start + dt, rows[row]) : null;
+    if (here) update(here);
   });
+  const toRow = (n: number) => {
+    const layer = rows[row + n];
+    const d = p().display;
+    if (!layer || !d) return;
+    if (layerFree(d, layer, clip.start, clip.end, clip.id)) update({ layer });
+  };
   const edgeL = gestureDrag((dt) => {
     const s = snap(clip.start + dt);
     if (s < clip.end) update({ start: Math.max(0, s) });
@@ -678,10 +769,9 @@ function TransformBlock({
   // (at most half the clip each, like the panel's fields)
   const fadeInDrag = gestureDrag((dt) => update({ fadeIn: Math.max(0, Math.min(len / 2, clip.fadeIn + dt)) }));
   const fadeOutDrag = gestureDrag((dt) => update({ fadeOut: Math.max(0, Math.min(len / 2, clip.fadeOut - dt)) }));
-  const off = clip.enabled === false;
 
   return (
-    <div className={cx("group/clip absolute h-[18px]", (dim || off) && "opacity-40")} style={{ top, left, width }}>
+    <div className={cx("group/clip pointer-events-auto absolute h-[18px]", (dim || off) && "opacity-40")} style={{ top, left, width }}>
       <button
         type="button"
         onPointerDown={(e) => {
@@ -698,9 +788,15 @@ function TransformBlock({
             e.stopPropagation();
             shiftBars(e.key === "ArrowLeft" ? -1 : 1, e.shiftKey);
           }
+          // Alt+↑ / ↓: to the layer above or below, when it's free there
+          if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+            e.preventDefault();
+            e.stopPropagation();
+            toRow(e.key === "ArrowUp" ? -1 : 1);
+          }
         }}
         aria-pressed={selected}
-        aria-label={`${clip.name}${off ? " (off)" : ""}${clip.invert ? ", inverted" : ""}, ${clip.combine === "add" ? "adds to" : "replaces"} what's below. Arrow keys move it by a bar; Shift+arrows change its length; Delete removes it.`}
+        aria-label={`${clip.name}${off ? " (off)" : ""}${clip.invert ? ", inverted" : ""}, ${clip.combine === "add" ? "adds to" : "replaces"} what's below. Arrow keys move it by a bar; Shift+arrows change its length; Alt+up or down moves it to another layer; Delete removes it.`}
         className={cx(
           "absolute inset-0 flex cursor-grab items-center gap-1 overflow-hidden rounded-[var(--radius-xs)] border px-1.5 text-[10.5px] font-medium active:cursor-grabbing",
           off && "border-dashed",

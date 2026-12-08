@@ -232,11 +232,11 @@ describe("useEditorRequest", () => {
 
 describe("transform layer keys (ADR 0032)", () => {
   const mod = () => (navigator.platform.toLowerCase().includes("mac") ? { metaKey: true } : { ctrlKey: true });
-  const selected = { layer: { selected: true, enabled: true, top: false, bottom: false, canPaste: true } };
+  const selected = { layer: { transform: true, layer: true, enabled: true, top: false, bottom: false, canPaste: true } };
 
   it("⌘C, ⌘D, ⌘[ stay the browser's when no layer is selected", () => {
     useEditor.setState({ selectedId: null });
-    const { getByTestId } = render(<Harness extra={{ layer: { ...selected.layer, selected: false, canPaste: false } }} />);
+    const { getByTestId } = render(<Harness extra={{ layer: { ...selected.layer, transform: false, layer: false, canPaste: false } }} />);
     const other = getByTestId("other");
     other.focus();
     expect(fireEvent.keyDown(other, { key: "c", code: "KeyC", ...mod() })).toBe(true);
@@ -279,7 +279,7 @@ describe("transform layer keys (ADR 0032)", () => {
     expect(fireEvent.keyDown(other, { key: "]", code: "BracketRight", ...mod() })).toBe(false);
     unmount();
     useEditor.setState({ selectedId: "P1" });
-    const again = render(<Harness extra={{ layer: { selected: false, enabled: true, top: false, bottom: false, canPaste: true } }} />);
+    const again = render(<Harness extra={{ layer: { transform: false, layer: false, enabled: true, top: false, bottom: false, canPaste: true } }} />);
     const o2 = again.getByTestId("other");
     o2.focus();
     expect(fireEvent.keyDown(o2, { key: "v", code: "KeyV", ...mod() })).toBe(true);
