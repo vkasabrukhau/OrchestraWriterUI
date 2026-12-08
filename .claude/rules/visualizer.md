@@ -22,7 +22,8 @@ saturation or brightness follow pitch, part or dynamic, transforms change
 them over a passage, and movement may pull parts toward a point. The default
 stays color = group (section), brightness = written dynamic. Any rule that
 changes what color or brightness means gets a legend line on the stage and in
-the video, and remapped parts' labels drop the dynamic.
+the video, and remapped parts' labels drop the dynamic. Transforms apply as
+layers in stack order (ADR 0032); a layer that is off or at 0 % is skipped.
 
 - Start from a **labeled orchestra seating layout**. Every part is independently
   selectable and movable; positions and colors are saved in the project file.

@@ -17,7 +17,10 @@ paths:
   mode to make a color group), Color groups, Stage, Movement (ADR 0029, 0030).
   Other views: Part, Color group, Transform. The Timeline is for editing:
   transforms are made there (drag across bars on the ruler, or T) and snap to
-  bars. Effects are later phase and hidden, not shown disabled.
+  bars. Transforms are layers (ADR 0032): one row each, top layer first; a
+  higher layer applies on top. Esc has one handler, in `useEditorCommands`;
+  drags register in `src/lib/editor/drag.ts` so Esc and ⌘Z can cancel them.
+  Effects are later phase and hidden, not shown disabled.
 - Preview: large visualization plus collapsible score, orchestra viewer, and
   visualizer panels; playback controls, score page navigation independent of
   the playing measure, current-measure highlight, click a measure to start.

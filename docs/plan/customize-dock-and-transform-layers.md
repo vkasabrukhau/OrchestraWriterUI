@@ -108,8 +108,10 @@ There are five, and each is one movable box with a slim header.
 - Each row has a header with:
   - the eye (on/off);
   - the name (double-click to rename);
-  - a blend badge;
-  - a grip to drag the row up or down to reorder.
+  - the opacity, when it isn't 100 %;
+  - a grip to drag the row up or down to reorder (or ↑ / ↓ on the grip).
+- The clip shows the blend (Repl / Add) and "Inv" for an inverted mask; an
+  off layer is struck through with a dashed clip.
 - Clips sit on their layer's row.
 - With a part selected, rows that don't touch it are dimmed.
 
@@ -124,21 +126,27 @@ There are five, and each is one movable box with a slim header.
 | Reorder | Drag the row grip; ⌘] / ⌘[ bring forward or send back; the panel's Forward and Back buttons. |
 | Duplicate | ⌘D: a copy right after the clip, one layer up. |
 | Copy / paste | ⌘C, then ⌘V pastes at the playhead's bar. |
-| Split | S at the playhead: two layers with the same settings. |
-| On / off | The eye on the row, or H. |
+| Split | ⌘K at the playhead's nearest bar line, inside the clip: two layers with the same settings (S and H keep their meanings). |
+| On / off | The eye on the row, the panel's On switch, or Edit → Turn transform off. |
 | Opacity | A slider in the panel. |
 | Invert mask | A checkbox under "Applies to". |
-| Delete | Delete or Backspace, or the panel's trash button. |
+| Delete | Delete or Backspace on a focused clip, the panel's trash button, or Edit → Delete transform. |
 | Loop it | "Play this passage" (loops the clip's bars). |
 | Undo | A new layer and its first edits are one undo step until it is deselected. Every drag is one step, and ⌘Z during a drag cancels the drag. |
 
 ### Fixes from the ADR 0030 report
 1. Creating a transform is one undo step until it is deselected (above).
-2. Labels and list dots take the glow's per-frame color (`composed.colors`),
-   so "color follows pitch" shows in the labels too.
+2. Labels take the glow's per-frame color (`composed.colors`), so "color
+   follows pitch" shows in the labels too. (The parts list's dots still show
+   the base color.)
 3. ⌘Z during a drag: the drag is cancelled (its edits are undone) and the
    pointer is released, instead of each later move becoming its own step.
-4. Esc while picking a pull point only cancels the pick.
+4. Esc while picking a pull point only cancels the pick. One Esc handler
+   (`useEditorCommands`) goes: a drag in progress → picking → a maximized
+   panel → the selected part → back to Display. Text fields, menus and
+   dialogs keep their own Esc.
+5. ⌘C, ⌘V, ⌘D, ⌘K, ⌘[ and ⌘] act only with a layer selected; otherwise, while
+   typing, or with text selected, they stay the browser's.
 
 ### Not in this work
 **Effects** stay hidden. The team's `feat/motif-detection` branch defines
