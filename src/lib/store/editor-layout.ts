@@ -1,108 +1,69 @@
 "use client";
 
 import { create } from "zustand";
-import type { EditorPanel } from "./editor";
+import { DEFAULT_DOCK, parseDock, setHidden, type DockId, type DockModel } from "@/lib/editor/dock";
 
 /**
- * The Customize editor's layout (ADR 0027), remembered per browser
- * (localStorage), like the Sync layout. View state only: never part of the
- * project. Written on user changes only; when the window is too small for
- * the stored sizes, `fitPanels` shrinks what is shown without storing it.
+ * The Customize editor's layout (ADR 0031), remembered per browser
+ * (localStorage). View state only: never part of the project. Written on
+ * user changes only.
  *
- * - `editor`: the Editor panel's width, px
- * - `timeline`: the Timeline's height, px
- * - `renderScale`: the Viewer's canvas resolution (1, ½, ¼); export always renders at full scale
+ * - `dock`: where each panel is, its size and state (`src/lib/editor/dock.ts`)
+ * - `renderScale`: the Stage's canvas resolution while editing (1, ½, ¼);
+ *   Preview and the export always render at full scale
  */
-export type EditorPanelSizes = Record<EditorPanel, number>;
 export type RenderScale = 1 | 0.5 | 0.25;
 export const RENDER_SCALES: readonly RenderScale[] = [1, 0.5, 0.25];
 
-export const DEFAULT_PANEL_SIZES: EditorPanelSizes = { editor: 300, timeline: 260 };
-
-/** [min, max] per panel, px */
-export const PANEL_LIMITS: Record<EditorPanel, readonly [number, number]> = {
-  editor: [260, 480],
-  timeline: [150, 560],
-};
-
-/** the Viewer never gets narrower than this when the Editor panel grows */
-export const VIEWER_MIN_WIDTH = 420;
-/** the Viewer (stage and transport) never gets shorter than this when the Timeline grows */
-export const VIEWER_MIN_HEIGHT = 260;
-
-const KEY = "ov:editor-layout:v2";
-const PANELS: EditorPanel[] = ["editor", "timeline"];
-
-const clamp = (v: number, [min, max]: readonly [number, number]) => Math.round(Math.max(min, Math.min(max, v)));
+const KEY = "ov:editor-layout:v3";
+/** the fixed two-panel layout before the dock; only its render scale carries over */
+const OLD_KEY = "ov:editor-layout:v2";
 
 interface StoredLayout {
-  sizes: EditorPanelSizes;
+  dock: DockModel;
   renderScale: RenderScale;
 }
 
-const DEFAULTS: StoredLayout = { sizes: DEFAULT_PANEL_SIZES, renderScale: 1 };
+const DEFAULTS: StoredLayout = { dock: DEFAULT_DOCK, renderScale: 1 };
+
+function readScale(v: unknown): RenderScale {
+  return RENDER_SCALES.find((s) => s === v) ?? 1;
+}
 
 /** The stored layout, or the defaults when it is missing, unreadable or blocked. */
 export function readLayout(): StoredLayout {
   try {
-    const raw = typeof window === "undefined" ? null : window.localStorage.getItem(KEY);
-    if (!raw) return DEFAULTS;
-    const v = JSON.parse(raw) as Partial<Record<EditorPanel | "renderScale", unknown>>;
-    const sizes = { ...DEFAULT_PANEL_SIZES };
-    for (const p of PANELS) {
-      const n = v[p];
-      if (typeof n === "number" && Number.isFinite(n)) sizes[p] = clamp(n, PANEL_LIMITS[p]);
+    if (typeof window === "undefined") return DEFAULTS;
+    const raw = window.localStorage.getItem(KEY);
+    if (raw) {
+      const v = JSON.parse(raw) as { dock?: unknown; renderScale?: unknown };
+      return { dock: parseDock(v.dock) ?? DEFAULT_DOCK, renderScale: readScale(v.renderScale) };
     }
-    const scale = RENDER_SCALES.find((s) => s === v.renderScale) ?? 1;
-    return { sizes, renderScale: scale };
+    const old = window.localStorage.getItem(OLD_KEY);
+    if (old) return { dock: DEFAULT_DOCK, renderScale: readScale((JSON.parse(old) as { renderScale?: unknown }).renderScale) };
+    return DEFAULTS;
   } catch {
     return DEFAULTS;
   }
 }
 
-export interface FittedPanels {
-  /** sizes to draw */
-  size: EditorPanelSizes;
-  /** the largest each panel can be dragged to right now */
-  max: EditorPanelSizes;
-}
-
-/**
- * Fits the stored sizes into the editor (`width` × `height`, 0 when not
- * measured yet): the Editor panel gives up width so the Viewer keeps
- * `VIEWER_MIN_WIDTH`, the Timeline gives up height so it keeps
- * `VIEWER_MIN_HEIGHT`. No panel goes below its minimum.
- */
-export function fitPanels(stored: EditorPanelSizes, box: { width: number; height: number }): FittedPanels {
-  const max: EditorPanelSizes = {
-    editor: box.width > 0 ? clamp(box.width - VIEWER_MIN_WIDTH, PANEL_LIMITS.editor) : PANEL_LIMITS.editor[1],
-    timeline: box.height > 0 ? clamp(box.height - VIEWER_MIN_HEIGHT, PANEL_LIMITS.timeline) : PANEL_LIMITS.timeline[1],
-  };
-  return {
-    size: {
-      editor: Math.min(clamp(stored.editor, PANEL_LIMITS.editor), max.editor),
-      timeline: Math.min(clamp(stored.timeline, PANEL_LIMITS.timeline), max.timeline),
-    },
-    max,
-  };
+function write(layout: StoredLayout) {
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(layout));
+  } catch {
+    // storage blocked or full: the layout just isn't remembered
+  }
 }
 
 interface EditorLayoutState extends StoredLayout {
   loaded: boolean;
   load: () => void;
-  /** a user change: applied and remembered */
-  resize: (panel: EditorPanel, px: number) => void;
-  /** back to the default size (double-click on a border) */
-  reset: (panel: EditorPanel) => void;
+  /** a user change to the dock: applied and remembered */
+  setDock: (dock: DockModel) => void;
+  /** show or hide a panel (View menu, Alt+1…4) */
+  togglePanel: (id: DockId) => void;
+  resetLayout: () => void;
   setRenderScale: (scale: RenderScale) => void;
-}
-
-function write(layout: StoredLayout) {
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify({ ...layout.sizes, renderScale: layout.renderScale }));
-  } catch {
-    // storage blocked or full: the layout just isn't remembered
-  }
 }
 
 export const useEditorLayout = create<EditorLayoutState>((set, get) => ({
@@ -112,14 +73,23 @@ export const useEditorLayout = create<EditorLayoutState>((set, get) => ({
     if (get().loaded) return;
     set({ ...readLayout(), loaded: true });
   },
-  resize: (panel, px) => {
-    const sizes = { ...get().sizes, [panel]: clamp(px, PANEL_LIMITS[panel]) };
-    set({ sizes });
-    write({ sizes, renderScale: get().renderScale });
+  setDock: (dock) => {
+    if (dock === get().dock) return;
+    set({ dock });
+    write({ dock, renderScale: get().renderScale });
   },
-  reset: (panel) => get().resize(panel, DEFAULT_PANEL_SIZES[panel]),
+  togglePanel: (id) => {
+    const { dock } = get();
+    get().setDock(setHidden(dock, id, !dock.hidden.includes(id)));
+  },
+  resetLayout: () => get().setDock(DEFAULT_DOCK),
   setRenderScale: (renderScale) => {
     set({ renderScale });
-    write({ sizes: get().sizes, renderScale });
+    write({ dock: get().dock, renderScale });
   },
 }));
+
+/** Whether a panel is shown (not hidden; it may be minimized). */
+export function usePanelShown(id: DockId): boolean {
+  return useEditorLayout((s) => !s.dock.hidden.includes(id));
+}
