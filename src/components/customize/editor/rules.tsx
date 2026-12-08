@@ -444,7 +444,7 @@ export function PullControls({ pull, onChange, pick }: { pull: Pull | null; onCh
             onChange={(strength, merge) => onChange({ ...pull, strength }, merge ? "pull-strength" : undefined)}
             reset={0.5}
           />
-          <p className="pl-1 text-[11.5px] leading-snug text-ink-2">At 100% a part moves {Math.round(PULL_MAX * 100)}% of the way, so parts never pile up. Seats don’t change.</p>
+          <p className="pl-1 text-[11.5px] leading-snug text-ink-2">Parts drift toward the point while they play, further the louder the written dynamic, and settle back when they stop. At 100% a loud part goes {Math.round(PULL_MAX * 100)}% of the way, so parts never pile up. Seats don’t change.</p>
         </>
       )}
     </div>

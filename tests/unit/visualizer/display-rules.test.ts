@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { InfoMap, Instrument, Note } from "@/shared/info-map";
 import { flatRule, resolveGroups, type ColorRule, type Transform } from "@/shared/display";
 import { defaultDisplay } from "@/lib/store/display-defaults";
-import { composeFrame, displayLayer, envelope, GlowTrack, hexToLch, lchToRgb, NEUTRAL_DRIVE, prepareEvents, ruleStrip, seatFor } from "@/lib/visualizer/glow";
+import { composeFrame, displayLayer, envelope, F, FIELDS, GlowTrack, hexToLch, lchToRgb, NEUTRAL_DRIVE, prepareEvents, ruleStrip, seatFor } from "@/lib/visualizer/glow";
 import { hexToRgb01, rgbToLch } from "@/lib/visualizer/glow/color-rule";
 import type { DisplaySettings } from "@/shared/project-file";
 
@@ -189,24 +189,46 @@ describe("labels follow the glow (ADR 0032)", () => {
   });
 });
 
-describe("pull toward a point", () => {
+describe("pull toward a point: a drift, like the library's harmony links (ADR 0033)", () => {
   const point = { x: 0.5, y: 0.3, strength: 1 };
+  const ampAt = (t: number, id: string) => {
+    const p = events.parts.findIndex((x) => x.id === id);
+    return Math.min(1, Math.max(0, track.sample(t).parts[p * FIELDS + F.amp]));
+  };
 
-  it("moves a part 60 % of the way at full strength, and a drag can invert it exactly", () => {
+  it("drifts a part toward the point as strongly as it sounds, at most 60 %; a drag inverts it exactly", () => {
     const d0 = defaultDisplay(infoMap);
     const d = { ...d0, reducedMotion: true, movement: { shake: 1, together: 1, pull: point } };
     const c = frame(d, 5, { reducedMotion: true });
     const seat = d.positions.tpt;
     const pull = c.pulls.get("tpt")!;
-    expect(pull.a).toBeCloseTo(0.4);
+    const k = 0.6 * ampAt(5, "tpt");
+    expect(k).toBeGreaterThan(0.1);
+    expect(pull.a).toBeCloseTo(1 - k, 5);
     const drawn = { x: pull.a * seat.x + pull.bx, y: pull.a * seat.y + pull.by };
-    expect(drawn.x).toBeCloseTo(seat.x + 0.6 * (point.x - seat.x), 6);
-    expect(drawn.y).toBeCloseTo(seat.y + 0.6 * (point.y - seat.y), 6);
+    expect(drawn.x).toBeCloseTo(seat.x + k * (point.x - seat.x), 5);
+    expect(drawn.y).toBeCloseTo(seat.y + k * (point.y - seat.y), 5);
     const back = seatFor(drawn, pull.a, pull.bx, pull.by);
     expect(back.x).toBeCloseTo(seat.x, 9);
     expect(back.y).toBeCloseTo(seat.y, 9);
-    const r = c.rendered.find((x) => x.id === "tpt")!;
-    expect(r.x).toBeCloseTo(drawn.x, 6);
+    expect(c.rendered.find((x) => x.id === "tpt")!.x).toBeCloseTo(drawn.x, 5);
+  });
+
+  it("a louder part goes further; a silent one stays on its seat", () => {
+    const d = { ...defaultDisplay(infoMap), reducedMotion: true, movement: { shake: 1, together: 1, pull: point } };
+    const pp = frame(d, 5, { reducedMotion: true }).pulls.get("low")!;
+    const ff = frame(d, 5, { reducedMotion: true }).pulls.get("high")!;
+    expect(1 - ff.a).toBeGreaterThan(1 - pp.a);
+    const later = frame(d, 19, { reducedMotion: true }).pulls.get("tpt");
+    expect(later ? 1 - later.a : 0).toBeLessThan(0.01);
+  });
+
+  it("the halo trails the core as the drift starts", () => {
+    const d = { ...defaultDisplay(infoMap), movement: { shake: 0, together: 1, pull: point } };
+    const o = orb(frame(d, 0.4), "tpt");
+    const seat = displayLayer(infoMap, d).base[events.parts.findIndex((x) => x.id === "tpt")];
+    const dist = (a: readonly number[]) => Math.hypot(a[0] - seat[0], a[1] - seat[1]);
+    expect(dist(o.center)).toBeGreaterThan(dist(o.halo) + 1);
   });
 
   it("only moves its targets, and a transform's pull fades with the clip", () => {
@@ -215,7 +237,8 @@ describe("pull toward a point", () => {
     expect(c.pulls.has("tpt")).toBe(true);
     expect(c.pulls.has("low")).toBe(false);
     const t = { ...defaultDisplay(infoMap), transforms: [clip({ combine: "add", movement: { pull: point } })] };
-    expect(frame(t, 2.5).pulls.get("tpt")!.a).toBeCloseTo(1 - 0.6 * 0.5);
+    expect(frame(t, 2.5).pulls.get("tpt")!.a).toBeCloseTo(1 - 0.6 * 0.5 * ampAt(2.5, "tpt"), 5);
     expect(frame(t, 9).pulls.has("tpt")).toBe(false);
   });
 });
+

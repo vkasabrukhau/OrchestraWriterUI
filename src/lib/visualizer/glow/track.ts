@@ -63,8 +63,13 @@ export const F = {
   ampU: 16,
   volU: 17,
   rshape: 18,
+  /**
+   * amp lagged like the halo (the same EMA): a pull toward a point drifts the
+   * core by amp and the halo by this, as the library's harmony links do (ADR 0033)
+   */
+  ampLag: 19,
 } as const;
-export const FIELDS = 19;
+export const FIELDS = 20;
 
 interface Block {
   /** [sample][part][field] */
@@ -448,10 +453,12 @@ function computeBlock(events: GlowEvents, drive: AudioDrive, bi: number): Block 
   for (let p = 0; p < P; p++) {
     const hx = ema(dx[p]);
     const hy = ema(dy[p]);
+    const al = ema(ampS[p]);
     for (let s = 0; s < BLOCK; s++) {
       const o = (s * P + p) * FIELDS;
       out[o + F.hx] = hx[s + LEFT];
       out[o + F.hy] = hy[s + LEFT];
+      out[o + F.ampLag] = al[s + LEFT];
     }
   }
   for (let j = 0; j < L; j++) {

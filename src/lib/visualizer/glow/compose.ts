@@ -251,10 +251,12 @@ export function composeFrame(
       const radius = Math.max(17, (24 + 34 * Math.sqrt(amp)) * (1.17 - 0.37 * norm)) * (0.9 + 0.31 * Math.sqrt(amp)) * factor * scale * size;
       const halo = (66 + 50 * Math.sqrt(amp)) * (1.43 + 0.12 * amp) * factor * scale * size;
       let [bx, by] = layer.base[p];
-      if (look && (look.a !== 1 || look.bx !== 0 || look.by !== 0)) {
-        bx = look.a * bx + look.bx;
-        by = look.a * by + look.by;
-        pulls.set(part.id, { a: look.a, bx: look.bx / DESIGN_W, by: look.by / DESIGN_H });
+      // paused, a pull shows as far as the shown level carries it (ADR 0033)
+      const d = look ? pullDrift(look, Math.min(1, amp)) : null;
+      if (d) {
+        bx = d.a * bx + d.bx;
+        by = d.a * by + d.by;
+        pulls.set(part.id, { a: d.a, bx: d.bx / DESIGN_W, by: d.by / DESIGN_H });
       }
       const color = look?.color ?? layer.colors[p];
       colors.set(part.id, color);
@@ -294,13 +296,21 @@ export function composeFrame(
   const s = track.sample(t, scratch);
   const v = s.parts;
   const looks = looksAt(layer, events, v, ts, reduced);
-  // bases after any pull (design px)
+  // bases after any pull (design px). Like the library's harmony links, a pull
+  // drifts a part toward its point as strongly as it sounds: the core by amp,
+  // the halo by amp lagged the same way the halo lags (ADR 0033)
+  const haloBase: Array<[number, number]> = layer.base.slice();
   const base: Array<[number, number]> = looks
     ? layer.base.map(([bx, by], p) => {
         const look = looks[p];
-        if (!look || (look.a === 1 && look.bx === 0 && look.by === 0)) return [bx, by];
-        pulls.set(events.parts[p].id, { a: look.a, bx: look.bx / DESIGN_W, by: look.by / DESIGN_H });
-        return [look.a * bx + look.bx, look.a * by + look.by];
+        if (!look) return [bx, by];
+        const o = p * FIELDS;
+        const now = pullDrift(look, Math.min(1, Math.max(0, v[o + F.amp])));
+        if (!now) return [bx, by];
+        const lag = reduced ? now : pullDrift(look, Math.min(1, Math.max(0, v[o + F.ampLag])));
+        if (lag) haloBase[p] = [lag.a * bx + lag.bx, lag.a * by + lag.by];
+        pulls.set(events.parts[p].id, { a: now.a, bx: now.bx / DESIGN_W, by: now.by / DESIGN_H });
+        return [now.a * bx + now.bx, now.a * by + now.by];
       })
     : layer.base;
 
@@ -331,10 +341,11 @@ export function composeFrame(
       lx = held.dx;
       ly = held.dy;
     }
+    const [gx, gy] = looks ? haloBase[p] : base[p];
     cx[p] = bx + dx;
     cy[p] = by + dy;
-    hx[p] = bx + (reduced ? dx : lx);
-    hy[p] = by + (reduced ? dy : ly);
+    hx[p] = (reduced ? bx : gx) + (reduced ? dx : lx);
+    hy[p] = (reduced ? by : gy) + (reduced ? dy : ly);
   }
   if (!reduced) {
     for (let j = 0; j < events.links.length; j++) {
@@ -447,4 +458,14 @@ export function composeFrame(
     orbs,
   };
   return { frame, colors, pulls, remapped, rendered, activity: activityAt(events, t, s), offsets, sample: s };
+}
+
+/**
+ * A part's pull at drift `act` (0–1, how strongly it sounds): the look's
+ * `a·seat + b` is where full drift would take it; this mixes that in by
+ * `act`. Null when nothing pulls it.
+ */
+export function pullDrift(look: { a: number; bx: number; by: number }, act: number): { a: number; bx: number; by: number } | null {
+  if (look.a === 1 && look.bx === 0 && look.by === 0) return null;
+  return { a: 1 - act * (1 - look.a), bx: act * look.bx, by: act * look.by };
 }
