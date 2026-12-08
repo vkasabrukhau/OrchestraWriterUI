@@ -172,6 +172,23 @@ describe("transforms as layers (ADR 0032)", () => {
   });
 });
 
+describe("labels follow the glow (ADR 0032)", () => {
+  it("a part's label takes its glow's color this frame; a mixed label stays neutral", async () => {
+    const { labelColor } = await import("@/lib/visualizer/labels");
+    const { MIXED_COLOR } = await import("@/lib/visualizer/scene");
+    const d = withGroups(defaultDisplay(infoMap), (b) => ({ ...flatRule(b), hue: { base: b, by: "pitch", spread: 40 } }));
+    const c = frame(d);
+    const low = labelColor(infoMap, d, ["low"], c.colors);
+    const high = labelColor(infoMap, d, ["high"], c.colors);
+    expect(low).not.toBe(high);
+    const rgb = hexToRgb01(low);
+    orb(c, "low").color.forEach((v, i) => expect(rgb[i]).toBeCloseTo(v, 1));
+    // strings share a base: their label averages them; strings + brass don't: neutral
+    expect(labelColor(infoMap, d, ["low", "high"], c.colors)).not.toBe(MIXED_COLOR);
+    expect(labelColor(infoMap, d, ["low", "tpt"], c.colors)).toBe(MIXED_COLOR);
+  });
+});
+
 describe("pull toward a point", () => {
   const point = { x: 0.5, y: 0.3, strength: 1 };
 

@@ -3,7 +3,7 @@ import type { DisplaySettings } from "@/shared/project-file";
 import { BRAVURA_DYNAMICS, DYNAMICS, louder, type Dynamic } from "@/shared/dynamics";
 import { SECTION_ORDER, type Section } from "@/shared/sections";
 import { mix } from "@/lib/utils/color";
-import { membersColor, partColor } from "./scene";
+import { MIXED_COLOR, membersColor, partColor } from "./scene";
 
 /**
  * Part / section labels beside each glow, with leader lines. The same layout
@@ -80,6 +80,8 @@ export function computeLabels(
   previewAll?: boolean,
   /** parts whose brightness isn't the written dynamic right now (ADR 0030): their dynamic isn't shown */
   remapped?: ReadonlySet<string>,
+  /** each glow's color this frame (sRGB 0–1), so a label matches its glow when color follows pitch (ADR 0032) */
+  liveColors?: ReadonlyMap<string, readonly number[]>,
 ): StageLabel[] {
   const visible = new Set(display.visibleParts);
   const byId = new Map(parts.map((p) => [p.id, p]));
@@ -116,7 +118,7 @@ export function computeLabels(
     const y = sy / n;
     const inst = instById.get(g.ids[0])!;
     const text = g.ids.length === 1 && (mode === "parts" || g.section === "Strings") ? inst.name : g.section;
-    const color = g.ids.length === 1 ? partColor(infoMap, display, g.ids[0]) : membersColor(infoMap, display, g.ids);
+    const color = labelColor(infoMap, display, g.ids, liveColors);
     const side: StageLabel["side"] = g.section === "Percussion" && g.ids.length > 1 ? "top" : x < 0.5 ? "left" : "right";
     out.push({ key, text, dynamic: dyn, color, x, y, side, level, partIds: g.ids });
   }
@@ -691,4 +693,22 @@ export function drawLegendNotes(ctx: LegendCtx, x: number, y: number, lines: str
 
 function keyEntries(options: DrawLegendOptions): { name: string; color: string }[] {
   return options.key ?? options.sectionsPresent.map((s) => ({ name: s, color: options.sectionColors[s] }));
+}
+
+const hex2 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0");
+
+/**
+ * A label's color: its glow's color this frame. A label for several parts
+ * shows the average of their glows (in linear light) when they share a base
+ * color, and a neutral when they don't (never a color that's wrong for some).
+ */
+export function labelColor(infoMap: InfoMap, display: DisplaySettings, ids: readonly string[], live?: ReadonlyMap<string, readonly number[]>): string {
+  const base = ids.length === 1 ? partColor(infoMap, display, ids[0]) : membersColor(infoMap, display, ids);
+  if (!live || (ids.length > 1 && base === MIXED_COLOR)) return base;
+  const got = ids.map((id) => live.get(id)).filter((c): c is readonly number[] => Boolean(c));
+  if (got.length === 0) return base;
+  const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const enc = (v: number) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+  const mean = [0, 1, 2].map((k) => enc(got.reduce((a, c) => a + lin(c[k]), 0) / got.length));
+  return `#${mean.map(hex2).join("")}`;
 }

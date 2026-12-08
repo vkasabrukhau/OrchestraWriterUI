@@ -235,7 +235,7 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawGuides(ctx, { width: lw, height: lh, palette, seating: true, conductor: true });
       const rendered = new Map(composed.rendered.map((r) => [r.id, r]));
-      const layout = mode ? retargetLeaders(placeLabels(computeLabels(infoMap, display, composed.activity, mode, false, composed.remapped), lw, lh, placeOptions), rendered, lw, lh) : [];
+      const layout = mode ? retargetLeaders(placeLabels(computeLabels(infoMap, display, composed.activity, mode, false, composed.remapped, composed.colors), lw, lh, placeOptions), rendered, lw, lh) : [];
       drawLabels(ctx, layout, { width: lw, height: lh, showConductor: true, style });
       if (legendOptions) drawLegend(ctx, legendOptions);
       drawLegendNotes(ctx, 16, notesY, legendNotes(infoMap, display, tScore), style);

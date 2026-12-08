@@ -274,7 +274,7 @@ export function Stage({
       }
       if (now - labelAt > 1000 / LABEL_HZ) {
         labelAt = now;
-        if (p.mode !== "none") setLabels({ list: computeLabels(infoMap, d, composed.activity, p.mode, p.previewAll, composed.remapped), rendered: renderedRef.current });
+        if (p.mode !== "none") setLabels({ list: computeLabels(infoMap, d, composed.activity, p.mode, p.previewAll, composed.remapped, composed.colors), rendered: renderedRef.current });
         const lines = legendNotes(infoMap, d, scoreTime);
         setNotes((prev) => (prev.length === lines.length && prev.every((l, i) => l === lines[i]) ? prev : lines));
         p.onFrame?.(composed.activity);
