@@ -13,12 +13,15 @@ import { PARTS_SEARCH_THRESHOLD, partsListModel } from "@/lib/editor/parts-list"
 import { cx } from "@/lib/utils/format";
 import { Dyn } from "@/components/music/Dyn";
 import { FieldBox, bareInput } from "@/components/editor/parts";
+import { toast } from "@/components/ui/toast";
+import { groupsOf } from "@/lib/visualizer/scene";
 
 /**
  * Every part of the score, grouped by section (ADR 0029): the way to find a
  * part by name, select it (also when it is hidden and so not on the stage),
  * and show or hide a part or a whole section. While playing, each row shows
- * the part's current written dynamic.
+ * the part's current written dynamic. In Select mode, ticked parts can be
+ * made into a color group (ADR 0030).
  */
 export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: DisplaySettings }) {
   const [query, setQuery] = useState("");
@@ -28,6 +31,30 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
   const searchable = infoMap.instruments.length > PARTS_SEARCH_THRESHOLD;
   const total = infoMap.instruments.length;
   const hidden = total - display.visibleParts.length;
+  const checked = useCustomizeUi((s) => s.checked);
+  const selecting = checked !== null;
+  const [naming, setNaming] = useState<string | null>(null);
+  const tick = (id: string, on: boolean) => {
+    const set = new Set(checked ?? []);
+    if (on) set.add(id);
+    else set.delete(id);
+    useCustomizeUi.getState().setChecked(infoMap.instruments.map((i) => i.id).filter((x) => set.has(x)));
+  };
+  const makeGroup = () => {
+    const ids = checked ?? [];
+    if (!ids.length) return;
+    const { groups, groupOf } = groupsOf(infoMap, display);
+    const from = [...new Set(ids.map((id) => groups.find((g) => g.id === groupOf[id])?.name).filter(Boolean))];
+    const name = (naming ?? "").trim() || `Group ${groups.filter((g) => !g.section).length + 1}`;
+    const id = useProject.getState().createGroup(name, ids);
+    if (!id) return;
+    const names = ids.map((x) => infoMap.instruments.find((i) => i.id === x)?.name).filter(Boolean);
+    toast.success(`${name}: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`, { description: `Moved from ${from.join(", ")}.` });
+    setNaming(null);
+    useCustomizeUi.getState().setChecked(null);
+    useEditor.getState().select(null);
+    useCustomizeUi.getState().setContext({ kind: "group", id });
+  };
 
   const select = (id: string) => {
     useEditor.getState().select(id);
@@ -69,14 +96,70 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
         </FieldBox>
       )}
 
-      <div className="flex min-h-5 items-center justify-between text-[12px] text-ink-2">
-        <span aria-live="polite">{hidden === 0 ? `All ${total} parts shown` : `${hidden} of ${total} hidden`}</span>
-        {hidden > 0 && (
+      <div className="flex min-h-5 items-center gap-3 text-[12px] text-ink-2">
+        <span aria-live="polite" className="flex-1">
+          {selecting ? `${checked.length} ticked` : hidden === 0 ? `All ${total} parts shown` : `${hidden} of ${total} hidden`}
+        </span>
+        {!selecting && hidden > 0 && (
           <button type="button" onClick={showAll} className="font-medium text-brass-3 hover:underline">
             Show all
           </button>
         )}
+        <button
+          type="button"
+          onClick={() => {
+            useCustomizeUi.getState().setChecked(selecting ? null : []);
+            setNaming(null);
+          }}
+          aria-pressed={selecting}
+          className="font-medium text-brass-3 hover:underline"
+        >
+          {selecting ? "Done" : "Select"}
+        </button>
       </div>
+
+      {selecting && (
+        <div className="space-y-1.5 rounded-[var(--radius-sm)] bg-paper-2 p-2">
+          {naming === null ? (
+            <button
+              type="button"
+              onClick={() => setNaming("")}
+              disabled={checked.length === 0}
+              className="h-7 w-full rounded-[var(--radius-sm)] bg-ink text-[12px] font-medium text-paper disabled:opacity-40"
+            >
+              {checked.length === 0 ? "Tick parts to make a color group" : `Make a color group of ${checked.length}`}
+            </button>
+          ) : (
+            <form
+              className="flex items-center gap-1.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                makeGroup();
+              }}
+            >
+              <FieldBox className="flex-1">
+                <input
+                  autoFocus
+                  value={naming}
+                  onChange={(e) => setNaming(e.target.value.slice(0, 80))}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.stopPropagation();
+                      setNaming(null);
+                    }
+                  }}
+                  placeholder="Name, e.g. Melody"
+                  aria-label="New color group name"
+                  className={bareInput}
+                />
+              </FieldBox>
+              <button type="submit" className="h-7 rounded-[var(--radius-sm)] bg-ink px-2.5 text-[12px] font-medium text-paper">
+                Create
+              </button>
+            </form>
+          )}
+        </div>
+      )}
 
       {groups.length === 0 && <p className="text-[12px] text-ink-2">No part matches “{query}”.</p>}
 
@@ -87,18 +170,37 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
               <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: sectionColor(display, g.section) }} />
               <h4 className="min-w-0 flex-1 truncate text-[12px] font-semibold text-ink-2">{g.section}</h4>
               {g.shown < g.total && <span className="tnum shrink-0 text-[11.5px] text-ink-2">{`${g.shown} of ${g.total} shown`}</span>}
-              <EyeButton visible={g.shown > 0} label={`${g.shown > 0 ? "Hide" : "Show"} all ${g.section}`} onClick={() => setSectionVisible(g.section, g.shown === 0)} />
+              {selecting ? (
+                <input
+                  type="checkbox"
+                  aria-label={`Tick all ${g.section}`}
+                  checked={g.parts.every((p) => checked.includes(p.id))}
+                  onChange={(e) => g.parts.forEach((p) => tick(p.id, e.target.checked))}
+                  className="mr-1.5 h-3.5 w-3.5 accent-brass"
+                />
+              ) : (
+                <EyeButton visible={g.shown > 0} label={`${g.shown > 0 ? "Hide" : "Show"} all ${g.section}`} onClick={() => setSectionVisible(g.section, g.shown === 0)} />
+              )}
             </div>
             <ul aria-label={g.section}>
               {g.parts.map((p) => {
                 const selected = selectedId === p.id;
                 return (
                   <li key={p.id} className={cx("flex h-7 items-center gap-1 rounded-[var(--radius-sm)] pr-1.5", selected ? "bg-paper-3" : "hover:bg-paper-2")}>
+                    {selecting && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Tick ${p.name}`}
+                        checked={checked.includes(p.id)}
+                        onChange={(e) => tick(p.id, e.target.checked)}
+                        className="ml-1.5 h-3.5 w-3.5 shrink-0 accent-brass"
+                      />
+                    )}
                     <button
                       type="button"
-                      onClick={() => select(p.id)}
+                      onClick={() => (selecting ? tick(p.id, !checked.includes(p.id)) : select(p.id))}
                       aria-current={selected || undefined}
-                      className="focus-round flex h-full min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-sm)] pl-5 text-left"
+                      className={cx("focus-round flex h-full min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-sm)] text-left", selecting ? "pl-1" : "pl-5")}
                     >
                       <span aria-hidden className={cx("h-2 w-2 shrink-0 rounded-full", !p.visible && "opacity-30")} style={{ background: partColor(infoMap, display, p.id) }} />
                       <span className={cx("min-w-0 flex-1 truncate text-[12px]", p.visible ? "text-ink" : "text-ink-3 line-through decoration-ink-4")}>{p.name}</span>

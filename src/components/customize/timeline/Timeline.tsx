@@ -2,12 +2,15 @@
 
 import { partColors } from "@/lib/visualizer/scene";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Crosshair, Minus, Plus, X } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { buildRollIndex, queryWindow, zoomAt } from "@/lib/sync/roll";
-import { useEditor } from "@/lib/store/editor";
-import { useCustomizeUi, stackRows, type EffectClip, type TransformClip } from "@/lib/store/customize-ui";
+import { useEditor, useEditorRequest } from "@/lib/store/editor";
+import { useCustomizeUi, stackRows, type EffectClip } from "@/lib/store/customize-ui";
+import { useProject } from "@/lib/store/project";
+import { displayRules } from "@/lib/visualizer/glow/display-rules";
+import type { Transform } from "@/shared/display";
 import { useProjectTiming } from "@/lib/store/useProjectTiming";
 import { cx } from "@/lib/utils/format";
 import { SHOW_LATER_PHASE } from "@/lib/editor/later-phase";
@@ -18,8 +21,8 @@ import { barNumber } from "@/components/music/bars";
 const LABEL = 92;
 const ROW = 22;
 const MIN_SPAN = 2;
-/** shortest transform, score seconds */
-const MIN_CLIP = 0.5;
+/** px of pointer travel before a press on the ruler becomes a range */
+const RANGE_SLOP = 4;
 
 type View = { t0: number; t1: number };
 
@@ -41,8 +44,9 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
   const { clock, seekScoreTime } = useProjectTiming();
   const selectedId = useEditor((s) => s.selectedId);
   const context = useCustomizeUi((s) => s.context);
-  const transforms = useCustomizeUi((s) => s.transforms);
+  const range = useCustomizeUi((s) => s.range);
   const effects = useCustomizeUi((s) => s.effects);
+  const transforms = useMemo(() => display.transforms ?? [], [display.transforms]);
   const ui = useCustomizeUi.getState;
   const headRef = useRef<HTMLDivElement>(null);
 
@@ -58,6 +62,23 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
   const span = Math.max(1e-6, view.t1 - view.t0);
   const xOf = (t: number) => ((t - view.t0) / span) * width;
   const dtOf = (px: number) => (px / width) * span;
+  const tOf = (clientX: number) => {
+    const r = plotRef.current?.getBoundingClientRect();
+    return r ? view.t0 + ((clientX - r.left) / r.width) * span : view.t0;
+  };
+
+  // bar lines to snap to
+  const bars = useMemo(() => [...infoMap.measures.map((m) => m.startTime), infoMap.duration], [infoMap]);
+  const snap = (t: number) => {
+    let best = bars[0];
+    for (const b of bars) if (Math.abs(b - t) < Math.abs(best - t)) best = b;
+    return best;
+  };
+  const barIndex = (t: number) => {
+    let i = 0;
+    for (let k = 0; k < bars.length; k++) if (bars[k] <= t + 1e-6) i = k;
+    return i;
+  };
 
   // playhead, by ref (no re-render per frame)
   useEffect(() => {
@@ -100,12 +121,61 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
 
   const rows = useMemo(() => stackRows(transforms), [transforms]);
   const rowCount = Math.max(1, ...[...rows.values()].map((r) => r + 1));
-  const mainSelected = !selectedId && context.kind === "global";
-  const playhead = () => Math.max(0, Math.min(duration - MIN_CLIP, clock()));
 
-  const selectClip = (kind: "transform" | "effect", id: string) => {
+  // with a part selected, its transforms stand out and the rest step back
+  const masks = useMemo(() => new Map(displayRules(infoMap, display).transforms.map(({ t, mask }) => [t.id, mask])), [infoMap, display]);
+  const selIndex = selectedId ? infoMap.instruments.findIndex((i) => i.id === selectedId) : -1;
+
+  const selectClip = (id: string) => {
     useEditor.getState().select(null);
-    ui().setContext({ kind, id });
+    ui().setContext({ kind: "transform", id });
+    // show the clip's effect at once: the playhead moves into it if it is elsewhere
+    const clip = transforms.find((t) => t.id === id);
+    const now = clock();
+    if (clip && (now < clip.start || now >= clip.end)) seekScoreTime(Math.min(clip.end - 0.01, clip.start + clip.fadeIn + 0.01));
+  };
+
+  const addClip = (start: number, end: number) => {
+    const id = useProject.getState().addTransform(start, end);
+    ui().setRange(null);
+    if (id) selectClip(id);
+  };
+  const addAtPlayhead = () => {
+    const i = barIndex(clock());
+    addClip(bars[i], bars[Math.min(bars.length - 1, i + 4)]);
+  };
+  // T, from the editor's shortcuts
+  useEditorRequest("addTransform", () => (range ? addClip(range.start, range.end) : addAtPlayhead()));
+
+  // drag across the ruler or the pitch map: after a few px it marks a bar range; a click on the ruler still seeks
+  const rangeDrag = (e: ReactPointerEvent, seekOnClick: boolean) => {
+    if (e.button !== 0) return;
+    const sx = e.clientX;
+    const t0 = tOf(sx);
+    const target = e.currentTarget as HTMLElement;
+    target.setPointerCapture(e.pointerId);
+    let dragging = false;
+    const move = (ev: PointerEvent) => {
+      if (!dragging && Math.abs(ev.clientX - sx) < RANGE_SLOP) return;
+      dragging = true;
+      const t1 = tOf(ev.clientX);
+      const a = snap(Math.min(t0, t1));
+      let b = snap(Math.max(t0, t1));
+      if (b <= a) b = bars[Math.min(bars.length - 1, barIndex(a) + 1)];
+      ui().setRange({ start: a, end: b });
+    };
+    const up = () => {
+      target.removeEventListener("pointermove", move);
+      target.removeEventListener("pointerup", up);
+      target.removeEventListener("pointercancel", up);
+      if (!dragging && seekOnClick) {
+        ui().setRange(null);
+        seekScoreTime(t0);
+      }
+    };
+    target.addEventListener("pointermove", move);
+    target.addEventListener("pointerup", up);
+    target.addEventListener("pointercancel", up);
   };
 
   return (
@@ -124,89 +194,83 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
         }
         className="h-6"
       >
-        <Ruler infoMap={infoMap} view={view} width={width} onSeek={(t) => seekScoreTime(t)} />
+        <Ruler infoMap={infoMap} view={view} width={width} onPointerDown={(e) => rangeDrag(e, true)} />
       </TrackRow>
 
       {/* pitch map */}
       <div className="flex min-h-[40px] flex-1 border-b border-line">
         <div className="flex w-[var(--tl-label)] shrink-0 items-start border-r border-line px-2 py-1 text-ink-3">Pitch</div>
-        <div ref={plotRef} className="relative min-w-0 flex-1 overflow-hidden">
+        <div ref={plotRef} className="relative min-w-0 flex-1 cursor-crosshair overflow-hidden" onPointerDown={(e) => rangeDrag(e, false)} title="Drag across bars to mark a passage for a transform">
           <PitchMap infoMap={infoMap} display={display} view={view} />
         </div>
       </div>
 
-      {/* the clip tracks are later phase (ADR 0029): hidden, kept for when they are built */}
+      {/* Transforms: what changes over a passage (ADR 0030) */}
+      <TrackRow label={<TrackLabel name="Transforms" add="Add transform (T)" onAdd={addAtPlayhead} />} style={{ height: rowCount * ROW + 8 }}>
+        {transforms.length === 0 && !range && (
+          <p className="pointer-events-none absolute inset-0 flex items-center px-2 text-[11.5px] text-ink-2">Drag across bars on the ruler to change a passage, or press T.</p>
+        )}
+        {transforms.map((c) => {
+          const mask = masks.get(c.id);
+          const dim = selIndex >= 0 && !mask?.[selIndex];
+          return (
+            <TransformBlock
+              key={c.id}
+              clip={c}
+              top={4 + (rows.get(c.id) ?? 0) * ROW}
+              left={xOf(c.start)}
+              width={Math.max(6, xOf(c.end) - xOf(c.start))}
+              pxPerSec={width / span}
+              selected={!selectedId && context.kind === "transform" && context.id === c.id}
+              dim={dim}
+              dtOf={dtOf}
+              snap={snap}
+              bars={bars}
+              barIndex={barIndex}
+              onSelect={() => selectClip(c.id)}
+            />
+          );
+        })}
+        {range && (
+          <span className="absolute top-1 flex items-center gap-1" style={{ left: Math.min(width - 150, Math.max(0, xOf(range.end) + 4)) }}>
+            <button
+              type="button"
+              onClick={() => addClip(range.start, range.end)}
+              className="flex h-[18px] items-center gap-1 rounded-full bg-ink px-2 text-[11px] font-medium text-paper shadow-xs"
+            >
+              <Plus size={11} aria-hidden />
+              Add transform
+            </button>
+            <button type="button" onClick={() => ui().setRange(null)} aria-label="Clear the marked passage" className="grid h-[18px] w-[18px] place-items-center rounded-full text-ink-2 hover:bg-paper-3">
+              <X size={11} aria-hidden />
+            </button>
+          </span>
+        )}
+      </TrackRow>
+
+      {/* Effects: later phase and undefined (ADR 0030), hidden */}
       {SHOW_LATER_PHASE && (
-        <>
-      {/* Main */}
-      <TrackRow label="Main" className="h-7">
-        <button
-          type="button"
-          onClick={() => {
-            useEditor.getState().select(null);
-            ui().setContext({ kind: "global" });
-          }}
-          aria-pressed={mainSelected}
-          aria-label="Main (whole piece)"
-          className={cx(
-            "absolute inset-y-1 rounded-[var(--radius-xs)] border px-2 text-left text-[11px] font-medium",
-            mainSelected ? "border-ink bg-ink text-paper" : "border-line-strong bg-paper-3 text-ink-2 hover:text-ink",
-          )}
-          style={{ left: Math.max(0, xOf(0)), right: Math.max(0, width - xOf(duration)) }}
-        >
-          Main
-        </button>
-      </TrackRow>
-
-      {/* Transforms */}
-      <TrackRow
-        label={
-          <TrackLabel
-            name="Transforms"
-            add="Add transform"
-            onAdd={() => {
-              const at = playhead();
-              ui().addTransform(at, Math.min(duration - at, Math.min(duration / 8, Math.max(4, span / 6))));
-            }}
-          />
-        }
-        style={{ height: rowCount * ROW + 8 }}
-      >
-        {transforms.map((c) => (
-          <TransformBlock
-            key={c.id}
-            clip={c}
-            top={4 + (rows.get(c.id) ?? 0) * ROW}
-            left={xOf(c.start)}
-            width={Math.max(6, xOf(c.end) - xOf(c.start))}
-            selected={!selectedId && context.kind === "transform" && context.id === c.id}
-            dtOf={dtOf}
-            duration={duration}
-            onSelect={() => selectClip("transform", c.id)}
-          />
-        ))}
-      </TrackRow>
-
-      {/* Effects */}
-      <TrackRow label={<TrackLabel name="Effects" add="Add effect" onAdd={() => ui().addEffect(playhead())} />} className="h-7">
-        {effects.map((e) => (
-          <EffectMark
-            key={e.id}
-            effect={e}
-            left={xOf(e.at)}
-            selected={!selectedId && context.kind === "effect" && context.id === e.id}
-            dtOf={dtOf}
-            duration={duration}
-            onSelect={() => selectClip("effect", e.id)}
-          />
-        ))}
-      </TrackRow>
-
-        </>
+        <TrackRow label={<TrackLabel name="Effects" add="Add effect" onAdd={() => ui().addEffect(clock())} />} className="h-7">
+          {effects.map((e) => (
+            <EffectMark
+              key={e.id}
+              effect={e}
+              left={xOf(e.at)}
+              selected={!selectedId && context.kind === "effect" && context.id === e.id}
+              dtOf={dtOf}
+              duration={duration}
+              onSelect={() => {
+                useEditor.getState().select(null);
+                ui().setContext({ kind: "effect", id: e.id });
+              }}
+            />
+          ))}
+        </TrackRow>
       )}
 
-      {/* one playhead across every row, over the plot column */}
+      {/* the marked passage and the playhead, across every row, over the plot column */}
       <div className="pointer-events-none absolute inset-y-0 right-0 overflow-hidden" style={{ left: LABEL + 1 }} aria-hidden>
+        {range && <div className="absolute inset-y-0 border-x border-brass/70 bg-brass-soft" style={{ left: xOf(range.start), width: Math.max(2, xOf(range.end) - xOf(range.start)) }} />}
         <div ref={headRef} className="absolute inset-y-0 left-0 w-px bg-brass" style={{ opacity: 0 }} />
       </div>
     </section>
@@ -239,7 +303,7 @@ function TrackLabel({ name, add, onAdd }: { name: string; add: string; onAdd: ()
   );
 }
 
-function Ruler({ infoMap, view, width, onSeek }: { infoMap: InfoMap; view: View; width: number; onSeek: (t: number) => void }) {
+function Ruler({ infoMap, view, width, onPointerDown }: { infoMap: InfoMap; view: View; width: number; onPointerDown: (e: ReactPointerEvent) => void }) {
   const span = view.t1 - view.t0;
   const pxPerBar = (width / span) * (infoMap.duration / Math.max(1, infoMap.measures.length));
   // a round step (1, 2, 5, 10, 20, …) that leaves room for the numbers
@@ -248,10 +312,8 @@ function Ruler({ infoMap, view, width, onSeek }: { infoMap: InfoMap; view: View;
   return (
     <div
       className="absolute inset-0 cursor-pointer"
-      onPointerDown={(e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        onSeek(view.t0 + ((e.clientX - r.left) / r.width) * span);
-      }}
+      onPointerDown={onPointerDown}
+      title="Click to go there; drag across bars to mark a passage"
       role="presentation"
     >
       {infoMap.measures.map((m, i) => {
@@ -333,7 +395,7 @@ function PitchMap({ infoMap, display, view }: { infoMap: InfoMap; display: Displ
 }
 
 /** Drag helper: calls `onMove(dx)` with the pointer's travel since the press. */
-function useDrag(onMove: (dx: number) => void, onEnd?: () => void) {
+function dragHandler(onMove: (dx: number) => void, onEnd?: () => void) {
   return (e: ReactPointerEvent) => {
     if (e.button !== 0) return;
     const startX = e.clientX;
@@ -357,57 +419,112 @@ function TransformBlock({
   top,
   left,
   width,
+  pxPerSec,
   selected,
+  dim,
   dtOf,
-  duration,
+  snap,
+  bars,
+  barIndex,
   onSelect,
 }: {
-  clip: TransformClip;
+  clip: Transform;
   top: number;
   left: number;
   width: number;
+  pxPerSec: number;
   selected: boolean;
+  dim: boolean;
   dtOf: (px: number) => number;
-  duration: number;
+  snap: (t: number) => number;
+  bars: number[];
+  barIndex: (t: number) => number;
   onSelect: () => void;
 }) {
-  const update = useCustomizeUi((s) => s.updateTransform);
-  const remove = useCustomizeUi((s) => s.removeTransform);
-  const start = useDrag((dx) => {
-    const len = clip.end - clip.start;
-    const s = Math.max(0, Math.min(duration - len, clip.start + dtOf(dx)));
-    update(clip.id, { start: s, end: s + len });
+  const p = useProject.getState;
+  const update = (patch: Partial<Omit<Transform, "id">>) => p().updateTransform(clip.id, patch);
+  // each drag is one undo step; nothing is recorded until the pointer actually moves
+  const gestureDrag = (apply: (dt: number) => void) => {
+    let begun = false;
+    return dragHandler(
+      (dx) => {
+        if (!begun) {
+          if (Math.abs(dx) < 3) return;
+          begun = true;
+          p().beginGesture();
+        }
+        apply(dtOf(dx));
+      },
+      () => {
+        if (begun) p().endGesture();
+      },
+    );
+  };
+  const len = clip.end - clip.start;
+  const body = gestureDrag((dt) => {
+    const s = Math.max(0, snap(clip.start + dt));
+    const e = snap(clip.end + (s - clip.start));
+    update({ start: s, end: e > s ? e : s + len });
   });
-  const edgeL = useDrag((dx) => update(clip.id, { start: Math.max(0, Math.min(clip.end - MIN_CLIP, clip.start + dtOf(dx))) }));
-  const edgeR = useDrag((dx) => update(clip.id, { end: Math.min(duration, Math.max(clip.start + MIN_CLIP, clip.end + dtOf(dx))) }));
+  const edgeL = gestureDrag((dt) => {
+    const s = snap(clip.start + dt);
+    if (s < clip.end) update({ start: Math.max(0, s) });
+  });
+  const edgeR = gestureDrag((dt) => {
+    const e = snap(clip.end + dt);
+    if (e > clip.start) update({ end: e });
+  });
+  const shiftBars = (n: number, stretch: boolean) => {
+    const last = bars.length - 1;
+    const i1 = Math.max(0, Math.min(last, barIndex(clip.end - 1e-6) + 1 + n));
+    if (stretch) {
+      if (bars[i1] > clip.start) update({ end: bars[i1] });
+      return;
+    }
+    const i0 = Math.max(0, Math.min(last - 1, barIndex(clip.start) + n));
+    const span = barIndex(clip.end - 1e-6) + 1 - barIndex(clip.start);
+    update({ start: bars[i0], end: bars[Math.min(last, i0 + span)] });
+  };
+  const changesColor = Boolean(clip.rule && Object.keys(clip.rule).length) || Boolean(clip.shift);
+  const pulls = Boolean(clip.movement?.pull);
+  const swatch = clip.rule?.hue?.base;
+  const fadeIn = Math.min(width / 2, clip.fadeIn * pxPerSec);
+  const fadeOut = Math.min(width / 2, clip.fadeOut * pxPerSec);
 
   return (
-    <div className="absolute h-[18px]" style={{ top, left, width }}>
+    <div className={cx("absolute h-[18px]", dim && "opacity-40")} style={{ top, left, width }}>
       <button
         type="button"
         onPointerDown={(e) => {
           onSelect();
-          start(e);
+          body(e);
         }}
         onKeyDown={(e) => {
-          if (e.key === "Delete" || e.key === "Backspace") remove(clip.id);
+          if (e.key === "Delete" || e.key === "Backspace") {
+            e.preventDefault();
+            p().removeTransform(clip.id);
+          }
           if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
             e.preventDefault();
-            const d = (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 5 : 0.5);
-            const len = clip.end - clip.start;
-            const s = Math.max(0, Math.min(duration - len, clip.start + d));
-            update(clip.id, { start: s, end: s + len });
+            e.stopPropagation();
+            shiftBars(e.key === "ArrowLeft" ? -1 : 1, e.shiftKey);
           }
         }}
         aria-pressed={selected}
-        aria-label={`${clip.name} (${clip.mode})`}
+        aria-label={`${clip.name}, ${clip.combine === "add" ? "adds to" : "replaces"} what's below. Arrow keys move it by a bar; Shift+arrows change its length; Delete removes it.`}
         className={cx(
           "absolute inset-0 flex cursor-grab items-center gap-1 overflow-hidden rounded-[var(--radius-xs)] border px-1.5 text-[10.5px] font-medium active:cursor-grabbing",
           selected ? "border-brass-3 bg-brass text-[#1d1a16]" : "border-brass/60 bg-brass-soft text-ink hover:border-brass",
         )}
       >
-        <span className="truncate">{clip.name}</span>
-        <span className="ml-auto shrink-0 text-[9.5px] uppercase opacity-70">{clip.mode === "stack" ? "Stack" : "Over"}</span>
+        {/* fades as ramps at the ends */}
+        {fadeIn > 1 && <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 bg-gradient-to-r from-paper/70 to-transparent" style={{ width: fadeIn }} />}
+        {fadeOut > 1 && <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 bg-gradient-to-l from-paper/70 to-transparent" style={{ width: fadeOut }} />}
+        {swatch && <span aria-hidden className="relative h-2 w-2 shrink-0 rounded-full border border-black/20" style={{ background: swatch }} />}
+        {!swatch && changesColor && <span aria-hidden className="relative h-2 w-2 shrink-0 rounded-full bg-gradient-to-r from-[#e8705e] to-[#5cba9a]" />}
+        {pulls && <Crosshair size={10} aria-hidden className="relative shrink-0" />}
+        <span className="relative truncate">{clip.name}</span>
+        <span className="relative ml-auto shrink-0 text-[9.5px] uppercase opacity-70">{clip.combine === "add" ? "Add" : "Repl"}</span>
       </button>
       <span onPointerDown={edgeL} className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize" aria-hidden />
       <span onPointerDown={edgeR} className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize" aria-hidden />
@@ -433,7 +550,7 @@ function EffectMark({
   const update = useCustomizeUi((s) => s.updateEffect);
   const remove = useCustomizeUi((s) => s.removeEffect);
   const at0 = effect.at;
-  const drag = useDrag((dx) => update(effect.id, { at: Math.max(0, Math.min(duration, at0 + dtOf(dx))) }));
+  const drag = dragHandler((dx) => update(effect.id, { at: Math.max(0, Math.min(duration, at0 + dtOf(dx))) }));
   return (
     <button
       type="button"

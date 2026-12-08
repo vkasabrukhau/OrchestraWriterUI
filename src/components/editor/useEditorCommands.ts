@@ -101,6 +101,7 @@ export function useEditorCommands(projectId: string): Commands {
           s.endGesture();
         },
         clearPartColor: (id) => p.setPartColor(id, null),
+        addTransform: () => useEditor.getState().requestAddTransform(),
         continueToPreview: () => {
           p.setStage("preview");
           router.push(`/projects/${projectId}/preview`);

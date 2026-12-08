@@ -33,6 +33,8 @@ interface EditorState {
    * after mount, so a remount does not replay an old request.
    */
   fullscreen: number;
+  /** bumps when "Add transform" (T) runs; the Timeline owns the playhead and the bars */
+  addTransform: number;
   /** forget everything when the editor opens another project */
   bind: (projectId: string) => void;
   select: (id: string | null) => void;
@@ -44,6 +46,7 @@ interface EditorState {
   setFilter: (v: PartFilter) => void;
   openDialog: (d: EditorDialog) => void;
   requestFullscreen: () => void;
+  requestAddTransform: () => void;
 }
 
 const initial = {
@@ -56,6 +59,7 @@ const initial = {
   filter: "all" as PartFilter,
   dialog: null as EditorDialog,
   fullscreen: 0,
+  addTransform: 0,
 };
 
 export const useEditor = create<EditorState>((set, get) => ({
@@ -74,6 +78,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   setFilter: (filter) => set({ filter }),
   openDialog: (dialog) => set({ dialog }),
   requestFullscreen: () => set((s) => ({ fullscreen: s.fullscreen + 1 })),
+  requestAddTransform: () => set((s) => ({ addTransform: s.addTransform + 1 })),
 }));
 
 /**
@@ -81,7 +86,7 @@ export const useEditor = create<EditorState>((set, get) => ({
  * mounted. The counter outlives the component, so reacting to its value in an
  * effect would replay the last request on every remount.
  */
-export function useEditorRequest(which: "fullscreen", fn: () => void) {
+export function useEditorRequest(which: "fullscreen" | "addTransform", fn: () => void) {
   const ref = useRef(fn);
   useEffect(() => {
     ref.current = fn;

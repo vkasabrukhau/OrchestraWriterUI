@@ -1,16 +1,17 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
-import { DEFAULT_SECTION_COLORS, SECTIONS, SECTION_ORDER, type Section } from "@/shared/sections";
+import { SECTIONS, type Section } from "@/shared/sections";
 import { partColor } from "@/lib/visualizer";
+import { groupsOf } from "@/lib/visualizer/scene";
+import { displayRules } from "@/lib/visualizer/glow/display-rules";
 import { useProject } from "@/lib/store/project";
 import { useEditor, usePartActivity } from "@/lib/store/editor";
-import { useCustomizeUi, type EditorSectionId, type TransformClip } from "@/lib/store/customize-ui";
+import { useCustomizeUi, type EditorSectionId } from "@/lib/store/customize-ui";
 import { clampPosition } from "@/lib/editor/commands";
-import { SHOW_LATER_PHASE } from "@/lib/editor/later-phase";
 import { cx } from "@/lib/utils/format";
 import { Slider } from "@/components/ui/Slider";
 import { Segmented } from "@/components/ui/Segmented";
@@ -22,27 +23,30 @@ import { barNumber } from "@/components/music/bars";
 import { ColorSwatch } from "../ColorSwatch";
 import { HexInput, PercentField } from "./fields";
 import { PartsList } from "./PartsList";
+import { ColorGroups, GroupContext } from "./ColorGroups";
+import { MovementSettings, TransformContext } from "./TransformPanel";
+import { Group, Row } from "./rules";
 
 /**
- * The Editor panel (ADR 0027): one vertical panel of collapsible sections,
- * like the Sync sidebar. What it edits follows the selection:
- * - Display (nothing selected): Parts, Colors and Stage for the whole piece
+ * The Editor panel (ADR 0027, 0029, 0030): one vertical panel of collapsible
+ * sections. What it edits follows the selection:
+ * - Display (nothing selected): Parts, Color groups, Stage, Movement
  * - Part: a part picked on the Viewer or in the parts list
- * - Transform: a clip on the Timeline, with the same sections plus its mode
- * - Effect: a short effect on the Timeline
- *
- * Only MVP controls are shown (ADR 0029). Mappings, movement, effects and the
- * Timeline's clips are later phase: their code is kept behind
- * `SHOW_LATER_PHASE`; hue stays the section, brightness the written dynamic.
+ * - Group: a color group opened from Color groups
+ * - Transform: a clip on the Timeline's Transforms track
  */
 export function EditorPanel({ infoMap, display }: { infoMap: InfoMap; display: DisplaySettings }) {
   const selectedId = useEditor((s) => s.selectedId);
   const context = useCustomizeUi((s) => s.context);
-  const transforms = useCustomizeUi((s) => s.transforms);
-  const effects = useCustomizeUi((s) => s.effects);
   const part = selectedId ? infoMap.instruments.find((i) => i.id === selectedId) : undefined;
-  const transform = context.kind === "transform" ? transforms.find((t) => t.id === context.id) : undefined;
-  const effect = context.kind === "effect" ? effects.find((e) => e.id === context.id) : undefined;
+  const group = context.kind === "group" ? groupsOf(infoMap, display).groups.find((g) => g.id === context.id) : undefined;
+  const transform = context.kind === "transform" ? display.transforms?.find((t) => t.id === context.id) : undefined;
+
+  // undo (or a delete elsewhere) can take away what the panel was showing: fall back to Display
+  const missing = (context.kind === "group" && !group) || (context.kind === "transform" && !transform) || context.kind === "effect";
+  useEffect(() => {
+    if (missing) useCustomizeUi.getState().setContext({ kind: "global" });
+  }, [missing]);
 
   const titleRef = useRef<HTMLHeadingElement>(null);
   const toGlobal = () => {
@@ -60,28 +64,30 @@ export function EditorPanel({ infoMap, display }: { infoMap: InfoMap; display: D
     title = part.name;
     kind = "Part";
     body = <PartContext infoMap={infoMap} display={display} id={part.id} />;
+  } else if (group) {
+    title = group.name;
+    kind = "Color group";
+    body = <GroupContext infoMap={infoMap} display={display} group={group} />;
   } else if (transform) {
     title = transform.name;
     kind = "Transform";
     actions = (
-      <ToolButton label="Delete transform" size="sm" onClick={() => useCustomizeUi.getState().removeTransform(transform.id)}>
+      <ToolButton
+        label="Delete transform"
+        size="sm"
+        onClick={() => {
+          useProject.getState().removeTransform(transform.id);
+          toGlobal();
+        }}
+      >
         <Trash2 size={13} aria-hidden />
       </ToolButton>
     );
     body = <TransformContext infoMap={infoMap} display={display} clip={transform} />;
-  } else if (effect) {
-    title = effect.name;
-    kind = "Effect";
-    actions = (
-      <ToolButton label="Delete effect" size="sm" onClick={() => useCustomizeUi.getState().removeEffect(effect.id)}>
-        <Trash2 size={13} aria-hidden />
-      </ToolButton>
-    );
-    body = <EffectContext />;
   } else {
-    body = <Sections infoMap={infoMap} display={display} live />;
+    body = <Sections infoMap={infoMap} display={display} />;
   }
-  const global = !part && !transform && !effect;
+  const global = !part && !group && !transform;
 
   return (
     <aside className="flex min-h-0 flex-1 flex-col bg-paper" aria-labelledby="editor-panel-title">
@@ -114,11 +120,7 @@ export function EditorPanel({ infoMap, display }: { infoMap: InfoMap; display: D
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Basic · Movement · Effects                                           */
-/* ------------------------------------------------------------------ */
-
-function Sections({ infoMap, display, live }: { infoMap: InfoMap; display: DisplaySettings; live: boolean }) {
+function Sections({ infoMap, display }: { infoMap: InfoMap; display: DisplaySettings }) {
   const open = useCustomizeUi((s) => s.openSections);
   const toggle = useCustomizeUi((s) => s.toggleSection);
   const section = (id: EditorSectionId, title: string, children: ReactNode, summary?: ReactNode) => (
@@ -126,45 +128,17 @@ function Sections({ infoMap, display, live }: { infoMap: InfoMap; display: Displ
       {children}
     </PanelSection>
   );
-  if (!SHOW_LATER_PHASE && live) {
-    const hidden = infoMap.instruments.length - display.visibleParts.length;
-    return (
-      <>
-        {section("parts", "Parts", <PartsList infoMap={infoMap} display={display} />, hidden > 0 ? `${hidden} hidden` : `${infoMap.instruments.length}`)}
-        {section("colors", "Colors", <Colors infoMap={infoMap} display={display} />)}
-        {section("stage", "Stage", <StageSettings display={display} />)}
-      </>
-    );
-  }
+  const hidden = infoMap.instruments.length - display.visibleParts.length;
+  const groupCount = groupsOf(infoMap, display).groups.length;
+  const m = display.movement;
+  const moving = m && (m.shake !== 1 || m.together !== 1 || m.pull);
   return (
     <>
-      {section("basic", "Basic", <Basic infoMap={infoMap} display={display} live={live} />)}
-      {section("movement", "Movement", <Movement />)}
-      {section("effects", "Effects", <p className="text-[11.5px] text-ink-3">No effects yet.</p>)}
+      {section("parts", "Parts", <PartsList infoMap={infoMap} display={display} />, hidden > 0 ? `${hidden} hidden` : `${infoMap.instruments.length}`)}
+      {section("colors", "Color groups", <ColorGroups infoMap={infoMap} display={display} />, `${groupCount}`)}
+      {section("stage", "Stage", <StageSettings display={display} />)}
+      {section("movement", "Movement", <MovementSettings infoMap={infoMap} display={display} />, moving ? "Changed" : undefined)}
     </>
-  );
-}
-
-/** Section colors, with the encoding spelled out: color = section, brightness = written dynamic. */
-function Colors({ infoMap, display }: { infoMap: InfoMap; display: DisplaySettings }) {
-  const { setSectionColor, resetColors } = useProject.getState();
-  const present = SECTION_ORDER.filter((s) => infoMap.instruments.some((i) => (display.sections[i.id] ?? i.section) === s));
-  const custom = Object.keys(display.colors).length > 0 || present.some((s) => display.sectionColors[s]?.toLowerCase() !== DEFAULT_SECTION_COLORS[s].toLowerCase());
-  return (
-    <div className="space-y-2.5">
-      <p className="text-[12px] leading-snug text-ink-2">Color shows the section. Brightness shows the written dynamic, from pp to fff.</p>
-      <Group title="Section colors" region="Section colors">
-        {present.map((s) => (
-          <Row key={s} label={s}>
-            <ColorSwatch shape="square" value={display.sectionColors[s]} onChange={(c) => setSectionColor(s, c, { merge: `section-color:${s}` })} label={`${s} color`} />
-          </Row>
-        ))}
-      </Group>
-      <p className="text-[12px] text-ink-2">To color one part on its own, select it.</p>
-      <button type="button" onClick={resetColors} disabled={!custom} className="text-[12px] font-medium text-brass-3 hover:underline disabled:cursor-default disabled:text-ink-4 disabled:no-underline">
-        Reset all colors
-      </button>
-    </div>
   );
 }
 
@@ -258,137 +232,8 @@ function SwitchRow({ label, hint, checked, onChange }: { label: string; hint?: s
   );
 }
 
-function Basic({ infoMap, display, live }: { infoMap: InfoMap; display: DisplaySettings; live: boolean }) {
-  const { setSectionColor, setGlowScale } = useProject.getState();
-  const present = SECTION_ORDER.filter((s) => infoMap.instruments.some((i) => (display.sections[i.id] ?? i.section) === s));
-  return (
-    <div className="space-y-3.5">
-      <Group title="Colors" region="Section colors">
-        {present.map((s) => (
-          <Row key={s} label={s}>
-            <ColorSwatch
-              shape="square"
-              value={display.sectionColors[s]}
-              onChange={(c) => setSectionColor(s, c, { merge: `section-color:${s}` })}
-              label={`${s} color`}
-              disabled={!live}
-            />
-          </Row>
-        ))}
-      </Group>
-
-      <Group title="Shape">
-        <Row label="Shape">
-          <DisabledSelect value="Glow" />
-        </Row>
-        <Row label="Size">
-          <Slider
-            value={display.glowScale}
-            onChange={(v) => setGlowScale(v, { merge: "glow" })}
-            min={0.6}
-            max={1.4}
-            step={0.05}
-            ariaLabel="Glow size"
-            formatValue={(v) => `${Math.round(v * 100)}%`}
-            disabled={!live}
-            className={cx("h-5 flex-1", !live && "opacity-50")}
-          />
-        </Row>
-      </Group>
-
-      {/* later phase (custom mappings): laid out, not wired; defaults are the MVP encoding */}
-      <Group title="Color components">
-        <MappingRow label="Hue" source="Section" />
-        <MappingRow label="Brightness" source="Dynamics" />
-        <MappingRow label="Saturation" source="Fixed" />
-      </Group>
-    </div>
-  );
-}
-
-function MappingRow({ label, source }: { label: string; source: string }) {
-  return (
-    <div className="space-y-1">
-      <Row label={label}>
-        <DisabledSelect value={source} ariaLabel={`${label} follows`} />
-      </Row>
-      <Row label="Range">
-        <Slider value={1} onChange={() => {}} min={0} max={1} step={0.01} ariaLabel={`${label} range`} disabled className="h-5 flex-1 opacity-50" />
-      </Row>
-    </div>
-  );
-}
-
-function Movement() {
-  return (
-    <div className="space-y-1.5">
-      <Row label="Shake">
-        <Slider value={0} onChange={() => {}} min={0} max={1} step={0.01} ariaLabel="Shake amount" disabled className="h-5 flex-1 opacity-50" />
-      </Row>
-      <Row label="Shake with">
-        <DisabledSelect value="Dynamics" ariaLabel="Shake with" />
-      </Row>
-      <Row label="Pull toward">
-        <DisabledSelect value="No point" ariaLabel="Pull toward" />
-      </Row>
-      <Row label="Strength">
-        <Slider value={0} onChange={() => {}} min={0} max={1} step={0.01} ariaLabel="Pull strength" disabled className="h-5 flex-1 opacity-50" />
-      </Row>
-      <Row label="Together">
-        <Slider value={0} onChange={() => {}} min={0} max={1} step={0.01} ariaLabel="Move together" disabled className="h-5 flex-1 opacity-50" />
-      </Row>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Contexts                                                             */
-/* ------------------------------------------------------------------ */
-
-function TransformContext({ infoMap, display, clip }: { infoMap: InfoMap; display: DisplaySettings; clip: TransformClip }) {
-  const update = useCustomizeUi((s) => s.updateTransform);
-  const bar = (t: number) => {
-    const m = infoMap.measures.findLast((x) => x.startTime <= t + 1e-6) ?? infoMap.measures[0];
-    return m ? barNumber(infoMap, m.number) : "1";
-  };
-  return (
-    <>
-      <div className="space-y-1.5 border-b border-line px-3 py-2.5">
-        <Row label="Mode">
-          <Segmented
-            size="sm"
-            ariaLabel="Mode"
-            value={clip.mode}
-            onChange={(mode) => update(clip.id, { mode })}
-            options={[
-              { value: "stack", label: "Stack" },
-              { value: "override", label: "Override" },
-            ]}
-          />
-        </Row>
-        <Row label="Bars">
-          <span className="tnum text-[12px] text-ink">
-            {bar(clip.start)}–{bar(clip.end)}
-          </span>
-        </Row>
-      </div>
-      <Sections infoMap={infoMap} display={display} live={false} />
-    </>
-  );
-}
-
-function EffectContext() {
-  return (
-    <div className="space-y-1.5 px-3 py-2.5">
-      <Row label="Effect">
-        <DisabledSelect value="Flash" ariaLabel="Effect" />
-      </Row>
-    </div>
-  );
-}
-
 function PartContext({ infoMap, display, id }: { infoMap: InfoMap; display: DisplaySettings; id: string }) {
-  const { setPartColor, setPartSection, setPosition, setVisible, soloPart } = useProject.getState();
+  const { setPartColor, setPartSection, setPosition, setVisible, soloPart, moveToGroup } = useProject.getState();
   const dynamic = usePartActivity((s) => s.activity[id] ?? null);
   const inst = infoMap.instruments.find((i) => i.id === id)!;
   const section: Section = display.sections[id] ?? inst.section;
@@ -397,6 +242,15 @@ function PartContext({ infoMap, display, id }: { infoMap: InfoMap; display: Disp
   const on = display.visibleParts.includes(id);
   const pos = display.positions[id] ?? { x: 0.5, y: 0.5 };
   const soloed = display.visibleParts.length === 1 && display.visibleParts[0] === id;
+  const { groups, groupOf } = groupsOf(infoMap, display);
+  const group = groups.find((g) => g.id === groupOf[id]);
+  const index = infoMap.instruments.findIndex((i) => i.id === id);
+  const touching = displayRules(infoMap, display).transforms.filter((t) => t.mask[index]);
+  const bar = (t: number) => {
+    let n = infoMap.measures[0]?.number ?? 1;
+    for (const m of infoMap.measures) if (m.startTime <= t + 1e-6) n = m.number;
+    return barNumber(infoMap, n);
+  };
 
   return (
     <section aria-label="Selected part" className="space-y-1.5 px-3 py-2.5">
@@ -417,14 +271,33 @@ function PartContext({ infoMap, display, id }: { infoMap: InfoMap; display: Disp
           {soloed ? "Show the other parts" : "Show only this part"}
         </button>
       </Row>
-      <Row label="Section">
+      <Row label="Section" htmlFor="part-section">
         <FieldBox className="flex-1 pr-1.5">
-          <select value={section} onChange={(e) => setPartSection(id, e.target.value as Section)} aria-label="Section" className={cx(bareInput, "cursor-pointer")}>
+          <select id="part-section" value={section} onChange={(e) => setPartSection(id, e.target.value as Section)} aria-label="Section" className={cx(bareInput, "cursor-pointer")}>
             {SECTIONS.map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
         </FieldBox>
+      </Row>
+      <Row label="Color group" htmlFor="part-group">
+        <FieldBox className="flex-1 pr-1.5">
+          <select id="part-group" value={group?.id ?? ""} onChange={(e) => moveToGroup([id], e.target.value)} aria-label="Color group" className={cx(bareInput, "cursor-pointer")}>
+            {groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+        </FieldBox>
+        {group && (
+          <button type="button" onClick={() => {
+              useEditor.getState().select(null);
+              useCustomizeUi.getState().setContext({ kind: "group", id: group.id });
+            }} className="shrink-0 text-[12px] font-medium text-brass-3 hover:underline">
+            Edit
+          </button>
+        )}
       </Row>
       <Row label="Color">
         <FieldBox className="flex-1">
@@ -440,46 +313,36 @@ function PartContext({ infoMap, display, id }: { infoMap: InfoMap; display: Disp
           disabled={!custom}
           className="text-brass-3 hover:underline disabled:cursor-default disabled:text-ink-2 disabled:no-underline"
         >
-          {custom ? `Use the ${section} color again` : `Uses the ${section} color`}
+          {custom ? `Use the ${group?.name ?? section} color again` : `Uses the ${group?.name ?? section} color`}
         </button>
       </div>
       <div className="grid grid-cols-2 gap-2 pt-1">
         <PercentField id="pos-x" label="Position X" hint="from left" value={pos.x} onCommit={(x) => setPosition(id, clampPosition({ x, y: pos.y }))} />
         <PercentField id="pos-y" label="Position Y" hint="from back" value={pos.y} onCommit={(y) => setPosition(id, clampPosition({ x: pos.x, y }))} />
       </div>
+      <div className="space-y-1 pt-2">
+        <h3 className="text-[11.5px] font-medium text-ink-2">Transforms on this part</h3>
+        {touching.length === 0 ? (
+          <p className="text-[12px] text-ink-2">None.</p>
+        ) : (
+          <ul className="space-y-0.5">
+            {touching.map(({ t }) => (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    useEditor.getState().select(null);
+                    useCustomizeUi.getState().setContext({ kind: "transform", id: t.id });
+                  }}
+                  className="text-[12px] text-brass-3 hover:underline"
+                >
+                  {t.name} · bars {bar(t.start)}–{bar(t.end - 1e-3)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Small pieces                                                         */
-/* ------------------------------------------------------------------ */
-
-function Group({ title, region, children }: { title: string; region?: string; children: ReactNode }) {
-  return (
-    <div role={region ? "region" : undefined} aria-label={region} className="space-y-1.5">
-      <h3 className="text-[11.5px] font-medium text-ink-2">{title}</h3>
-      {children}
-    </div>
-  );
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-h-7 items-center gap-2">
-      <span className="w-20 shrink-0 truncate text-[12px] text-ink-2">{label}</span>
-      <div className="flex min-w-0 flex-1 items-center gap-2">{children}</div>
-    </div>
-  );
-}
-
-/** A select that is laid out but not wired yet (later phase). */
-function DisabledSelect({ value, ariaLabel }: { value: string; ariaLabel?: string }) {
-  return (
-    <FieldBox className="flex-1 opacity-50">
-      <select disabled value={value} aria-label={ariaLabel} className={cx(bareInput, "cursor-not-allowed")} onChange={() => {}}>
-        <option>{value}</option>
-      </select>
-    </FieldBox>
   );
 }

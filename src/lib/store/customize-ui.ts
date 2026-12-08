@@ -4,8 +4,9 @@ import { create } from "zustand";
 
 /**
  * View state of the Customize page (ADR 0027). Never saved to the project:
- * it resets when another project opens. Timeline clips live here in the
- * scaffold; they move into `display` when transforms and effects are built.
+ * it resets when another project opens. Transforms are saved in
+ * `display.transforms` (ADR 0030); only the undefined Effects scaffold lives
+ * here, hidden.
  */
 
 /** "loading" until the page has read `display.layout` once for this visit */
@@ -15,20 +16,15 @@ export type CustomizePhase = "loading" | "style" | "arrangement" | "editor";
 export type EditorContext =
   | { kind: "global" }
   | { kind: "part"; id: string }
+  | { kind: "group"; id: string }
   | { kind: "transform"; id: string }
   | { kind: "effect"; id: string };
 
-/** the Editor panel's sections: Parts, Colors, Stage; the rest are later phase and not shown (ADR 0029) */
-export type EditorSectionId = "parts" | "colors" | "stage" | "basic" | "movement" | "effects";
+/** the Editor panel's sections (ADR 0029, 0030); "effects" is the hidden later-phase scaffold */
+export type EditorSectionId = "parts" | "colors" | "stage" | "movement" | "effects" | "t-color" | "t-movement" | "t-size";
 
-/** a transform clip on the timeline, in score seconds */
-export interface TransformClip {
-  id: string;
-  name: string;
-  start: number;
-  end: number;
-  mode: "stack" | "override";
-}
+/** the stage is waiting for a click to set a pull's point */
+export type PickTarget = { kind: "movement" } | { kind: "transform"; id: string };
 
 /** a short effect on the timeline, in score seconds */
 export interface EffectClip {
@@ -46,32 +42,38 @@ interface CustomizeUiState {
   arrangementFrom: "style" | "editor";
   context: EditorContext;
   openSections: EditorSectionId[];
-  transforms: TransformClip[];
   effects: EffectClip[];
+  picking: PickTarget | null;
+  /** parts ticked in the parts list's Select mode (for "Make a color group") */
+  checked: string[] | null;
+  /** a bar range marked on the timeline, score seconds */
+  range: { start: number; end: number } | null;
   bind: (projectId: string) => void;
   setPhase: (phase: CustomizePhase, from?: "style" | "editor") => void;
   /** read the phase for this score once (see `initialPhase`) */
   latch: (phase: CustomizePhase, infoMap: object | null) => void;
   setContext: (context: EditorContext) => void;
   toggleSection: (id: EditorSectionId, solo?: boolean) => void;
-  addTransform: (at: number, length: number) => string;
-  updateTransform: (id: string, patch: Partial<Omit<TransformClip, "id">>) => void;
-  removeTransform: (id: string) => void;
+  setPicking: (p: PickTarget | null) => void;
+  setChecked: (ids: string[] | null) => void;
+  setRange: (r: { start: number; end: number } | null) => void;
   addEffect: (at: number) => string;
   updateEffect: (id: string, patch: Partial<Omit<EffectClip, "id">>) => void;
   removeEffect: (id: string) => void;
 }
 
-const ALL_SECTIONS: EditorSectionId[] = ["parts", "colors", "stage", "basic", "movement", "effects"];
+const ALL_SECTIONS: EditorSectionId[] = ["parts", "colors", "stage", "movement", "effects", "t-color", "t-movement", "t-size"];
 
 const initial = {
   phase: "loading" as CustomizePhase,
   latchedFor: null as object | null,
   arrangementFrom: "style" as const,
   context: { kind: "global" } as EditorContext,
-  openSections: ["parts", "colors", "stage"] as EditorSectionId[],
-  transforms: [] as TransformClip[],
+  openSections: ["parts", "colors", "stage", "t-color", "t-movement", "t-size"] as EditorSectionId[],
   effects: [] as EffectClip[],
+  picking: null as PickTarget | null,
+  checked: null as string[] | null,
+  range: null as { start: number; end: number } | null,
 };
 
 let seq = 0;
@@ -85,23 +87,17 @@ export const useCustomizeUi = create<CustomizeUiState>((set, get) => ({
     set({ projectId, ...initial, openSections: get().openSections });
   },
   setPhase: (phase, from) => set(from ? { phase, arrangementFrom: from } : { phase }),
-  latch: (phase, latchedFor) => set({ phase, latchedFor, arrangementFrom: "style", context: { kind: "global" }, transforms: [], effects: [] }),
-  setContext: (context) => set({ context }),
+  latch: (phase, latchedFor) => set({ phase, latchedFor, arrangementFrom: "style", context: { kind: "global" }, effects: [], picking: null, checked: null, range: null }),
+  setContext: (context) => set({ context, picking: null }),
+  setPicking: (picking) => set({ picking }),
+  setChecked: (checked) => set({ checked }),
+  setRange: (range) => set({ range }),
   toggleSection: (id, solo) =>
     set((s) => {
       if (solo) return { openSections: [id] };
       const open = s.openSections.includes(id);
       return { openSections: open ? s.openSections.filter((x) => x !== id) : ALL_SECTIONS.filter((x) => x === id || s.openSections.includes(x)) };
     }),
-  addTransform: (at, length) => {
-    const id = nextId("tf");
-    const n = get().transforms.length + 1;
-    set((s) => ({ transforms: [...s.transforms, { id, name: `Transform ${n}`, start: at, end: at + length, mode: "stack" }], context: { kind: "transform", id } }));
-    return id;
-  },
-  updateTransform: (id, patch) => set((s) => ({ transforms: s.transforms.map((t) => (t.id === id ? { ...t, ...patch } : t)) })),
-  removeTransform: (id) =>
-    set((s) => ({ transforms: s.transforms.filter((t) => t.id !== id), context: s.context.kind === "transform" && s.context.id === id ? { kind: "global" } : s.context })),
   addEffect: (at) => {
     const id = nextId("fx");
     const n = get().effects.length + 1;

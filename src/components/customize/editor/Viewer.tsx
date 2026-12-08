@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef } from "react";
-import { Lock, Maximize2 } from "lucide-react";
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { Crosshair, Lock, Maximize2 } from "lucide-react";
+import { DEFAULT_MOVEMENT, type Pull } from "@/shared/display";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { useProject } from "@/lib/store/project";
@@ -46,6 +47,69 @@ export function Viewer({ infoMap, display, hasRecording }: { infoMap: InfoMap; d
   const frameRef = useRef<HTMLDivElement>(null);
   const soloId = display.visibleParts.length === 1 && infoMap.instruments.length > 1 ? display.visibleParts[0] : null;
   const soloName = soloId ? infoMap.instruments.find((i) => i.id === soloId)?.name : undefined;
+  const picking = useCustomizeUi((s) => s.picking);
+  const context = useCustomizeUi((s) => s.context);
+  const stageBoxRef = useRef<HTMLDivElement>(null);
+
+  // the pull being edited, if any: a transform's (its view is open) or the whole piece's (Display open)
+  const clip = context.kind === "transform" ? display.transforms?.find((t) => t.id === context.id) : undefined;
+  const pull: Pull | null = clip ? (clip.movement?.pull ?? null) : context.kind === "global" && !selectedId ? (display.movement?.pull ?? null) : null;
+  const setPull = (next: Pull, merge?: string) => {
+    const p = useProject.getState();
+    const opts = merge ? { merge } : undefined;
+    if (clip) p.updateTransform(clip.id, { movement: { ...(clip.movement ?? {}), pull: next } }, opts);
+    else p.setMovement({ pull: next }, opts);
+  };
+  const pointAt = (e: { clientX: number; clientY: number }) => {
+    const r = stageBoxRef.current!.getBoundingClientRect();
+    return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
+  };
+
+  // Esc leaves pick mode without touching anything else
+  useEffect(() => {
+    if (!picking) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      useCustomizeUi.getState().setPicking(null);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [picking]);
+
+  const pick = (e: ReactPointerEvent) => {
+    const pt = pointAt(e);
+    const target = useCustomizeUi.getState().picking;
+    const p = useProject.getState();
+    if (target?.kind === "transform") {
+      const t = display.transforms?.find((x) => x.id === target.id);
+      if (t) p.updateTransform(t.id, { movement: { ...(t.movement ?? {}), pull: { ...(t.movement?.pull ?? { strength: 0.5 }), ...pt } as Pull } });
+    } else if (target?.kind === "movement") {
+      const m = { ...DEFAULT_MOVEMENT, ...(display.movement ?? {}) };
+      p.setMovement({ pull: { ...(m.pull ?? { strength: 0.5 }), ...pt } as Pull });
+    }
+    useCustomizeUi.getState().setPicking(null);
+  };
+
+  const dragMarker = (e: ReactPointerEvent) => {
+    if (e.button !== 0 || !pull) return;
+    e.stopPropagation();
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const p = useProject.getState();
+    p.beginGesture();
+    const move = (ev: PointerEvent) => setPull({ ...pull, ...pointAt(ev) });
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      p.endGesture();
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  };
 
   useEditorRequest("fullscreen", () => {
     const el = frameRef.current;
@@ -110,7 +174,7 @@ export function Viewer({ infoMap, display, hasRecording }: { infoMap: InfoMap; d
         </div>
         {/* side by side and in full screen the 16:9 stage fits the space left over */}
         <div className="grid min-h-0 flex-1 place-items-center p-3 lg:[container-type:size] [:fullscreen>&]:[container-type:size]">
-          <div className="relative w-full lg:w-[min(100cqw,calc(100cqh*16/9))] [:fullscreen_&]:w-[min(100cqw,calc(100cqh*16/9))]">
+          <div ref={stageBoxRef} className="relative w-full lg:w-[min(100cqw,calc(100cqh*16/9))] [:fullscreen_&]:w-[min(100cqw,calc(100cqh*16/9))]">
             <Stage
               infoMap={infoMap}
               display={display}
@@ -131,6 +195,38 @@ export function Viewer({ infoMap, display, hasRecording }: { infoMap: InfoMap; d
               ariaLabel="Orchestra stage. Click a glow to select it and drag to move it. With the stage focused, [ and ] pick the previous or next part and the arrow keys move it."
               className="shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
             />
+            {/* the pull's point (ADR 0030): drag it to move the point */}
+            {pull && !picking && (
+              <button
+                type="button"
+                onPointerDown={dragMarker}
+                onKeyDown={(e) => {
+                  const step = e.shiftKey ? 0.05 : 0.01;
+                  const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+                  if (!d) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setPull({ ...pull, x: Math.min(1, Math.max(0, pull.x + d[0])), y: Math.min(1, Math.max(0, pull.y + d[1])) }, "pull-point");
+                }}
+                aria-label={`Pull point at ${Math.round(pull.x * 100)}% from left, ${Math.round(pull.y * 100)}% from back. Drag or use the arrow keys to move it.`}
+                title="Pull point: drag to move"
+                className="absolute z-10 grid h-7 w-7 -translate-x-1/2 -translate-y-1/2 cursor-move place-items-center rounded-full border border-white/70 bg-black/40 text-white shadow-md"
+                style={{ left: `${pull.x * 100}%`, top: `${pull.y * 100}%` }}
+              >
+                <Crosshair size={15} aria-hidden />
+              </button>
+            )}
+            {picking && (
+              <div
+                role="button"
+                tabIndex={-1}
+                aria-label="Click to set the pull point"
+                onPointerDown={pick}
+                className="absolute inset-0 z-20 cursor-crosshair rounded-[inherit] ring-2 ring-brass ring-inset"
+              >
+                <span className="absolute left-1/2 top-2 -translate-x-1/2 rounded-[var(--radius-sm)] bg-paper-2/95 px-2 py-1 text-[12px] text-ink shadow-xs">Click where the parts should be pulled toward · Esc to cancel</span>
+              </div>
+            )}
           </div>
         </div>
       </div>
