@@ -133,7 +133,7 @@ export function TransformContext({ infoMap, display, clip }: { infoMap: InfoMap;
         <TargetPicker infoMap={infoMap} display={display} target={clip.targets} onChange={(targets) => update({ targets })} />
         {count === 0 && <p className="text-[12px] text-ink-2">Applies to no parts.</p>}
 
-        <Group title="Combine" hint={clip.combine === "replace" ? "What this transform changes replaces what the parts have below it, fading in and out." : "What this transform changes is added on top: a hue turn, more or less saturation and brightness, a bigger glow, an extra pull."}>
+        <Group title="Combine" hint={clip.combine === "replace" ? "Replace: for this passage, the settings you turn on below take the place of the parts’ own (their color group and the whole-piece movement), fading in and out." : "Add to: the parts keep their own settings, and this passage adds a change on top: turn the hue, raise or lower saturation and brightness, grow the glow, pull further."}>
           <Segmented
             size="sm"
             ariaLabel="Combine"
