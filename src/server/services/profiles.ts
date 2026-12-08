@@ -1,4 +1,5 @@
 // Profile (app.profiles + auth.users), storage usage, and account deletion.
+import { readPalettes } from "@/shared/palettes";
 import { DEFAULT_PREFERENCES, type Preferences, type ProfileDto, type UsageDto } from "@/shared/api";
 import type { Director } from "@/shared/domain";
 import { query, withTransaction } from "../db/client";
@@ -40,6 +41,8 @@ export function mergePreferences(stored: unknown): Preferences {
   }
   if (s.exportFrameRate === 30 || s.exportFrameRate === 60) out.exportFrameRate = s.exportFrameRate;
   if (typeof s.emailOnExport === "boolean") out.emailOnExport = s.emailOnExport;
+  if (s.palettes !== undefined) out.palettes = readPalettes(s.palettes);
+  if (typeof s.activePalette === "string" && s.activePalette) out.activePalette = s.activePalette;
   return out;
 }
 

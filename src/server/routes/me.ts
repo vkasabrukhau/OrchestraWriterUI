@@ -5,6 +5,7 @@ import { auth } from "../auth";
 import { ValidationError } from "../errors";
 import * as profiles from "../services/profiles";
 import { requireUser, type AuthEnv } from "./session";
+import { readPalettes } from "@/shared/palettes";
 import { bool, isPlainObject, jsonBody, nullableStr, oneOf, onlyKeys, optOneOf, optStr } from "./validate";
 
 export const meRoutes = new Hono<AuthEnv>();
@@ -22,6 +23,8 @@ const PREFERENCE_KEYS = [
   "exportResolution",
   "exportFrameRate",
   "emailOnExport",
+  "palettes",
+  "activePalette",
 ] as const satisfies ReadonlyArray<keyof Preferences>;
 
 function parsePreferences(value: unknown): Partial<Preferences> {
@@ -38,6 +41,14 @@ function parsePreferences(value: unknown): Partial<Preferences> {
     out.exportFrameRate = oneOf(value.exportFrameRate, "preferences.exportFrameRate", [30, 60] as const);
   }
   if (value.emailOnExport !== undefined) out.emailOnExport = bool(value.emailOnExport, "preferences.emailOnExport");
+  if (value.palettes !== undefined) {
+    try {
+      out.palettes = readPalettes(value.palettes, true);
+    } catch (err) {
+      throw new ValidationError(`preferences.${(err as Error).message}`);
+    }
+  }
+  if (value.activePalette !== undefined) out.activePalette = optStr(value.activePalette, "preferences.activePalette", { min: 1, max: 120 })!;
   return out;
 }
 

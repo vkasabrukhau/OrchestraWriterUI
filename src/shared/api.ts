@@ -1,3 +1,4 @@
+import { DEFAULT_PALETTE_ID, type Palette } from "./palettes";
 /**
  * HTTP API contracts shared by the Hono server (src/server) and the browser
  * client (src/lib/api/http.ts). Every route in docs/plan/backend-integration.md
@@ -49,6 +50,10 @@ export interface Preferences {
   exportResolution: "720p" | "1080p" | "4k";
   exportFrameRate: 30 | 60;
   emailOnExport: boolean;
+  /** the user's own color palettes (ADR 0034) */
+  palettes: Palette[];
+  /** the palette the color pickers offer (a preset or one of `palettes`) */
+  activePalette: string;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -58,6 +63,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   exportResolution: "1080p",
   exportFrameRate: 60,
   emailOnExport: false,
+  palettes: [],
+  activePalette: DEFAULT_PALETTE_ID,
 };
 
 export interface ProfileDto extends Director {

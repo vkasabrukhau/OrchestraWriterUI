@@ -11,7 +11,7 @@
  * track's own opacity, volume and halo, bit for bit.
  */
 import { hexToRgb } from "@/lib/utils/color";
-import { brightnessIsDefault, type By, type ColorRule, type ColorShift } from "@/shared/display";
+import { brightnessIsDefault, type By, type ColorRule, type ColorShift, type HueRow } from "@/shared/display";
 import type { Vec3 } from "./frame";
 
 /** OKLCH: lightness 0–1, chroma ≥ 0, hue in degrees. */
@@ -71,11 +71,63 @@ export function hexToLch(hex: string): Lch {
 
 const driver = (by: By, d: Drivers): number => (by === "pitch" ? d.pitch : by === "instrument" ? d.instrument : by === "dynamic" ? d.dynamic : 0.5);
 
+const lchCache = new Map<string, Lch>();
+const cachedLch = (hex: string): Lch => {
+  let v = lchCache.get(hex);
+  if (!v) {
+    v = hexToLch(hex);
+    if (lchCache.size > 512) lchCache.clear();
+    lchCache.set(hex, v);
+  }
+  return v;
+};
+
+/** Signed hue distance from a to b: the shorter way, or the other way round when `long`. */
+export function hueDistance(a: number, b: number, long = false): number {
+  let d = ((b - a + 540) % 360) - 180;
+  if (long) d = d > 0 ? d - 360 : d + 360;
+  return d;
+}
+
+/** The two ends of a hue range as hex, whether it is set by ends or by ± spread. */
+export function hueEnds(hue: HueRow): [string, string] {
+  if (hue.low && hue.high) return [hue.low, hue.high];
+  const base = cachedLch(hue.base);
+  const at = (deg: number) => lchHex([base[0], base[1], (base[2] + deg + 360) % 360]);
+  return [at(-hue.spread), at(hue.spread)];
+}
+
+/** A hue row from two end colors: its base is the middle of the range (ADR 0034). */
+export function hueFromEnds(hue: HueRow, low: string, high: string, long = hue.long): HueRow {
+  const [a, b] = [cachedLch(low), cachedLch(high)];
+  const d = hueDistance(a[2], b[2], long);
+  const mid = lchHex([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + d / 2 + 360) % 360]);
+  const out: HueRow = { base: mid, by: hue.by, spread: Math.min(180, Math.abs(d) / 2), low, high };
+  if (long) out.long = true;
+  return out;
+}
+
+export function lchHex(lch: Lch): string {
+  return `#${lchToRgb(lch)
+    .map((x) => Math.round(x * 255).toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
 /** The rule's hue and saturation for these drivers, from the base color in OKLCH. */
 export function ruleLch(rule: ColorRule, base: Lch, d: Drivers): Lch {
-  const hueShift = rule.hue.by === "none" ? 0 : rule.hue.spread * (2 * driver(rule.hue.by, d) - 1);
   const sat = rule.saturation;
   const chroma = sat.by === "none" ? sat.base : sat.from + (sat.to - sat.from) * driver(sat.by, d);
+  const hue = rule.hue;
+  if (hue.by !== "none" && hue.low && hue.high) {
+    // from one end to the other in OKLCH; a part's own color turns the whole range by its hue
+    const a = cachedLch(hue.low);
+    const b = cachedLch(hue.high);
+    const t = driver(hue.by, d);
+    const turn = hueDistance(cachedLch(hue.base)[2], base[2]);
+    const h = a[2] + hueDistance(a[2], b[2], hue.long) * t + turn;
+    return [a[0] + (b[0] - a[0]) * t, (a[1] + (b[1] - a[1]) * t) * chroma, ((h % 360) + 360) % 360];
+  }
+  const hueShift = hue.by === "none" ? 0 : hue.spread * (2 * driver(hue.by, d) - 1);
   return [base[0], base[1] * chroma, (base[2] + hueShift + 360) % 360];
 }
 
@@ -87,7 +139,8 @@ export function ruleColorIsStatic(rule: ColorRule): boolean {
 
 /** True when hue and saturation are exactly the base color (the old flat section color). */
 export function ruleColorIsFlat(rule: ColorRule): boolean {
-  return (rule.hue.by === "none" || rule.hue.spread === 0) && rule.saturation.by === "none" && rule.saturation.base === 1;
+  const ends = rule.hue.low && rule.hue.high && rule.hue.low !== rule.hue.high;
+  return (rule.hue.by === "none" || (rule.hue.spread === 0 && !ends)) && rule.saturation.by === "none" && rule.saturation.base === 1;
 }
 
 /** Brightness level on the library's scale, or null for the untouched written dynamic. */

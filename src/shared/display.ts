@@ -19,8 +19,16 @@ export interface HueRow {
   /** the group's base color (hex); its hue is the center of the spread */
   base: string;
   by: By;
-  /** ± degrees around the base hue, 0–180 */
+  /** ± degrees around the base hue, 0–180 (with `low`/`high`: half the hue distance, kept for checks) */
   spread: number;
+  /**
+   * the range's two ends (ADR 0034): when both are set and `by` isn't none,
+   * the color goes from `low` to `high` in OKLCH (lightness, chroma and hue),
+   * by the shorter way round the hue circle unless `long`
+   */
+  low?: string;
+  high?: string;
+  long?: boolean;
 }
 export interface SaturationRow {
   /** multiplier of the base color's chroma when `by` is none (1 = as picked), 0–1.5 */
@@ -247,7 +255,16 @@ function ids(v: unknown, name: string): string[] {
 
 function readHue(v: unknown, name: string): HueRow {
   if (!isObj(v)) fail(`${name} must be an object`);
-  return { base: hex(v.base, `${name}.base`), by: by(v.by, `${name}.by`), spread: num(v.spread, `${name}.spread`, 0, 180) };
+  const out: HueRow = { base: hex(v.base, `${name}.base`), by: by(v.by, `${name}.by`), spread: num(v.spread, `${name}.spread`, 0, 180) };
+  if (v.low !== undefined || v.high !== undefined) {
+    out.low = hex(v.low, `${name}.low`);
+    out.high = hex(v.high, `${name}.high`);
+    if (v.long !== undefined) {
+      if (typeof v.long !== "boolean") fail(`${name}.long must be true or false`);
+      if (v.long) out.long = true;
+    }
+  }
+  return out;
 }
 function readSaturation(v: unknown, name: string): SaturationRow {
   if (!isObj(v)) fail(`${name} must be an object`);

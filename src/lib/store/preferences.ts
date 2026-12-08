@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { DEFAULT_PREFERENCES, type Preferences } from "@/shared/api";
+import { DEFAULT_PALETTE_ID, MAX_PALETTES, MAX_PALETTE_COLORS, readPalettes, type Palette } from "@/shared/palettes";
 import { api } from "@/lib/api";
 
 export type ThemeId = Preferences["theme"];
@@ -18,6 +19,12 @@ interface PreferencesState extends Preferences {
   setExportResolution: (v: Preferences["exportResolution"]) => void;
   setExportFrameRate: (v: Preferences["exportFrameRate"]) => void;
   setEmailOnExport: (v: boolean) => void;
+  /** color palettes (ADR 0034): saved to the account like the rest */
+  setActivePalette: (id: string) => void;
+  /** a new palette (selected); returns its id, or null at the limit */
+  addPalette: (name: string, colors: string[]) => string | null;
+  updatePalette: (id: string, patch: Partial<Omit<Palette, "id">>) => void;
+  removePalette: (id: string) => void;
   /** seed from GET /api/me; ignored while a local change is still being saved */
   hydrateFrom: (prefs: Partial<Preferences> | null | undefined) => void;
   /** back to defaults, stop persisting (sign-out) */
@@ -32,6 +39,8 @@ export function pickPreferences(s: Preferences): Preferences {
     exportResolution: s.exportResolution,
     exportFrameRate: s.exportFrameRate,
     emailOnExport: s.emailOnExport,
+    palettes: s.palettes,
+    activePalette: s.activePalette,
   };
 }
 
@@ -44,6 +53,8 @@ function sanitize(prefs: Partial<Preferences> | null | undefined): Preferences {
     exportResolution: p.exportResolution === "720p" || p.exportResolution === "1080p" || p.exportResolution === "4k" ? p.exportResolution : DEFAULT_PREFERENCES.exportResolution,
     exportFrameRate: p.exportFrameRate === 30 || p.exportFrameRate === 60 ? p.exportFrameRate : DEFAULT_PREFERENCES.exportFrameRate,
     emailOnExport: typeof p.emailOnExport === "boolean" ? p.emailOnExport : DEFAULT_PREFERENCES.emailOnExport,
+    palettes: readPalettes(p.palettes ?? []),
+    activePalette: typeof p.activePalette === "string" && p.activePalette ? p.activePalette : DEFAULT_PREFERENCES.activePalette,
   };
 }
 
@@ -82,6 +93,31 @@ export const usePreferences = create<PreferencesState>((set, get) => {
     setExportResolution: (exportResolution) => update({ exportResolution }),
     setExportFrameRate: (exportFrameRate) => update({ exportFrameRate }),
     setEmailOnExport: (emailOnExport) => update({ emailOnExport }),
+    setActivePalette: (activePalette) => update({ activePalette }),
+    addPalette: (name, colors) => {
+      const list = get().palettes;
+      if (list.length >= MAX_PALETTES) return null;
+      const id = `pal-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const palette: Palette = { id, name: name.trim().slice(0, 60) || "My palette", colors: colors.slice(0, MAX_PALETTE_COLORS).map((c) => c.toLowerCase()) };
+      if (palette.colors.length === 0) palette.colors = ["#e2b04c"];
+      update({ palettes: [...list, palette], activePalette: id });
+      return id;
+    },
+    updatePalette: (id, patch) => {
+      const palettes = get().palettes.map((p) => {
+        if (p.id !== id) return p;
+        const next = { ...p, ...patch, id };
+        next.name = next.name.trim().slice(0, 60) || p.name;
+        next.colors = next.colors.slice(0, MAX_PALETTE_COLORS).map((c) => c.toLowerCase());
+        if (next.colors.length === 0) next.colors = p.colors;
+        return next;
+      });
+      update({ palettes });
+    },
+    removePalette: (id) => {
+      const s = get();
+      update({ palettes: s.palettes.filter((p) => p.id !== id), activePalette: s.activePalette === id ? DEFAULT_PALETTE_ID : s.activePalette });
+    },
     hydrateFrom: (prefs) => {
       // A local edit is still on its way to the server: don't let an older
       // profile response roll it back.
