@@ -9,6 +9,7 @@ import { buildRollIndex, queryWindow, zoomAt } from "@/lib/sync/roll";
 import { useEditor, useEditorRequest } from "@/lib/store/editor";
 import { useCustomizeUi, stackRows, type EffectClip } from "@/lib/store/customize-ui";
 import { useProject } from "@/lib/store/project";
+import { startGestureDrag } from "@/lib/editor/drag";
 import { displayRules } from "@/lib/visualizer/glow/display-rules";
 import type { Transform } from "@/shared/display";
 import { useProjectTiming } from "@/lib/store/useProjectTiming";
@@ -446,21 +447,30 @@ function TransformBlock({
   const p = useProject.getState;
   const update = (patch: Partial<Omit<Transform, "id">>) => p().updateTransform(clip.id, patch);
   // each drag is one undo step; nothing is recorded until the pointer actually moves
+  // Esc or ⌘Z mid-drag cancels it: the clip goes back and later moves do nothing
   const gestureDrag = (apply: (dt: number) => void) => {
-    let begun = false;
-    return dragHandler(
-      (dx) => {
-        if (!begun) {
-          if (Math.abs(dx) < 3) return;
-          begun = true;
-          p().beginGesture();
-        }
-        apply(dtOf(dx));
-      },
-      () => {
-        if (begun) p().endGesture();
-      },
-    );
+    let end: (() => void) | null = null;
+    let cancelled = false;
+    return (e: ReactPointerEvent) => {
+      cancelled = false;
+      end = null;
+      dragHandler(
+        (dx) => {
+          if (cancelled) return;
+          if (!end) {
+            if (Math.abs(dx) < 3) return;
+            end = startGestureDrag(() => {
+              cancelled = true;
+            });
+          }
+          apply(dtOf(dx));
+        },
+        () => {
+          end?.();
+          end = null;
+        },
+      )(e);
+    };
   };
   const len = clip.end - clip.start;
   const last = bars[bars.length - 1];

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { Crosshair, Lock, Maximize2 } from "lucide-react";
 import { DEFAULT_MOVEMENT, type Pull } from "@/shared/display";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { useProject } from "@/lib/store/project";
+import { startGestureDrag } from "@/lib/editor/drag";
 import { usePlayback } from "@/lib/store/playback";
 import { useEditor, useEditorRequest, usePartActivity } from "@/lib/store/editor";
 import { RENDER_SCALES, useEditorLayout, type RenderScale } from "@/lib/store/editor-layout";
@@ -30,7 +31,8 @@ const SCALE_LABEL: Record<RenderScale, string> = { 1: "Full", 0.5: "½", 0.25: "
  */
 export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: DisplaySettings }) {
   const onFrame = usePartActivity((s) => s.set);
-  const { setPosition, beginGesture, endGesture } = useProject.getState();
+  const { setPosition } = useProject.getState();
+  const endStageDrag = useRef<(() => void) | null>(null);
   const playing = usePlayback((s) => s.playing);
   const { clock } = useProjectTiming();
   const sources = useGlowSources(infoMap);
@@ -62,18 +64,7 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
     return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
   };
 
-  // Esc leaves pick mode without touching anything else
-  useEffect(() => {
-    if (!picking) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      useCustomizeUi.getState().setPicking(null);
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [picking]);
+  // Esc leaves pick mode first (the editor's one Esc handler, useEditorCommands)
 
   const pick = (e: ReactPointerEvent) => {
     const pt = pointAt(e);
@@ -94,14 +85,16 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
     e.stopPropagation();
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
-    const p = useProject.getState();
-    p.beginGesture();
-    const move = (ev: PointerEvent) => setPull({ ...pull, ...pointAt(ev) });
+    let cancelled = false;
+    const end = startGestureDrag(() => {
+      cancelled = true;
+    });
+    const move = (ev: PointerEvent) => !cancelled && setPull({ ...pull, ...pointAt(ev) });
     const up = () => {
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
-      p.endGesture();
+      end();
     };
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up);
@@ -182,8 +175,13 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
               selectedId={selectedId}
               onSelect={select}
               onMove={setPosition}
-              onMoveStart={beginGesture}
-              onMoveEnd={endGesture}
+              onMoveStart={(_, stop) => {
+                endStageDrag.current = startGestureDrag(stop);
+              }}
+              onMoveEnd={() => {
+                endStageDrag.current?.();
+                endStageDrag.current = null;
+              }}
               previewAll={!playing}
               showLegend={showLegend}
               showSeating={showSeating}

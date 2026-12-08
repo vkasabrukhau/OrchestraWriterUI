@@ -47,7 +47,7 @@ export interface StageProps {
   onSelect?: (id: string | null) => void;
   onMove?: (id: string, pos: { x: number; y: number }) => void;
   /** a drag started / ended (Customize groups the moves into one undo step) */
-  onMoveStart?: (id: string) => void;
+  onMoveStart?: (id: string, stop: () => void) => void;
   onMoveEnd?: (id: string) => void;
   /** select only; dragging is off (the editor's "Lock layout") */
   locked?: boolean;
@@ -407,7 +407,12 @@ export function Stage({
                 if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < DRAG_SLOP) return;
                 drag.started = true;
                 heldRef.current.set(drag.id, offsetsRef.current.get(drag.id) ?? { dx: 0, dy: 0 });
-                onMoveStart?.(drag.id);
+                const live = drag;
+                // the editor can cancel the drag (Esc, ⌘Z): later moves are ignored
+                onMoveStart?.(drag.id, () => {
+                  if (dragRef.current === live) dragRef.current = null;
+                  heldRef.current.delete(live.id);
+                });
               }
               const { x, y } = toNorm(e);
               const want = { x: x + drag.ox, y: y + drag.oy };

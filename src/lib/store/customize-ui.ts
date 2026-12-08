@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import type { Transform } from "@/shared/display";
 
 /**
  * View state of the Customize page (ADR 0027). Never saved to the project:
@@ -48,6 +49,9 @@ interface CustomizeUiState {
   checked: string[] | null;
   /** a bar range marked on the timeline, score seconds */
   range: { start: number; end: number } | null;
+  /** a copied transform layer (⌘C), pasted with ⌘V; per tab, cleared when another project opens */
+  clipboard: Transform | null;
+  setClipboard: (t: Transform | null) => void;
   bind: (projectId: string) => void;
   setPhase: (phase: CustomizePhase, from?: "style" | "editor") => void;
   /** read the phase for this score once (see `initialPhase`) */
@@ -74,6 +78,7 @@ const initial = {
   picking: null as PickTarget | null,
   checked: null as string[] | null,
   range: null as { start: number; end: number } | null,
+  clipboard: null as Transform | null,
 };
 
 let seq = 0;
@@ -92,6 +97,7 @@ export const useCustomizeUi = create<CustomizeUiState>((set, get) => ({
   setPicking: (picking) => set({ picking }),
   setChecked: (checked) => set({ checked }),
   setRange: (range) => set({ range }),
+  setClipboard: (clipboard) => set({ clipboard }),
   toggleSection: (id, solo) =>
     set((s) => {
       if (solo) return { openSections: [id] };

@@ -1,5 +1,6 @@
 "use client";
 
+import { beginDrag, endDrag } from "@/lib/editor/drag";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { ChevronDown, GripVertical, Maximize2, Minimize2, Minus, MoreHorizontal } from "lucide-react";
 import {
@@ -72,19 +73,6 @@ export function Dock({
   const ready = box.width > 0 && box.height > 0;
   const narrow = !wide;
 
-  // Esc cancels a move in progress
-  useEffect(() => {
-    if (!moving) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      setMoving(null);
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [moving]);
-
   const startMove = (id: DockId) => (e: ReactPointerEvent) => {
     if (e.button !== 0 || narrow) return;
     if ((e.target as HTMLElement).closest("button, [role=menuitem]")) return;
@@ -95,13 +83,26 @@ export function Dock({
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
     let active = false;
+    let cancelled = false;
+    let token = 0;
     let last: ReturnType<typeof dropTarget> = null;
     const at = (ev: PointerEvent) => {
       const r = root.getBoundingClientRect();
       return { x: ev.clientX - r.left, y: ev.clientY - r.top };
     };
     const move = (ev: PointerEvent) => {
-      if (!active && Math.hypot(ev.clientX - sx, ev.clientY - sy) < MOVE_SLOP) return;
+      if (cancelled || (!active && Math.hypot(ev.clientX - sx, ev.clientY - sy) < MOVE_SLOP)) return;
+      if (!active) {
+        // Esc (or ⌘Z) cancels the move, through the editor's one Esc handler
+        token = beginDrag({
+          cancel: () => {
+            cancelled = true;
+            last = null;
+            document.documentElement.classList.remove("dock-moving");
+            setMoving(null);
+          },
+        });
+      }
       active = true;
       document.documentElement.classList.add("dock-moving");
       const p = at(ev);
@@ -112,6 +113,7 @@ export function Dock({
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", cancel);
+      endDrag(token);
       document.documentElement.classList.remove("dock-moving");
       setMoving((m) => {
         // cancelled with Esc: m is null

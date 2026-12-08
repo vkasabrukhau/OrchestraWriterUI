@@ -23,6 +23,11 @@ export interface Command {
   shortcut?: Shortcut;
   /** the shortcut is handled by another component (the Transport); only show it */
   shortcutElsewhere?: boolean;
+  /**
+   * the key is the browser's when this can't act (⌘C, ⌘V, ⌘D, ⌘[ ⌘]): while
+   * disabled, while typing, or with text selected it is never swallowed
+   */
+  passThrough?: boolean;
   enabled: boolean;
   /** present on toggles and radio items */
   checked?: boolean;
@@ -43,6 +48,14 @@ export type CommandId =
   | "edit.resetPositions"
   | "edit.resetColors"
   | "edit.addTransform"
+  | "layer.duplicate"
+  | "layer.copy"
+  | "layer.paste"
+  | "layer.split"
+  | "layer.forward"
+  | "layer.back"
+  | "layer.toggle"
+  | "layer.delete"
   | "view.editorPanel"
   | "view.timeline"
   | "view.score"
@@ -90,6 +103,10 @@ export interface CommandContext {
   allVisible: boolean;
   /** which dock panels are shown (ADR 0031); the Stage always is */
   panels: { editor: boolean; timeline: boolean; score: boolean; playback: boolean };
+  /** Esc has something to do: cancel picking, restore a maximized panel, leave a group or transform view */
+  escapable?: boolean;
+  /** the selected transform layer (ADR 0032), and what can be done with it */
+  layer?: { selected: boolean; enabled: boolean; top: boolean; bottom: boolean; canPaste: boolean } | null;
   showLabels: boolean;
   labelMode: "sections" | "parts";
   showSeating: boolean;
@@ -135,6 +152,19 @@ export interface CommandContext {
     continueToPreview: () => void;
     /** Customize only: a 4-bar transform at the playhead (ADR 0030) */
     addTransform?: () => void;
+    /** Esc in priority order (picking, maximized panel, part, view) */
+    escape?: () => void;
+    /** Customize only: the selected transform layer */
+    layer?: {
+      duplicate: () => void;
+      copy: () => void;
+      paste: () => void;
+      split: () => void;
+      forward: () => void;
+      back: () => void;
+      toggle: () => void;
+      remove: () => void;
+    };
   };
 }
 
@@ -158,11 +188,13 @@ export function buildCommands(c: CommandContext): Commands {
 
     cmd("edit.undo", "Undo", a.undo, { shortcut: { key: "z", mod: true }, enabled: c.canUndo }),
     cmd("edit.redo", "Redo", a.redo, { shortcut: { key: "z", mod: true, shift: true }, enabled: c.canRedo }),
-    cmd("edit.deselect", "Deselect", () => a.select(null), { shortcut: { key: "Escape" }, enabled: sel !== null }),
+    cmd("edit.deselect", sel !== null ? "Deselect" : "Back", () => (a.escape ? a.escape() : a.select(null)), { shortcut: { key: "Escape" }, enabled: sel !== null || Boolean(c.escapable) }),
     cmd("edit.resetPart", "Reset selected part", () => sel && a.resetPart(sel), { enabled: sel !== null }),
     cmd("edit.resetPositions", "Reset all positions", a.resetPositions, { enabled: c.ready }),
     cmd("edit.resetColors", "Reset all colors", a.resetColors, { enabled: c.ready }),
     cmd("edit.addTransform", "Add transform at the playhead", () => a.addTransform?.(), { shortcut: { key: "t" }, enabled: c.ready && c.panels.timeline && Boolean(a.addTransform) }),
+
+    ...layerCommands(c),
 
     cmd("view.editorPanel", "Editor panel", () => a.togglePanel("editor"), { checked: c.panels.editor, shortcut: { key: "1", alt: true } }),
     cmd("view.timeline", "Timeline", () => a.togglePanel("timeline"), { checked: c.panels.timeline, shortcut: { key: "2", alt: true } }),
@@ -265,4 +297,23 @@ export const NUDGE_STEP = { x: 0.01, y: 0.015, bigFactor: 5 };
 /** Clamp the same way Stage clamps a drag. */
 export function clampPosition(p: { x: number; y: number }): { x: number; y: number } {
   return { x: Math.min(0.97, Math.max(0.03, p.x)), y: Math.min(0.9, Math.max(0.05, p.y)) };
+}
+
+/** The transform layer commands (ADR 0032); their ⌘ keys pass through to the browser when they can't act. */
+function layerCommands(c: CommandContext): Command[] {
+  const l = c.layer;
+  const a = c.act.layer;
+  const on = Boolean(c.ready && l?.selected && a);
+  const run = (k: keyof NonNullable<CommandContext["act"]["layer"]>) => () => a?.[k]();
+  const pass = { passThrough: true };
+  return [
+    { id: "layer.duplicate", label: "Duplicate transform", shortcut: { key: "d", mod: true }, enabled: on, run: run("duplicate"), ...pass },
+    { id: "layer.copy", label: "Copy transform", shortcut: { key: "c", mod: true }, enabled: on, run: run("copy"), ...pass },
+    { id: "layer.paste", label: "Paste transform at the playhead", shortcut: { key: "v", mod: true }, enabled: Boolean(c.ready && l?.canPaste && a), run: run("paste"), ...pass },
+    { id: "layer.split", label: "Split transform at the playhead", shortcut: { key: "k", mod: true }, enabled: on, run: run("split"), ...pass },
+    { id: "layer.forward", label: "Bring transform forward", shortcut: { key: "]", mod: true }, enabled: on && !l?.top, run: run("forward"), ...pass },
+    { id: "layer.back", label: "Send transform back", shortcut: { key: "[", mod: true }, enabled: on && !l?.bottom, run: run("back"), ...pass },
+    { id: "layer.toggle", label: l?.enabled === false ? "Turn transform on" : "Turn transform off", enabled: on, checked: on ? l?.enabled !== false : undefined, run: run("toggle") },
+    { id: "layer.delete", label: "Delete transform", enabled: on, run: run("remove") },
+  ];
 }

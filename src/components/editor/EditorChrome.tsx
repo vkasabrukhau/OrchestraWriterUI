@@ -116,6 +116,15 @@ function EditItems({ commands: k }: { commands: Commands }) {
       <Item c={k["edit.resetPart"]} />
       <Item c={k["edit.resetPositions"]} />
       <Item c={k["edit.resetColors"]} />
+      <MenubarSeparator />
+      <Item c={k["layer.copy"]} />
+      <Item c={k["layer.paste"]} />
+      <Item c={k["layer.duplicate"]} />
+      <Item c={k["layer.split"]} />
+      <Item c={k["layer.forward"]} />
+      <Item c={k["layer.back"]} />
+      <Item c={k["layer.toggle"]} />
+      <Item c={k["layer.delete"]} />
     </>
   );
 }
