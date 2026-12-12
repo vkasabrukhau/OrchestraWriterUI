@@ -22,7 +22,6 @@ import {
   drawMotifKey,
   motifKeyBounds,
   drawCaption,
-  drawGuides,
   drawLabels,
   drawLegend,
   drawLegendNotes,
@@ -30,7 +29,6 @@ import {
   measureAtScoreTime,
   placeLabels,
   resolveLabelStyle,
-  resolveStagePalette,
   retargetLeaders,
   visibleSections,
 } from "@/lib/visualizer";
@@ -86,7 +84,7 @@ export interface RenderMp4Options {
   keyframeIntervalSec?: number;
   /** draw the "Title · bar N of M" caption (default true) */
   caption?: boolean;
-  /** draw the pp → fff legend (and a section color key when labels are off) top-left (default true) */
+  /** draw a section color key top-left when labels are off (default true) */
   legend?: boolean;
   /** kept motifs draw rings, particles and a key (ADR 0035), unless display.showMotifs is off */
   motifs?: MotifMap | null;
@@ -145,9 +143,6 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
   const dpr = exportPixelRatio(resolution);
   const lw = EXPORT_LOGICAL.width;
   const lh = EXPORT_LOGICAL.height;
-
-  // the guides use the same --stage* tokens (Direction A or B) as Preview
-  const palette = resolveStagePalette();
 
   const bitrate = options.videoBitrate ?? defaultVideoBitrate(resolution, frameRate);
   const video = await pickVideoConfig(resolution, width, height, frameRate, bitrate);
@@ -266,12 +261,10 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (sprites) drawEffects(ctx, sprites, { w: lw, h: lh });
-      // the rhythm line takes the conductor point's place while it shows
-      const conductorFade = sprites?.conductorFade ?? 0;
-      drawGuides(ctx, { width: lw, height: lh, palette, seating: true, conductor: true, conductorOpacity: 1 - conductorFade });
+      // no seating grid or conductor mark in video: the grid is an editing aid only (ADR 0043)
       const rendered = new Map(composed.rendered.map((r) => [r.id, r]));
       const layout = mode ? retargetLeaders(placeLabels(computeLabels(infoMap, display, composed.activity, mode, false, composed.remapped, composed.colors), lw, lh, placeOptions), rendered, lw, lh) : [];
-      drawLabels(ctx, layout, { width: lw, height: lh, showConductor: conductorFade <= 0.5, style });
+      drawLabels(ctx, layout, { width: lw, height: lh, style });
       if (legendOptions) drawLegend(ctx, legendOptions);
       drawLegendNotes(ctx, 16, notesY, legendNotes(infoMap, display, tScore), style);
       if (motifKeyBox) drawMotifKey(ctx, { ...motifKeyAt0, items: [...(motifFx ? motifKeyAt(motifFx.index, tScore) : []), ...trailKeyItems(effectLayers, tScore, trailColor), ...bandKeyItems(effectLayers.bands, tScore)], style });

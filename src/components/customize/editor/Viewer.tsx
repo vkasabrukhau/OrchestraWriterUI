@@ -50,7 +50,6 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
   const selectedId = useEditor((s) => s.selectedId);
   const locked = useEditor((s) => s.locked);
   const showSeating = useEditor((s) => s.showSeating);
-  const showLegend = useEditor((s) => s.showLegend);
   const requestFullscreen = useEditor((s) => s.requestFullscreen);
   const renderScale = useEditorLayout((s) => s.renderScale);
   const setRenderScale = useEditorLayout((s) => s.setRenderScale);
@@ -203,7 +202,6 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
               motifs={motifs}
               motifEffects={playing}
               overlay={<TrailHeadHandles infoMap={infoMap} display={display} />}
-              showLegend={showLegend}
               showSeating={showSeating}
               onFrame={onFrame}
               renderScale={renderScale}

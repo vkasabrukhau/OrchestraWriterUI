@@ -67,7 +67,6 @@ export type CommandId =
   | "view.labelSections"
   | "view.labelParts"
   | "view.seating"
-  | "view.legend"
   | "view.lock"
   | "view.fullscreen"
   | "view.themeLight"
@@ -115,7 +114,6 @@ export interface CommandContext {
   showLabels: boolean;
   labelMode: "sections" | "parts";
   showSeating: boolean;
-  showLegend: boolean;
   locked: boolean;
   theme: "program" | "stage";
   reducedMotion: boolean;
@@ -139,7 +137,6 @@ export interface CommandContext {
     setShowLabels: (v: boolean) => void;
     setLabelMode: (m: "sections" | "parts") => void;
     setShowSeating: (v: boolean) => void;
-    setShowLegend: (v: boolean) => void;
     setLocked: (v: boolean) => void;
     fullscreen: () => void;
     setTheme: (t: "program" | "stage") => void;
@@ -214,7 +211,6 @@ export function buildCommands(c: CommandContext): Commands {
     cmd("view.labelSections", "Label by section", () => a.setLabelMode("sections"), { checked: c.labelMode === "sections", enabled: c.ready && c.showLabels }),
     cmd("view.labelParts", "Label every part", () => a.setLabelMode("parts"), { checked: c.labelMode === "parts", enabled: c.ready && c.showLabels }),
     cmd("view.seating", "Seating guide", () => a.setShowSeating(!c.showSeating), { checked: c.showSeating }),
-    cmd("view.legend", "Dynamics legend", () => a.setShowLegend(!c.showLegend), { checked: c.showLegend }),
     cmd("view.lock", "Lock layout", () => a.setLocked(!c.locked), { checked: c.locked, shortcut: { key: "l" } }),
     cmd("view.fullscreen", "Full screen stage", a.fullscreen, { shortcut: { key: "f" } }),
     cmd("view.themeLight", "Light", () => a.setTheme("program"), { checked: c.theme === "program" }),

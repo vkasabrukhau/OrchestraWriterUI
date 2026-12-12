@@ -150,7 +150,6 @@ function ViewItems({ commands: k }: { commands: Commands }) {
         </MenubarRadioGroup>
       </MenubarSub>
       <Check c={k["view.seating"]} />
-      <Check c={k["view.legend"]} />
       <MenubarSeparator />
       <Check c={k["view.lock"]} />
       <Item c={k["view.fullscreen"]} />

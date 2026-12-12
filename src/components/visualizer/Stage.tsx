@@ -48,7 +48,6 @@ import type { GlowSources } from "@/lib/visualizer/glow/useGlowSources";
 import { cx } from "@/lib/utils/format";
 import { NUDGE_STEP, clampPosition } from "@/lib/editor/commands";
 import { Dyn } from "@/components/music/Dyn";
-import { LadderDots } from "@/components/music/DynamicLegend";
 import { MotifKey } from "./MotifKey";
 
 export type { StageLabel } from "@/lib/visualizer";
@@ -79,7 +78,7 @@ export interface StageProps {
   ariaLabel?: string;
   /** steady arrangement view: every visible part lit at 0.55 at its base position (Customize when paused) */
   previewAll?: boolean;
-  showLegend?: boolean;
+  /** draw the seating-plan arcs: an editing aid (Customize's "Seating guide"), off by default and never in video (ADR 0043) */
   showSeating?: boolean;
   onMeasure?: (measure: number) => void;
   /** throttled (~10 Hz) per-part frame data for side panels */
@@ -118,8 +117,7 @@ export function Stage({
   locked,
   ariaLabel,
   previewAll,
-  showLegend,
-  showSeating = true,
+  showSeating = false,
   onMeasure,
   onFrame,
   labelMode,
@@ -139,7 +137,6 @@ export function Stage({
   const paletteRef = useRef<StagePalette | null>(null);
   const displayRef = useRef(display);
   const [motifKey, setMotifKey] = useState<MotifKeyItem[]>([]);
-  const [conductorHidden, setConductorHidden] = useState(false);
   // labels with the rendered centers they were computed against (leader lines end at the drawn glow)
   const [labels, setLabels] = useState<{ list: StageLabel[]; rendered: ReadonlyMap<string, RenderedPart> }>({ list: [], rendered: new Map() });
   // legend lines for rules and transforms that change what color or brightness means (ADR 0030)
@@ -350,8 +347,6 @@ export function Stage({
             height: h,
             palette: paletteRef.current,
             seating: !!p.showSeating,
-            conductor: true,
-            conductorOpacity: 1 - sprites.conductorFade,
             selection: sel ? [{ x: sel.x, y: sel.y, r: Math.max(0.018, sel.r * 1.35) }] : [],
           });
         }
@@ -365,9 +360,6 @@ export function Stage({
         const shown = d.showMotifs !== false && hasEffects(src);
         const key = shown ? [...(fx ? motifKeyAt(fx.index, scoreTime) : []), ...trailKeyItems(effectLayersRef.current, scoreTime, (id) => partColor(infoMap, d, id)), ...bandKeyItems(effectLayersRef.current.bands, scoreTime)] : [];
         setMotifKey((prev) => (sameKey(prev, key) ? prev : key));
-        // the rhythm line takes the conductor point's place while it shows
-        const hide = sprites.conductorFade > 0.5;
-        setConductorHidden((prev) => (prev === hide ? prev : hide));
         p.onFrame?.(composed.activity);
         // compute the next block ahead of the playhead while the browser is idle
         const ahead = transport + 2;
@@ -398,7 +390,7 @@ export function Stage({
     return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
   };
 
-  const legendShown = draw && (!!showLegend || notes.length > 0 || motifKey.length > 0);
+  const legendShown = draw && (notes.length > 0 || motifKey.length > 0);
   useEffect(() => {
     const el = legendRef.current;
     if (!legendShown || !el) {
@@ -588,13 +580,6 @@ export function Stage({
           </div>
         ))}
 
-      {/* conductor caption (a rhythm line takes its place) */}
-      {draw && !conductorHidden && (
-        <span className="pointer-events-none absolute bottom-[2.5%] left-1/2 -translate-x-1/2 text-[9px] font-semibold uppercase tracking-[0.2em] text-stage-text-3">
-          Conductor
-        </span>
-      )}
-
       {interactive && (
         <span className="sr-only" aria-live="polite">
           {selectedName ? `${selectedName} selected${display.visibleParts.includes(selectedId!) ? "" : " (hidden)"}` : ""}
@@ -603,15 +588,14 @@ export function Stage({
 
       {legendShown && (
         <div ref={legendRef} className="pointer-events-none absolute left-4 top-4">
-          {showLegend && <LadderDots />}
           {notes.length > 0 && (
-            <ul aria-label="What color and brightness show here" className="mt-2 max-w-[22rem] space-y-0.5 rounded-[10px] border border-white/10 bg-black/45 px-2.5 py-1.5 text-[11.5px] leading-snug text-stage-text backdrop-blur-sm">
+            <ul aria-label="What color and brightness show here" className="max-w-[22rem] space-y-0.5 rounded-[10px] border border-white/10 bg-black/45 px-2.5 py-1.5 text-[11.5px] leading-snug text-stage-text backdrop-blur-sm">
               {notes.map((n) => (
                 <li key={n}>{n}</li>
               ))}
             </ul>
           )}
-          {motifKey.length > 0 && <MotifKey items={motifKey} reducedMotion={display.reducedMotion} className="mt-2" />}
+          {motifKey.length > 0 && <MotifKey items={motifKey} reducedMotion={display.reducedMotion} className={notes.length > 0 ? "mt-2" : undefined} />}
         </div>
       )}
 

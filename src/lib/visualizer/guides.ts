@@ -1,8 +1,9 @@
 import { CONDUCTOR } from "./seating";
 
 /**
- * Stage guides drawn over the glow: the seating-plan arcs, the conductor's
- * podium and Customize's selection rings. The WebGL glow output is opaque,
+ * Stage guides drawn over the glow: the seating-plan arcs (an editing aid,
+ * off by default and never in video, ADR 0043) and Customize's selection
+ * rings. The WebGL glow output is opaque,
  * so these always go on a layer above it (a 2D overlay canvas in Stage, the
  * export canvas after the glow is copied in), never under it.
  */
@@ -78,9 +79,6 @@ export interface DrawGuidesOptions {
   height: number;
   palette: StagePalette;
   seating: boolean;
-  conductor: boolean;
-  /** 0–1; a rhythm line (ADR 0038) fades the conductor mark out (default 1) */
-  conductorOpacity?: number;
   selection?: SelectionRing[];
 }
 
@@ -105,20 +103,6 @@ export function drawGuides(ctx: GuideCtx, o: DrawGuidesOptions) {
       ctx.lineTo(cx + Math.sin(a) * 0.8 * w, cy - Math.cos(a) * 0.8 * w * 1.38);
       ctx.stroke();
     }
-    ctx.restore();
-  }
-  const conductorOpacity = Math.max(0, Math.min(1, o.conductorOpacity ?? 1));
-  if (o.conductor && conductorOpacity > 0) {
-    const r = Math.max(6, Math.min(w, h) * 0.018);
-    ctx.save();
-    ctx.globalAlpha = conductorOpacity;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255,255,255,0.08)";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.28)";
-    ctx.lineWidth = 1;
-    ctx.stroke();
     ctx.restore();
   }
   for (const s of o.selection ?? []) {

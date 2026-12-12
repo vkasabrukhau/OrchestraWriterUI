@@ -167,7 +167,6 @@ export function ArrangementSetup({
                 onSelect={setSelectedId}
                 onMove={(id, pos) => useProject.getState().setPosition(id, pos)}
                 previewAll
-                showLegend={false}
                 labelMode="parts"
                 showDynamics={false}
                 ariaLabel="Stage. Drag a part to move it."

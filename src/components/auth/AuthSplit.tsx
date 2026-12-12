@@ -35,7 +35,7 @@ export function AuthSplit({ children }: { children: React.ReactNode }) {
       </div>
 
       <div className="relative z-10 hidden lg:flex flex-col justify-center p-10 xl:p-14">
-        <Stage infoMap={infoMap} display={display} clock={clock} className="shadow-lg" showLegend />
+        <Stage infoMap={infoMap} display={display} clock={clock} className="shadow-lg" />
         <p className="mt-6 max-w-lg text-[14.5px] leading-relaxed text-ink-3">
           Brightness follows the written dynamic, <Dyn value="pp" size="sm" className="text-ink" /> to <Dyn value="fff" size="sm" className="text-ink" />; color names
           the section.

@@ -183,7 +183,6 @@ type LabelChoice = "off" | "sections" | "parts";
 function StageSettings({ display }: { display: DisplaySettings }) {
   const { setGlowScale, setShowLabels, setLabelMode, setReducedMotion, resetPositions } = useProject.getState();
   const showSeating = useEditor((s) => s.showSeating);
-  const showLegend = useEditor((s) => s.showLegend);
   const locked = useEditor((s) => s.locked);
   const labels: LabelChoice = display.showLabels ? display.labelMode : "off";
   const setLabels = (v: LabelChoice) => {
@@ -244,7 +243,6 @@ function StageSettings({ display }: { display: DisplaySettings }) {
 
       <Group title="Only while editing">
         <SwitchRow label="Seating guide" checked={showSeating} onChange={(v) => useEditor.getState().setShowSeating(v)} />
-        <SwitchRow label="Dynamics legend" checked={showLegend} onChange={(v) => useEditor.getState().setShowLegend(v)} />
         <SwitchRow label="Lock positions" hint="Click selects; dragging is off (L)" checked={locked} onChange={(v) => useEditor.getState().setLocked(v)} />
       </Group>
 
