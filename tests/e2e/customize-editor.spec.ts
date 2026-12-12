@@ -159,7 +159,7 @@ test("Customize: setup, then the Viewer, Editor panel and Timeline", async ({ pa
   await test.step("dragging across the ruler marks bars; Add transform makes a clip", async () => {
     const timeline = page.getByRole("region", { name: "Timeline" });
     await expect(timeline.getByText("The whole piece. Drag across bars, or press T, to change a passage.")).toBeVisible();
-    const ruler = (await timeline.getByTitle(/Click to go there/).boundingBox())!;
+    const ruler = (await timeline.getByTitle("Click to go there; drag across bars to mark a passage", { exact: true }).boundingBox())!;
     await page.mouse.move(ruler.x + ruler.width * 0.2, ruler.y + ruler.height / 2);
     await page.mouse.down();
     await page.mouse.move(ruler.x + ruler.width * 0.5, ruler.y + ruler.height / 2, { steps: 8 });
@@ -181,10 +181,10 @@ test("Customize: setup, then the Viewer, Editor panel and Timeline", async ({ pa
     const layers = timeline.getByRole("list", { name: "Layers, top first" });
     const rowLabels = () => layers.getByRole("listitem").evaluateAll((rows) => rows.map((r) => r.getAttribute("aria-label") ?? ""));
     const clip = (name: string) => timeline.getByRole("button", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}, `) });
-    const ruler = (await timeline.getByTitle(/Click to go there/).boundingBox())!;
+    const ruler = (await timeline.getByTitle("Click to go there; drag across bars to mark a passage", { exact: true }).boundingBox())!;
 
     // the whole piece is a track of its own: selecting it is the Display view
-    await timeline.getByTitle(/Click to edit the whole piece/).click();
+    await timeline.getByTitle(/edit the whole piece/).click();
     await expect(panelTitle).toHaveText("Display");
 
     // (the step above left Layer 1 empty) a new transform and its first edits undo as one step
