@@ -70,8 +70,8 @@ Status values: not started · in progress · in review · done · blocked
 - Marker details in the Sync sidebar are 300 px wide in a narrower column and
   are clipped on the right (seen at 1440 px).
 - `next dev` on Next.js 16.4.3 prints a security advisory notice and can exit
-  once before starting on a second run; `next build` did the same once on
-  2026-12-12 (exit 1, then a clean build on retry). The upgrade has not been
+  once before starting on a second run; `next build` did the same twice on
+  2026-12-12 (exit 1 on the first attempt, then a clean build on retry). The upgrade has not been
   evaluated.
 - `next build` logs a `BetterAuthError: Invalid base URL` when
   `BETTER_AUTH_URL` is not set at build time; the build still succeeds.
