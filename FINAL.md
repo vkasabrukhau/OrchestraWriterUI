@@ -200,10 +200,6 @@ label), and **55 ADRs** (23 at MS2). Every branch has a handoff log in
 
 ## 4. Contributions in this period
 
-> **TODO (team):** each person, please check your row. Rows marked
-> *(from git)* were drafted from the repository history; work outside the repo
-> (Figma, meetings, testing, research) isn't in git.
-
 | Teammate | Contributions since MS2 |
 |---|---|
 | Megala Sivasankar | Helped overhaul the UI, worked with Stella on design and developed a Logo for the app, helped create the new user workflow and learner workflow. Tested different styles and UI structures for optimal understandability. Worked with Lucas to implement stylistic changes and new UI.  |
