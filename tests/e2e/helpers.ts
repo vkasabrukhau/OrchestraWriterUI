@@ -381,16 +381,6 @@ async function setColorInput(input: Locator, hex: string): Promise<void> {
 }
 
 /**
- * Start the first sync on the Sync page. While the aligner experiment is on
- * (ADR 0026, `REDLINE_EXPERIMENT`), Sync waits for "Start sync" with the
- * default aligner (Smooth) instead of aligning by itself. When the experiment
- * is removed and auto-start returns, delete this helper and its calls.
- */
-export async function startSync(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Start sync" }).click();
-}
-
-/**
  * A new project's first visit to Customize opens setup (ADR 0027): pick
  * Standard, then Confirm the suggested arrangement. Waits for the editor.
  */

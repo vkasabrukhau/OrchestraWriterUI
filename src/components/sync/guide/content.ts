@@ -158,7 +158,6 @@ export const GUIDE_STEPS: GuideStep[] = [
       "A recompute covers the marked bar and two bars either side. The new timing is kept as far as the correction reaches and the rest of the piece stays as it was.",
       "You can place several markers and apply them in one recompute. While you are learning, do one at a time so you hear what each one did.",
       "Markers cannot be edited while a sync is running.",
-      "Markers shape the Smooth aligner. The Redline aligner does not use them when it fits the music.",
     ],
     target: "sync",
     done: (now) => now.pending === 0 && now.applied > 0,

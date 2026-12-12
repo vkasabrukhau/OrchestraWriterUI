@@ -10,7 +10,7 @@ import type { AlignMethod } from "./select";
  * AlignMethod and a case in runAlignment, register it here with style
  * "rigid", and write an ADR. Chroma DTW stays an internal fallback.
  */
-export type SyncStyle = "smooth" | "rigid" | "redline";
+export type SyncStyle = "smooth" | "rigid";
 
 export interface SyncMethod {
   id: AlignMethod;
@@ -21,8 +21,6 @@ export interface SyncMethod {
 
 export const SYNC_METHODS: readonly SyncMethod[] = [
   { id: INTEGRATED_METHOD, style: "smooth", label: "Smooth", description: "Tempo fitted to the recording" },
-  // redline experiment: picked in components/sync/experiment/AlignerChoice (not in SYNC_STYLES)
-  { id: REDLINE_METHOD, style: "redline", label: "Redline", description: "Coarse-to-fine DTW on note onsets" },
 ];
 
 export const SYNC_STYLES: Array<{ style: SyncStyle; label: string }> = [
