@@ -26,8 +26,9 @@ production. Sign up with any email and password (8+ characters).
 > ship. To remove: the `fixtures/sample/` folder (and its `COPY` line in the `Dockerfile`),
 > `src/server/services/sample-project.ts`, the `ensureSampleProject` call and the
 > `/:id/sample-files` route in `src/server/routes/projects.ts`, `api.addSampleFiles`
-> (`src/lib/api/types.ts`, `http.ts`, `mock.ts`), the "Use the sample files" card in
-> `src/components/import/ImportPage.tsx`, `env.sampleProject` and `SAMPLE_PROJECT`,
+> (`src/lib/api/types.ts`, `http.ts`), the "Use the sample files" card in
+> `src/components/import/ImportPage.tsx`, `env.sampleProject`, `SAMPLE_PROJECT` and
+> `sampleEnabled` (`/api/config`, `src/lib/auth/session.ts`),
 > `tests/api/sample-project.test.ts`, and add a migration that drops
 > `app.sample_projects`.
 
@@ -36,8 +37,10 @@ movement's score, the Hallé recording and a finished sync (no markers). It
 opens on Sync, where a new user gets the marker walkthrough (ADR 0027). It is
 the shared baseline for manual testing. It is created once
 per user the first time the library loads (deleting it does not bring it back),
-from `fixtures/sample/`. Set `SAMPLE_PROJECT=off` to disable it. To start a
-fresh project from the same files, use **Use sample files** on the Import page.
+from `fixtures/sample/`. To start a fresh project from the same files, use
+**Use sample files** on the Import page. `SAMPLE_PROJECT=off` switches all of
+it off: no sample project in new libraries, no card on Import, and the
+`sample-files` route answers 404.
 
 For a small project of your own: **New project** → drop
 `fixtures/scores/orchestra-demo.musicxml` and, if you want the Sync step,
@@ -73,6 +76,8 @@ npm run build
 
 ## Deploying
 
-Push to `main`: `.github/workflows/deploy.yml` builds the Docker image and
-rolls it out on AWS App Runner (one-time setup: `scripts/deploy-init.sh`).
-`ci.yml` runs lint, typecheck, unit, API and e2e tests on every pull request.
+Push to `main`: `.github/workflows/deploy.yml` runs the CI workflow and, only
+when it passes, builds the Docker image and rolls it out on AWS App Runner
+(one-time setup: `scripts/deploy-init.sh`). `ci.yml` runs lint, typecheck,
+unit, API and e2e tests; it runs on every pull request and is the same
+workflow the deploy waits for.

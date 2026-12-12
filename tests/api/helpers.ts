@@ -114,10 +114,11 @@ export async function waitForJob(client: Client, jobId: string, timeoutMs = 20_0
 /** Upload through the real presign flow and return the key. */
 export async function upload(
   client: Client,
-  input: { kind: "score" | "audio" | "export" | "project"; filename: string; contentType: string; projectId?: string },
+  input: { kind: "score" | "audio" | "export"; filename: string; contentType: string; projectId: string },
   bytes: Uint8Array<ArrayBuffer> | string,
 ): Promise<string> {
-  const target = await client.post<{ key: string; uploadUrl: string }>("/api/uploads", input);
+  const size = typeof bytes === "string" ? Buffer.byteLength(bytes) : bytes.byteLength;
+  const target = await client.post<{ key: string; uploadUrl: string }>("/api/uploads", { ...input, bytes: size });
   if (target.status !== 200) throw new Error(`presign failed: ${target.status} ${JSON.stringify(target.body)}`);
   const status = await putToS3(target.body.uploadUrl, bytes, input.contentType);
   if (status !== 200) throw new Error(`S3 PUT failed: HTTP ${status}`);

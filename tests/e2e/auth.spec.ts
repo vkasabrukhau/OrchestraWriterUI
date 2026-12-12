@@ -45,3 +45,17 @@ test.describe("accounts", () => {
     await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
   });
 });
+
+test.describe("response headers", () => {
+  test("pages and API responses carry the security headers and do not name the framework", async ({ request }) => {
+    for (const path of ["/sign-in", "/api/health"]) {
+      const headers = (await request.get(path)).headers();
+      expect(headers["x-content-type-options"], path).toBe("nosniff");
+      expect(headers["x-frame-options"], path).toBe("DENY");
+      expect(headers["content-security-policy"], path).toContain("frame-ancestors 'none'");
+      expect(headers["referrer-policy"], path).toBe("strict-origin-when-cross-origin");
+      expect(headers["strict-transport-security"], path).toContain("max-age=");
+      expect(headers["x-powered-by"], path).toBeUndefined();
+    }
+  });
+});

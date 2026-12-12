@@ -142,6 +142,12 @@ describe("safeNext", () => {
     expect(safeNext("https://evil.example")).toBeNull();
     expect(safeNext("//evil.example")).toBeNull();
     expect(safeNext("/\\evil.example")).toBeNull();
+    // browsers drop tabs and newlines while parsing a URL: these become //evil.example
+    expect(safeNext("/\t/evil.example")).toBeNull();
+    expect(safeNext("/\n/evil.example/login")).toBeNull();
+    expect(safeNext("/\r\n/evil.example")).toBeNull();
+    expect(safeNext("/library\\..\\evil")).toBeNull();
+    expect(safeNext("/projects/4/preview?bar=12#top")).toBe("/projects/4/preview?bar=12#top");
     expect(safeNext("/sign-in?next=/library")).toBeNull();
     expect(safeNext(undefined)).toBeNull();
   });

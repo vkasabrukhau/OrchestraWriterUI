@@ -29,14 +29,12 @@ json() { node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{let o;
 # req  <curl args>  -> response body        code <curl args> -> HTTP status only
 req()  { curl -s --max-time 60 -b "$JAR" -c "$JAR" -H "Origin: $BASE" -H 'content-type: application/json' "$@"; }
 code() { curl -s --max-time 60 -o /dev/null -w '%{http_code}' -b "$JAR" -c "$JAR" -H "Origin: $BASE" -H 'content-type: application/json' "$@"; }
-# presign <kind> <filename> <contentType> [projectId] -> sets KEY and URL
+# presign <kind> <filename> <contentType> <projectId> <file> -> sets KEY and URL
+# The file's size goes in the request: the server signs it into the upload URL.
 presign() {
-  local body
-  if [ -n "${4:-}" ]; then
-    body=$(printf '{"kind":"%s","filename":"%s","contentType":"%s","projectId":"%s"}' "$1" "$2" "$3" "$4")
-  else
-    body=$(printf '{"kind":"%s","filename":"%s","contentType":"%s"}' "$1" "$2" "$3")
-  fi
+  local body bytes
+  bytes=$(wc -c < "$5" | tr -d ' ')
+  body=$(printf '{"kind":"%s","filename":"%s","contentType":"%s","projectId":"%s","bytes":%s}' "$1" "$2" "$3" "$4" "$bytes")
   local up; up=$(req -X POST "$BASE/api/uploads" -d "$body")
   KEY=$(echo "$up" | json key); URL=$(echo "$up" | json uploadUrl)
   [ -n "$KEY" ] && [ -n "$URL" ] || fail "presign: $up"
@@ -50,7 +48,7 @@ C=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/"); { [ "$C" = 200 ] || [ "$C"
 say "/api/health"
 C=$(code "$BASE/api/health"); [ "$C" = 200 ] && ok || fail "HTTP $C"
 say "/api/health/db"
-C=$(code "$BASE/api/health/db"); [ "$C" = 200 ] && ok || fail "HTTP $C (database unreachable)"
+C=$(code "$BASE/api/health/db"); [ "$C" = 200 ] && ok || fail "HTTP $C (database unreachable, or the boot migrations failed: see the server log)"
 say "protected route rejects anonymous"
 C=$(code "$BASE/api/projects"); [ "$C" = 401 ] && ok || fail "HTTP $C"
 
@@ -87,9 +85,9 @@ else
 XML
 fi
 say "presign score upload"
-presign score "$SCORE_NAME" "application/vnd.recordare.musicxml+xml" "$PID"; ok "$KEY"
+presign score "$SCORE_NAME" "application/vnd.recordare.musicxml+xml" "$PID" "$TMP/score.musicxml"; ok "$KEY"
 say "PUT score to storage"
-C=$(put "$TMP/score.musicxml" "application/vnd.recordare.musicxml+xml" "$URL"); [ "$C" = 200 ] && ok || fail "HTTP $C (CORS or endpoint problem)"
+C=$(put "$TMP/score.musicxml" "application/vnd.recordare.musicxml+xml" "$URL"); [ "$C" = 200 ] && ok || fail "HTTP $C (CORS or endpoint problem; 403 can also mean the body size differs from the signed size)"
 say "register score (202)"
 REG=$(req -X POST "$BASE/api/projects/$PID/score" -d "$(printf '{"key":"%s","filename":"%s"}' "$KEY" "$SCORE_NAME")")
 JOB=$(echo "$REG" | json job.id); [ -n "$JOB" ] && ok "job #$JOB" || fail "$REG"

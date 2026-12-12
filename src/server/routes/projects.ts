@@ -6,7 +6,7 @@ import type { ProjectStage } from "@/shared/domain";
 import type { DisplaySettings } from "@/shared/project-file";
 import { SECTIONS } from "@/shared/sections";
 import { parseSyncState, SyncShapeError, type SyncState } from "@/shared/sync";
-import { ValidationError } from "../errors";
+import { NotFoundError, ValidationError } from "../errors";
 import * as exportsService from "../services/exports";
 import * as projects from "../services/projects";
 import { requireUser, type AuthEnv } from "./session";
@@ -87,6 +87,8 @@ projectsRoutes.post("/:id/score", async (c) => {
 // The sample score and recording (Tchaikovsky 6 · Hallé, fixtures/sample) into
 // this project, as if uploaded: the response's job tracks the score parse.
 projectsRoutes.post("/:id/sample-files", async (c) => {
+  // SAMPLE_PROJECT=off removes this route as well as the library's sample project.
+  if (!env.sampleProject) throw new NotFoundError("Sample files");
   const result = await addSampleFiles(c.get("userId"), projectId(c));
   return c.json(result, 202);
 });

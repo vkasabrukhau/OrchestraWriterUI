@@ -45,7 +45,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   useSession.setState({ user: null, status: "loading", googleEnabled: false, error: null });
   usePreferences.getState().reset();
-  fetchConfig.mockResolvedValue({ googleEnabled: true });
+  fetchConfig.mockResolvedValue({ googleEnabled: true, sampleEnabled: true });
   api.getProfile.mockResolvedValue(profile);
   api.updateProfile.mockImplementation(async (patch: Partial<ProfileDto>) => ({ ...profile, ...patch }));
 });
@@ -86,11 +86,17 @@ describe("useSession", () => {
     expect(useSession.getState().user?.ensemble).toBe("Analytical Engine Band");
   });
 
-  it("hydrates from the cookie session and reads googleEnabled from /api/config", async () => {
+  it("hydrates from the cookie session and reads the flags from /api/config", async () => {
     authClient.getSession.mockResolvedValue({ data: { session: { id: "s1" }, user: { id: "u1" } }, error: null });
     await useSession.getState().hydrate();
     expect(useSession.getState().status).toBe("signed-in");
     expect(useSession.getState().googleEnabled).toBe(true);
+    expect(useSession.getState().sampleEnabled).toBe(true);
+
+    // an unreachable /api/config turns both off rather than failing the session
+    fetchConfig.mockRejectedValueOnce(new Error("offline"));
+    await useSession.getState().hydrate();
+    expect(useSession.getState()).toMatchObject({ status: "signed-in", googleEnabled: false, sampleEnabled: false });
 
     authClient.getSession.mockResolvedValue({ data: null, error: null });
     api.getProfile.mockClear();

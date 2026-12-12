@@ -26,6 +26,8 @@ export interface SessionState {
   user: ProfileDto | null;
   status: SessionStatus;
   googleEnabled: boolean;
+  /** the temporary sample files are offered on Import (GET /api/config) */
+  sampleEnabled: boolean;
   /** last readable auth error (also thrown from signIn / signUp) */
   error: string | null;
   /** GET /api/auth/get-session → GET /api/me, plus GET /api/config */
@@ -93,21 +95,24 @@ export const useSession = create<SessionState>((set, get) => {
     user: null,
     status: "loading",
     googleEnabled: false,
+    sampleEnabled: false,
     error: null,
 
     hydrate: async () => {
-      const config = fetchConfig().catch(() => ({ googleEnabled: false }));
+      const config = fetchConfig()
+        .catch(() => null)
+        .then((c) => ({ googleEnabled: Boolean(c?.googleEnabled), sampleEnabled: Boolean(c?.sampleEnabled) }));
       try {
         const { data } = await authClient.getSession();
-        const { googleEnabled } = await config;
+        const flags = await config;
         if (!data) {
-          applyProfile(null, { googleEnabled, error: null });
+          applyProfile(null, { ...flags, error: null });
           return;
         }
         const profile = await api.getProfile();
-        applyProfile(profile, { googleEnabled, error: null });
+        applyProfile(profile, { ...flags, error: null });
       } catch {
-        applyProfile(null, { googleEnabled: (await config).googleEnabled });
+        applyProfile(null, await config);
       }
     },
 

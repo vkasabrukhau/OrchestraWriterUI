@@ -47,6 +47,19 @@ gh variable set AWS_DEPLOY_ROLE_ARN -R vkasabrukhau/OrchestraWriterUI \
   --body arn:aws:iam::ACCOUNT_ID:role/orchestra-writer-github-deploy
 ```
 
+`scripts/deploy-init.sh` writes a trust limited to the `environment:production`
+subjects (it used to write `repo:<repo>:*`, any workflow on any branch, which
+re-running it would have put back). Re-running it now also drops the
+`ref:refs/heads/main` and old-repo subjects; the deploy does not use them.
+Pushing an image is a deploy (App Runner rolls out `:latest` by itself, with
+the task role), so who may assume this role is who may deploy. The
+`production` environment has no branch rule yet: set "Deployment branches" to
+`main` in the repository settings, or a workflow on any branch can name the
+environment and get the same subject.
+
+The deploy workflow runs the CI workflow first and deploys only when it
+passes (ADR 0045).
+
 The App Runner health check must be HTTP `/api/health` (the API lives under
 `/api`). The old app answered only `/health`; `scripts/deploy-init.sh` sets the
 right path. The deploy workflow fails when App Runner rolls a deployment back,
@@ -101,4 +114,7 @@ This grants a login to the database, not table permissions; those come from the 
 
 - Aurora is reachable from the internet on 5432 (TLS and IAM token still required). A VPC connector + NAT gateway would close it.
 - Backup retention was 1 day and deletion protection off at setup time. Raise to 7+ days and enable protection.
+- The health check is liveness only (`/api/health`, no database), so a deploy whose boot migration fails still rolls out. `/api/health/db` answers 503 with `reason: "migrations_failed"` in that case; `scripts/smoke-test.sh <url>` after a deploy catches it.
+- On boot the server marks every running job as failed (`src/server/db/recovery.ts`). With one instance that is right; during a rollout or with two instances it also fails a parse the other instance is still running (that parse then overwrites the status when it finishes).
+- GitHub: `main` is not protected, the `production` environment has no rules, and secret scanning, push protection and Dependabot alerts are off. The repository is public.
 - No custom domain; the App Runner URL is the site URL. Changing it means re-registering the Google redirect URI and re-running `deploy-init.sh`.

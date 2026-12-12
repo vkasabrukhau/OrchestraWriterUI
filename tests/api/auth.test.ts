@@ -13,6 +13,22 @@ describe("public endpoints", () => {
     expect(typeof config.body.googleEnabled).toBe("boolean");
   });
 
+  it("reports not ready when the boot migrations failed, even though Postgres answers", async () => {
+    // readiness.ts keeps its state on globalThis (see the comment there)
+    const state = (globalThis as { __orchestraDbState?: { status: string } }).__orchestraDbState!;
+    expect(state.status).toBe("ready");
+    state.status = "failed";
+    try {
+      const res = await new Client().get("/api/health/db");
+      expect(res.status).toBe(503);
+      expect(res.body).toEqual({ ok: false, reason: "migrations_failed" });
+      // liveness is unaffected, so App Runner does not restart the service in a loop
+      expect((await new Client().get("/api/health")).status).toBe(200);
+    } finally {
+      state.status = "ready";
+    }
+  });
+
   it("answers unknown API paths with a JSON 404", async () => {
     const res = await new Client().get("/api/does-not-exist");
     expect(res.status).toBe(404);

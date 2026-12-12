@@ -8,10 +8,11 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { csrf } from "hono/csrf";
+import type { AppConfig } from "@/shared/api";
 import { auth } from "./auth";
 import { env } from "./config/env";
 import { query } from "./db/client";
-import { ensureDatabase } from "./db/readiness";
+import { databaseStatus, ensureDatabase } from "./db/readiness";
 import { activityRoutes } from "./routes/activity";
 import { errorBody, handleError, handleNotFound } from "./routes/errors";
 import { exportsRoutes } from "./routes/exports";
@@ -48,18 +49,26 @@ export function createApp() {
 
   // Liveness (App Runner polls this). DB-free so a DB blip does not restart the service.
   app.get("/health", (c) => c.json({ ok: true }));
-  // Readiness: proves the pool can reach Postgres.
+  // Readiness: proves the pool can reach Postgres and that the boot migrations
+  // did not fail (a reachable database with the wrong schema is not ready).
   app.get("/health/db", async (c) => {
     try {
       await query("SELECT 1");
-      return c.json({ ok: true });
     } catch (err) {
       console.error("DB health check failed", err);
       return c.json({ ok: false }, 503);
     }
+    if (databaseStatus() === "failed") return c.json({ ok: false, reason: "migrations_failed" }, 503);
+    return c.json({ ok: true });
   });
   // What the frontend needs to know before anyone is signed in.
-  app.get("/config", (c) => c.json({ googleEnabled: Boolean(env.auth.google.clientId && env.auth.google.clientSecret) }));
+  app.get("/config", (c) => {
+    const config: AppConfig = {
+      googleEnabled: Boolean(env.auth.google.clientId && env.auth.google.clientSecret),
+      sampleEnabled: env.sampleProject,
+    };
+    return c.json(config);
+  });
 
   // Everything below needs Postgres: wait for boot migrations, 503 while unreachable.
   app.use("*", async (_c, next) => {

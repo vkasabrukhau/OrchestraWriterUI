@@ -82,9 +82,13 @@ fi
 log "Deploy role (assumed by GitHub Actions)"
 DEPLOY_ROLE="$APP_NAME-github-deploy"
 # GitHub's OIDC subject now carries numeric ids: repo:<owner>@<ownerId>/<repo>@<repoId>:...
-# so a renamed or re-created repo cannot inherit the trust. Allow that form, and the
-# older id-less form, for any workflow in this repository. The role itself can only
-# push images and read App Runner status, so branch-level scoping buys little here.
+# so a renamed or re-created repo cannot inherit the trust. Allow that form and the
+# older id-less form, but only for jobs that run in the "production" environment
+# (the deploy job in deploy.yml; GitHub then sends the environment as the subject).
+# Pushing an image is a deploy: App Runner rolls out :latest by itself, and the image
+# runs with the task role. So no other branch, workflow or pull request may assume
+# this role. Restrict the "production" environment to the main branch in the
+# repository settings as well (infra/README.md).
 GH_OWNER_ID=$(gh api "repos/$GITHUB_REPO" --jq '.owner.id')
 GH_REPO_ID=$(gh api "repos/$GITHUB_REPO" --jq '.id')
 GITHUB_REPO_WITH_IDS="${GITHUB_REPO%%/*}@$GH_OWNER_ID/${GITHUB_REPO##*/}@$GH_REPO_ID"
@@ -96,11 +100,13 @@ cat > "$TMP/deploy-trust.json" <<JSON
     "Principal": { "Federated": "$OIDC_ARN" },
     "Action": "sts:AssumeRoleWithWebIdentity",
     "Condition": {
-      "StringEquals": { "token.actions.githubusercontent.com:aud": "sts.amazonaws.com" },
-      "StringLike": { "token.actions.githubusercontent.com:sub": [
-        "repo:$GITHUB_REPO_WITH_IDS:*",
-        "repo:$GITHUB_REPO:*"
-      ] }
+      "StringEquals": {
+        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+        "token.actions.githubusercontent.com:sub": [
+          "repo:$GITHUB_REPO_WITH_IDS:environment:production",
+          "repo:$GITHUB_REPO:environment:production"
+        ]
+      }
     }
   }]
 }

@@ -17,6 +17,7 @@ import { buildPeakPyramid, type PeakPyramid } from "@/lib/audio/peaks";
 import { writeRun } from "./sync-run";
 import type {
   ActivityDto,
+  AppConfig,
   ExportDto,
   JobDto,
   ProfileDto,
@@ -100,7 +101,7 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
 
   /* ------------------------------ basics ------------------------------ */
 
-  const presign = (kind: UploadKind, filename: string, contentType: string, projectId?: string, bytes?: number) =>
+  const presign = (kind: UploadKind, filename: string, contentType: string, projectId: string, bytes: number) =>
     request<UploadTarget>("/uploads", { method: "POST", json: { kind, filename, contentType, projectId, bytes } satisfies UploadRequest });
 
   async function getProject(id: string): Promise<ProjectDto | null> {
@@ -581,9 +582,9 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
   return client;
 }
 
-/** `{ googleEnabled }` from GET /api/config (not part of ApiClient; the session store reads it). */
-export function fetchConfig(): Promise<{ googleEnabled: boolean }> {
-  return request<{ googleEnabled: boolean }>("/config");
+/** GET /api/config (not part of ApiClient; the session store reads it). */
+export function fetchConfig(): Promise<AppConfig> {
+  return request<AppConfig>("/config");
 }
 
 export const httpApi: ApiClient = createHttpApi();
