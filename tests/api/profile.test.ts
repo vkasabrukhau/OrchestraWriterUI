@@ -70,6 +70,15 @@ describe("/api/me", () => {
     expect(again.body.profile.website).toBeUndefined();
   });
 
+  it("keeps recently used effects, dropping unknown types", async () => {
+    const { client } = await signUp("Nadia Boulanger");
+    const res = await client.put<{ profile: ProfileDto }>("/api/me", { preferences: { recentEffects: ["note-rings", "from-the-future", "note-rings"] } });
+    expect(res.status).toBe(200);
+    expect(res.body.profile.preferences.recentEffects).toEqual(["note-rings"]);
+    const bad = await client.put("/api/me", { preferences: { recentEffects: "note-rings" } });
+    expect(bad.status).toBe(400);
+  });
+
   it("validates the update", async () => {
     const { client } = await signUp();
     const bad = [

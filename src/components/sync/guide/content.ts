@@ -1,7 +1,7 @@
 import type { Spot } from "@/lib/store/sync-ui";
 
 /**
- * The marker guide (ADR 0027): one text, shown two ways. The walkthrough on
+ * The marker guide (ADR 0042): one text, shown two ways. The walkthrough on
  * the Sync page takes the user through the steps on their own project and
  * ticks each one off as they do it; the reference dialog lists the same steps
  * to read at any time. Keep the copy here so the two never drift.

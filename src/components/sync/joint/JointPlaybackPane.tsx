@@ -1,10 +1,11 @@
 "use client";
 
+import { sectionColorsOf } from "@/lib/visualizer/scene";
 import { useEffect, useMemo, useState } from "react";
 import { Popover } from "radix-ui";
 import { Info, SlidersHorizontal } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
-import { DEFAULT_SECTION_COLORS, SECTIONS, type Section } from "@/shared/sections";
+import { SECTIONS, type Section } from "@/shared/sections";
 import { api } from "@/lib/api";
 import { useProject } from "@/lib/store/project";
 import { usePlayback } from "@/lib/store/playback";
@@ -53,7 +54,7 @@ export function JointPlaybackPane({ projectId, infoMap }: { projectId: string; i
     for (const inst of infoMap.instruments) set.add((display?.sections?.[inst.id] ?? inst.section) as Section);
     return SECTIONS.filter((s) => set.has(s));
   }, [infoMap, display]);
-  const colors = { ...DEFAULT_SECTION_COLORS, ...(display?.sectionColors ?? {}) };
+  const colors = sectionColorsOf(display);
   const effectiveHiddenParts = useMemo(() => {
     if (!onlyVisible || !display) return hiddenParts;
     const visible = new Set(display.visibleParts);

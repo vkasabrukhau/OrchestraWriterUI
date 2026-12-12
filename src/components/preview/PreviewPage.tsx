@@ -1,8 +1,11 @@
 "use client";
 
+import { membersColor } from "@/lib/visualizer/scene";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Maximize2, Music2, SlidersHorizontal, Users, Waves } from "lucide-react";
+import { EFFECT_TYPES, type EffectType } from "@/shared/effect-clips";
+import { EffectVisibility } from "@/components/effects/EffectVisibility";
 import { DYNAMIC_INDEX, type Dynamic } from "@/shared/dynamics";
 import { SECTION_ORDER } from "@/shared/sections";
 import type { DisplaySettings } from "@/shared/project-file";
@@ -15,6 +18,7 @@ import { partColor } from "@/lib/visualizer";
 import { cx } from "@/lib/utils/format";
 import { Stage } from "@/components/visualizer/Stage";
 import { useWaveform } from "@/components/visualizer/useWaveform";
+import { useGlowSources } from "@/lib/visualizer/glow/useGlowSources";
 import { Transport } from "@/components/music/Transport";
 import { ScoreView } from "@/components/music/ScoreView";
 import { Dyn } from "@/components/music/Dyn";
@@ -45,8 +49,18 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
   const setStage = useProject((s) => s.setStage);
   const setShowLabels = useProject((s) => s.setShowLabels);
   const setReducedMotion = useProject((s) => s.setReducedMotion);
+  const setShowMotifs = useProject((s) => s.setShowMotifs);
+  const motifs = useProject((s) => s.motifs);
+  const clipMode = useProject((s) => s.display?.motifMode === "clips");
+  const hasClips = useProject((s) => (s.display?.effectClips ?? []).some((c) => c.enabled && c.parts.length > 0));
+  // the toggle covers whatever drives the effect: kept motifs, or effect clips (ADR 0036)
+  const hasKeptMotifs = clipMode ? hasClips : (motifs?.motifs.some((m) => m.status === "accepted") ?? false);
+  // one switch per effect type the project draws (ADR 0040): the clip types in clips mode, note rings for kept motifs
+  const clipTypes = useProject((s) => (s.display?.effectClips ?? []).filter((c) => c.enabled && c.parts.length > 0).map((c) => c.effect).join(","));
+  const usedTypes = useMemo(() => (clipMode ? EFFECT_TYPES.filter((t) => clipTypes.split(",").includes(t)) : (["note-rings"] as EffectType[])), [clipMode, clipTypes]);
   const { clock, measureAt, seekMeasure, toScore, hasRecording, aligned } = useProjectTiming();
   const peaks = useWaveform({ peaks: storePeaks, infoMap });
+  const sources = useGlowSources(infoMap);
 
   const [measure, setMeasure] = useState(() => measureAt(usePlayback.getState().time));
   const [frame, setFrame] = useState<PartFrame[]>([]);
@@ -82,7 +96,7 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
           if (f?.playing && (dyn === null || DYNAMIC_INDEX[f.dynamic] > DYNAMIC_INDEX[dyn])) dyn = f.dynamic;
           level = Math.max(level, f?.level ?? 0);
         }
-        out.push({ key: section, label: section, color: display.sectionColors[section], dynamic: dyn, playing: dyn !== null, level });
+        out.push({ key: section, label: section, color: membersColor(infoMap, display, members.map((m) => m.id)), dynamic: dyn, playing: dyn !== null, level });
       }
     }
     return out;
@@ -169,14 +183,15 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
               </div>
             }
           >
-            <div ref={stageRef} className="relative [&:fullscreen]:flex [&:fullscreen]:items-center [&:fullscreen]:bg-stage">
-              <Stage infoMap={infoMap} display={display} clock={clock} onFrame={onFrame} onMeasure={onMeasure} />
+            {/* no wider than lets the stage and the transport under it fit in the window (full screen lifts the cap) */}
+            <div ref={stageRef} className="relative mx-auto max-w-[max(36rem,calc((100dvh-21rem)*16/9))] [&:fullscreen]:flex [&:fullscreen]:items-center [&:fullscreen]:bg-stage">
+              <Stage infoMap={infoMap} display={display} clock={clock} sources={sources} onFrame={onFrame} onMeasure={onMeasure} motifs={motifs} />
             </div>
           </Panel>
           {!panels.stage && (
-            // keeps the frame clock (bar counter, What's playing) running while the panel is collapsed
+            // keeps the frame clock (bar counter, What's playing) running while the panel is collapsed, without drawing
             <div className="hidden" aria-hidden>
-              <Stage infoMap={infoMap} display={display} clock={clock} onFrame={onFrame} onMeasure={onMeasure} labelMode="none" showSeating={false} />
+              <Stage infoMap={infoMap} display={display} clock={clock} sources={sources} onFrame={onFrame} onMeasure={onMeasure} labelMode="none" draw={false} />
             </div>
           )}
 
@@ -230,6 +245,8 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
           <div className="mt-6 space-y-3 border-t border-line pt-5">
             <Toggle label="Show part labels" checked={display.showLabels} onChange={setShowLabels} />
             <Toggle label="Reduced motion" checked={display.reducedMotion} onChange={setReducedMotion} />
+            {hasKeptMotifs && <Toggle label="Show motifs" checked={display.showMotifs !== false} onChange={setShowMotifs} />}
+            {hasKeptMotifs && display.showMotifs !== false && usedTypes.length > 1 && <EffectVisibility types={usedTypes} className="pl-3" />}
           </div>
         </aside>
       </div>
@@ -247,7 +264,7 @@ function OrchestraViewer({ frame, infoMap, display }: { frame: PartFrame[]; info
         return (
           <div key={section}>
             <h3 className="mb-2 flex items-center gap-2 text-[12px] font-medium text-ink-2">
-              <span className="h-2 w-2 rounded-full" style={{ background: display.sectionColors[section] }} aria-hidden />
+              <span className="h-2 w-2 rounded-full" style={{ background: membersColor(infoMap, display, members.map((m) => m.id)) }} aria-hidden />
               {section}
             </h3>
             <ul className="space-y-1">

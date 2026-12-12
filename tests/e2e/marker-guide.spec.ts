@@ -3,7 +3,7 @@ import { buildProject, expect, open, reload, setMarkerGuideDone, test } from "./
 const SHOTS = process.env.SHOT_DIR;
 
 /**
- * The marker guide (ADR 0027): a new user's first visit to the Sync workspace
+ * The marker guide (ADR 0042): a new user's first visit to the Sync workspace
  * opens the walkthrough. Each step is ticked off as the user does it on their
  * own project, and finishing is remembered on the profile.
  */

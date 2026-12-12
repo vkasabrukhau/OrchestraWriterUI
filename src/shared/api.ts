@@ -1,3 +1,4 @@
+import { DEFAULT_PALETTE_ID, type Palette } from "./palettes";
 /**
  * HTTP API contracts shared by the Hono server (src/server) and the browser
  * client (src/lib/api/http.ts). Every route in docs/plan/backend-integration.md
@@ -7,6 +8,8 @@
 import type { ActivityItem, Director, Program, ProjectStage, ProjectSummary } from "./domain";
 import type { Job } from "./jobs";
 import type { DisplaySettings } from "./project-file";
+import type { EffectType } from "./effect-clips";
+import type { MotifMap } from "./motifs";
 import type { SyncState } from "./sync";
 
 /** Error body for every non-2xx response from our routes. */
@@ -48,7 +51,13 @@ export interface Preferences {
   exportResolution: "720p" | "1080p" | "4k";
   exportFrameRate: 30 | 60;
   emailOnExport: boolean;
-  /** the user finished (or dismissed for good) the Sync marker walkthrough (ADR 0027) */
+  /** effect types inserted most recently, newest first (ADR 0037) */
+  recentEffects: EffectType[];
+  /** the user's own color palettes (ADR 0034) */
+  palettes: Palette[];
+  /** the palette the color pickers offer (a preset or one of `palettes`) */
+  activePalette: string;
+  /** the user finished (or dismissed for good) the Sync marker walkthrough (ADR 0042) */
   markerGuideDone: boolean;
 }
 
@@ -59,6 +68,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
   exportResolution: "1080p",
   exportFrameRate: 60,
   emailOnExport: false,
+  recentEffects: [],
+  palettes: [],
+  activePalette: DEFAULT_PALETTE_ID,
   markerGuideDone: false,
 };
 
@@ -105,6 +117,8 @@ export interface ProjectDto extends ProjectSummary {
   parseJobId: string | null;
   sync: SyncState | null;
   display: DisplaySettings | null;
+  /** motif detection results and the user's decisions (ADR 0035); null until first run */
+  motifs: MotifMap | null;
 }
 
 export interface ProjectCreate {

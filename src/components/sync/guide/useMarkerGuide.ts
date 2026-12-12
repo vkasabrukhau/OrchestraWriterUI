@@ -5,7 +5,7 @@ import { usePreferences } from "@/lib/store/preferences";
 import { GUIDE_STEPS, type GuideSnapshot } from "./content";
 
 /**
- * The marker guide's state on the Sync page (ADR 0027).
+ * The marker guide's state on the Sync page (ADR 0042).
  *
  * - `intro`: the dialog a first-time user gets before using the workspace.
  * - `coach`: the walkthrough panel in the sidebar, one step at a time.

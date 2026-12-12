@@ -10,9 +10,9 @@ Last updated: 2026-12-03 (`feat/marker-guide`, PR #12: marker guide and walkthro
 | # | Requirement | Status | Branch / owner | Notes |
 |---|---|---|---|---|
 | 1 | Upload score (MusicXML) + optional MP3 | in review | feat/backend-integration | Presigned S3 uploads; server parse-score job with the shared parser (`src/shared/score`); `.mxl` supported |
-| 2 | Sync score and audio (auto + manual, confidence) | in review | feat/redline-sync | Integrated tempo from original search, ported to the Web Worker (ADR 0014) and brought to parity with its Python reference (ADR 0024), chroma DTW fallback (ADR 0009); note-level markers, pending until a recompute (ADR 0018), fixed anchors inside the aligners (ADR 0021) that re-time only the stretch they reach (ADR 0024); range recomputes (ADR 0019); on real recordings 288/290 (Tchaikovsky 6) and 393/426 (Romeo and Juliet) consensus bars within 100 ms; Redline aligner as a selectable experiment (ADR 0026), so the first sync waits for "Start sync"; marker guide walks a user through placing markers (ADR 0027); confidence is a heuristic, uncalibrated |
+| 2 | Sync score and audio (auto + manual, confidence) | in review | feat/redline-sync | Integrated tempo from original search, ported to the Web Worker (ADR 0014) and brought to parity with its Python reference (ADR 0024), chroma DTW fallback (ADR 0009); note-level markers, pending until a recompute (ADR 0018), fixed anchors inside the aligners (ADR 0021) that re-time only the stretch they reach (ADR 0024); range recomputes (ADR 0019); on real recordings 288/290 (Tchaikovsky 6) and 393/426 (Romeo and Juliet) consensus bars within 100 ms; Redline aligner as a selectable experiment (ADR 0026), so the first sync waits for "Start sync"; marker guide walks a user through placing markers (ADR 0042); confidence is a heuristic, uncalibrated |
 | 3 | Information map | in review | feat/backend-integration | Parser + 20 quirk fixtures; stored as `info-map-<job>.json` in S3; types in `src/shared/info-map.ts` |
-| 4 | Customize display (one style, colors, positions, 64 parts) | in review | feat/customize-redesign | Desktop-style editor (ADR 0022): menu bar, tool bar, undo/redo, part lanes; settings autosave to `projects.display`; 64 parts at 60 fps on a fast machine |
+| 4 | Customize display (one style, colors, positions, 64 parts) | in review | feat/customize-redesign, feat/motif-detection | Desktop-style editor (ADR 0022): menu bar, tool bar, undo/redo, part lanes; settings autosave to `projects.display`; 64 parts at 60 fps on a fast machine. Effects in scope (2026-12-07): motif rings and particles (ADR 0035) as effect clips on the timeline (ADR 0036), found with quick insert (E) and the Effects library (ADR 0037); spotlight, rhythm line and pitch trail clips (ADR 0038, project file v3) |
 | 5 | Generate the visual | in review | feat/backend-integration | Canvas 2D renderer; labels drawn on canvas for export |
 | 6 | Export (project file, MP4) | in review | feat/backend-integration | Browser WebCodecs + mp4-muxer (ADR 0010); history in `app.exports` |
 | 7 | Playback (controls, measure highlight, click-to-play) | in review | feat/redline-sync | Recordings play from their decoded audio (ADR 0025), Web Audio synth when there is no recording |
@@ -30,7 +30,7 @@ Status values: not started · in progress · in review · done · blocked
 | Sign in / Sign up | wired | email + password; Google when configured |
 | Library, Programs, Profile, Settings | wired | real data; decluttered; a temporary sample project (Tchaikovsky 6 · Hallé) is added to every library unless `SAMPLE_PROJECT=off`; it opens on Sync |
 | Import | wired | real uploads, parse job, open `.ovproj`; temporary "Use sample files" |
-| Sync | wired | workspace with resizable panes (ADR 0017): engraved score with confidence per bar (ADR 0015), joint playback with piano roll and waveform (ADR 0020), markers and measures sidebar; nudge default, ms advanced; marker guide with a first-visit walkthrough (ADR 0027) |
+| Sync | wired | workspace with resizable panes (ADR 0017): engraved score with confidence per bar (ADR 0015), joint playback with piano roll and waveform (ADR 0020), markers and measures sidebar; nudge default, ms advanced; marker guide with a first-visit walkthrough (ADR 0042) |
 | Customize | wired | Editor chrome (ADR 0022); narrow layouts collapse the menus and steps |
 | Preview | wired | real audio, collapsible panels; engraved score panel (OSMD, ADR 0015), schematic fallback |
 | Export | wired | project file + MP4, history |
@@ -47,7 +47,7 @@ Status values: not started · in progress · in review · done · blocked
 10. **Sample project and Redline experiment** – both are on by default and marked temporary. The Hallé recording is a commercial release and the redline source license is unconfirmed: remove or switch off before an official launch (README checklist, ADR 0026).
 11. **Old info maps** – scores imported before `feat/redline-sync` keep the old score clock until re-imported. Re-parse on load when `timing.expression` is missing?
 8. **Password reset** – needs an email provider (Better Auth `sendResetPassword`); until then a lost password loses the account.
-12. **Marker guide strictness** – the walkthrough opens by itself on a user's first Sync visit and returns until finished or dismissed, but does not block "Continue to Customize" (ADR 0027). Should it?
+12. **Marker guide strictness** – the walkthrough opens by itself on a user's first Sync visit and returns until finished or dismissed, but does not block "Continue to Customize" (ADR 0042). Should it?
 13. **Open work outside `main`** – PR #5 (audio-to-score transcription, experimental) conflicts with `main`; `feat/motif-detection` (motif recognition and particle visuals) has no PR and reads as later-phase display scope. Neither is reflected in the tables above.
 9. **Storage quotas** – uploads are capped per file (50 MB score, 500 MB recording, 2 GB export) but there is no per-user quota or lifecycle rule for abandoned uploads yet.
 
@@ -76,6 +76,6 @@ Status values: not started · in progress · in review · done · blocked
 ## Later-phase backlog (not in scope)
 
 Account-free mode and public share pages (ADR 0013) · Other score/audio formats (incl. extracting audio from MP4) · custom mappings
-and gradients · pitch, articulation, ramps, look-ahead ring · browser
+and gradients · pitch on the glows (the Pitch trail effect is in scope, ADR 0038), articulation, ramps, look-ahead ring · browser
 auto-restore · audio-based instrument
 identification (see `docs/research/sync-and-instrument-identification.md`).

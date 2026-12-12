@@ -13,7 +13,7 @@ function ctx(over: Partial<CommandContext> = {}): CommandContext {
     selectedHasColor: false,
     soloed: null,
     allVisible: true,
-    panels: { instruments: true, properties: true, lanes: false },
+    panels: { editor: true, timeline: false, score: false, playback: true },
     showLabels: true,
     labelMode: "sections",
     showSeating: true,
@@ -84,8 +84,8 @@ describe("buildCommands", () => {
 
   it("reports checked state for toggles and radios", () => {
     const c = buildCommands(ctx({ labelMode: "parts", rate: 0.75, theme: "stage" }));
-    expect(c["view.lanes"].checked).toBe(false);
-    expect(c["view.instruments"].checked).toBe(true);
+    expect(c["view.timeline"].checked).toBe(false);
+    expect(c["view.editorPanel"].checked).toBe(true);
     expect(c["view.labelParts"].checked).toBe(true);
     expect(c["view.labelSections"].checked).toBe(false);
     expect(c["play.rate075"].checked).toBe(true);

@@ -68,15 +68,6 @@ export function defaultPositions(instruments: Instrument[], sections?: Record<st
   return out;
 }
 
-/** Visual footprint per section: strings read as big pools, winds as bands. */
-export const GLOW_SIZE: Record<Section, { rx: number; ry: number }> = {
-  Strings: { rx: 0.11, ry: 0.19 },
-  Woodwinds: { rx: 0.075, ry: 0.11 },
-  Brass: { rx: 0.08, ry: 0.11 },
-  Percussion: { rx: 0.085, ry: 0.1 },
-  Other: { rx: 0.07, ry: 0.1 },
-};
-
 function clamp01(v: number) {
   return Math.max(0.03, Math.min(0.97, v));
 }

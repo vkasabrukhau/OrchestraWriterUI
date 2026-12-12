@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, type ReactNode } from "react";
-import { ArrowRight, Lock, Menu as MenuIcon, MousePointer2, Redo2, RotateCcw, Undo2 } from "lucide-react";
+import { ArrowRight, LayoutGrid, MoreHorizontal, Redo2, Undo2 } from "lucide-react";
 import {
   Menubar,
   MenubarCheckboxItem,
@@ -13,20 +13,21 @@ import {
   MenubarSub,
 } from "@/components/ui/Menubar";
 import { Button } from "@/components/ui/Button";
-import { Tooltip } from "@/components/ui/Tooltip";
 import { formatShortcut, type Command, type Commands } from "@/lib/editor/commands";
 import { useEditor } from "@/lib/store/editor";
 import { useProject } from "@/lib/store/project";
+import { useCustomizeUi } from "@/lib/store/customize-ui";
 import { SECTIONS, SECTION_ORDER, type Section } from "@/shared/sections";
 import { EditorDialogs } from "./EditorDialogs";
-import { ToolButton, ToolSeparator } from "./parts";
+import { EditorButton, ToolButton, ToolSeparator } from "./parts";
 import { useEditorCommands, useEditorShortcuts } from "./useEditorCommands";
 
 /**
- * The editor's tool bar, the top row of the editor window (ADR 0023): menus
- * (File, Edit, View, Playback, Parts, Help), tools, undo/redo, the project
- * name and Continue to Preview. The steps, Save and the account menu are in
- * the workflow header above it, as on Sync. Every entry is a command from
+ * The editor's tool bar, the top row of the editor window (ADR 0027): undo,
+ * redo, Arrangement (back to the setup's arrangement step), a `⋯` menu with
+ * every command (File, Edit, View, Playback, Parts, Help) and Continue to
+ * Preview. The steps, Save and the account menu are in the workflow header
+ * above it, as on Sync. Every entry is a command from
  * `src/lib/editor/commands.ts`; this also binds their keyboard shortcuts.
  */
 export function EditorChrome({ projectId }: { projectId: string }) {
@@ -34,7 +35,7 @@ export function EditorChrome({ projectId }: { projectId: string }) {
   useEditorShortcuts(commands);
   return (
     <div className="z-30 shrink-0 border-b border-line bg-paper">
-      <ToolRow projectId={projectId} commands={commands} />
+      <ToolRow commands={commands} />
       <EditorDialogs commands={commands} />
     </div>
   );
@@ -74,27 +75,18 @@ const MENUS: Array<{ label: string; Items: (props: { commands: Commands }) => Re
   { label: "Help", Items: HelpItems },
 ];
 
-/** The menu bar; narrow windows get the same menus in one list, grouped under their names. */
+/** Every menu in one `⋯` menu, grouped under their names. */
 function Menus({ commands: k }: { commands: Commands }) {
   return (
-    <>
-      <Menubar className="hidden md:flex">
+    <Menubar>
+      <MenubarMenu label={<MoreHorizontal size={15} aria-hidden />} ariaLabel="More" inlineSubs>
         {MENUS.map(({ label, Items }) => (
-          <MenubarMenu key={label} label={label}>
+          <MenubarSub key={label} label={label}>
             <Items commands={k} />
-          </MenubarMenu>
+          </MenubarSub>
         ))}
-      </Menubar>
-      <Menubar className="md:hidden">
-        <MenubarMenu label={<MenuIcon size={15} aria-hidden />} ariaLabel="Menu" inlineSubs>
-          {MENUS.map(({ label, Items }) => (
-            <MenubarSub key={label} label={label}>
-              <Items commands={k} />
-            </MenubarSub>
-          ))}
-        </MenubarMenu>
-      </Menubar>
-    </>
+      </MenubarMenu>
+    </Menubar>
   );
 }
 
@@ -119,12 +111,24 @@ function EditItems({ commands: k }: { commands: Commands }) {
       <Item c={k["edit.undo"]} />
       <Item c={k["edit.redo"]} />
       <MenubarSeparator />
-      <Item c={k["edit.find"]} />
       <Item c={k["edit.deselect"]} />
       <MenubarSeparator />
       <Item c={k["edit.resetPart"]} />
       <Item c={k["edit.resetPositions"]} />
       <Item c={k["edit.resetColors"]} />
+      <MenubarSeparator />
+      <Item c={k["layer.copy"]} />
+      <Item c={k["layer.paste"]} />
+      <Item c={k["layer.duplicate"]} />
+      <Item c={k["layer.split"]} />
+      <Item c={k["layer.delete"]} />
+      <MenubarSeparator />
+      <Item c={k["layer.add"]} />
+      <Item c={k["layer.forward"]} />
+      <Item c={k["layer.back"]} />
+      <Item c={k["layer.toggle"]} />
+      <MenubarSeparator />
+      <Item c={k["effects.insert"]} />
     </>
   );
 }
@@ -132,9 +136,11 @@ function EditItems({ commands: k }: { commands: Commands }) {
 function ViewItems({ commands: k }: { commands: Commands }) {
   return (
     <>
-      <Check c={k["view.instruments"]} />
-      <Check c={k["view.properties"]} />
-      <Check c={k["view.lanes"]} />
+      <Check c={k["view.editorPanel"]} />
+      <Check c={k["view.timeline"]} />
+      <Check c={k["view.score"]} />
+      <Check c={k["view.playback"]} />
+      <Item c={k["view.resetLayout"]} />
       <MenubarSeparator />
       <Check c={k["view.labels"]} />
       <MenubarSub label="Label by" disabled={!k["view.labelSections"].enabled}>
@@ -242,57 +248,27 @@ function PartsItems({ commands: k }: { commands: Commands }) {
 /* Tool bar                                                             */
 /* ------------------------------------------------------------------ */
 
-function ToolRow({ projectId, commands: k }: { projectId: string; commands: Commands }) {
-  const loadedId = useProject((s) => s.projectId);
-  const summary = useProject((s) => s.summary);
-  const title = loadedId === projectId ? summary?.title : undefined;
-  const openDialog = useEditor((s) => s.openDialog);
-  const locked = Boolean(k["view.lock"].checked);
-
+function ToolRow({ commands: k }: { commands: Commands }) {
   return (
-    <div className="relative flex h-11 items-center gap-1 px-2.5">
-      <Menus commands={k} />
+    <div className="relative flex h-11 items-center gap-1 px-2.5" role="toolbar" aria-label="Editing tools">
+      <ToolButton label="Undo" shortcut={sc(k["edit.undo"])} onClick={k["edit.undo"].run} disabled={!k["edit.undo"].enabled}>
+        <Undo2 size={15} aria-hidden />
+      </ToolButton>
+      <ToolButton label="Redo" shortcut={sc(k["edit.redo"])} onClick={k["edit.redo"].run} disabled={!k["edit.redo"].enabled}>
+        <Redo2 size={15} aria-hidden />
+      </ToolButton>
       <ToolSeparator />
-      <div className="flex min-w-0 items-center gap-0.5" role="toolbar" aria-label="Editing tools">
-        <ToolButton label="Select and move" pressed={!locked} onClick={() => locked && k["view.lock"].run()}>
-          <MousePointer2 size={15} aria-hidden />
-        </ToolButton>
-        <ToolButton label="Lock layout" shortcut={sc(k["view.lock"])} pressed={locked} onClick={k["view.lock"].run}>
-          <Lock size={14} aria-hidden />
-        </ToolButton>
-        <ToolSeparator />
-        <ToolButton label="Undo" shortcut={sc(k["edit.undo"])} onClick={k["edit.undo"].run} disabled={!k["edit.undo"].enabled}>
-          <Undo2 size={15} aria-hidden />
-        </ToolButton>
-        <ToolButton label="Redo" shortcut={sc(k["edit.redo"])} onClick={k["edit.redo"].run} disabled={!k["edit.redo"].enabled}>
-          <Redo2 size={15} aria-hidden />
-        </ToolButton>
-        <ToolSeparator className="max-sm:hidden" />
-        {/* also in Edit > Reset all positions */}
-        <ToolButton label="Reset all positions" onClick={k["edit.resetPositions"].run} disabled={!k["edit.resetPositions"].enabled} className="max-sm:hidden">
-          <RotateCcw size={14} aria-hidden />
-        </ToolButton>
-      </div>
+      <EditorButton variant="ghost" onClick={() => useCustomizeUi.getState().setPhase("arrangement", "editor")} disabled={!k["nav.preview"].enabled}>
+        <LayoutGrid size={14} aria-hidden />
+        Arrangement
+      </EditorButton>
 
-      {/* window title: the project name, click to rename (also File > Rename) */}
-      <div className="pointer-events-none absolute inset-x-0 hidden justify-center xl:flex">
-        {title && (
-          <Tooltip label="Rename project" side="bottom">
-            <button
-              type="button"
-              onClick={() => openDialog("rename")}
-              className="pointer-events-auto max-w-[36ch] truncate rounded-[var(--radius-sm)] px-2 py-0.5 text-[12px] font-medium text-ink hover:bg-paper-3"
-            >
-              {title}
-            </button>
-          </Tooltip>
-        )}
-      </div>
-
+      <span className="ml-auto" />
+      <Menus commands={k} />
       {/* the same button as Sync's "Continue to Customize" */}
       <Button
         size="sm"
-        className="ml-auto shrink-0"
+        className="ml-1.5 shrink-0"
         onClick={k["nav.preview"].run}
         disabled={!k["nav.preview"].enabled}
         trailing={<ArrowRight size={14} />}

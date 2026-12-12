@@ -5,7 +5,7 @@
 // The sample project: Tchaikovsky's Symphony No. 6, first movement, with the
 // Hallé recording and a finished sync, put in each user's library once so
 // teammates have a ready baseline for manual testing. It opens on Sync, where
-// a new user gets the marker walkthrough (ADR 0027).
+// a new user gets the marker walkthrough (ADR 0042).
 //
 // Files live in fixtures/sample/ (shipped in the Docker image):
 //   tchaikovsky-6-mvt1.mxl        the score

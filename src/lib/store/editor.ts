@@ -10,7 +10,6 @@ import type { Dynamic } from "@/shared/dynamics";
  * resets when another project opens.
  */
 
-export type EditorPanel = "instruments" | "properties" | "lanes";
 export type PartFilter = "all" | "playing" | "hidden";
 export type EditorDialog = "rename" | "shortcuts" | "about" | "goto" | null;
 
@@ -18,7 +17,6 @@ interface EditorState {
   /** the project this state belongs to */
   projectId: string | null;
   selectedId: string | null;
-  panels: Record<EditorPanel, boolean>;
   /** select only, no dragging on the stage */
   locked: boolean;
   showSeating: boolean;
@@ -27,38 +25,46 @@ interface EditorState {
   filter: PartFilter;
   dialog: EditorDialog;
   /**
-   * Bumps when "Find instrument" runs so the search box can focus itself.
-   * A request, not state: read it with `useEditorRequest`, which only reacts
-   * to bumps after mount, so a remount does not replay an old request.
+   * Bumps when "Full screen" runs; the Viewer owns the element. A request,
+   * not state: read it with `useEditorRequest`, which only reacts to bumps
+   * after mount, so a remount does not replay an old request.
    */
-  searchFocus: number;
-  /** bumps when "Full screen" runs; the stage area owns the element (see `searchFocus`) */
   fullscreen: number;
+  /**
+   * The quick-insert effect picker on the Timeline's effects row is open.
+   * State rather than a request: "Insert effect" may first have to open the
+   * Timeline panel, and the picker must open once it mounts.
+   */
+  effectPicker: boolean;
+  /** bumps when "Add transform" (T) runs; the Timeline owns the playhead and the bars */
+  addTransform: number;
   /** forget everything when the editor opens another project */
   bind: (projectId: string) => void;
   select: (id: string | null) => void;
-  togglePanel: (panel: EditorPanel) => void;
   setLocked: (v: boolean) => void;
   setShowSeating: (v: boolean) => void;
   setShowLegend: (v: boolean) => void;
   setSearch: (v: string) => void;
   setFilter: (v: PartFilter) => void;
   openDialog: (d: EditorDialog) => void;
-  focusSearch: () => void;
   requestFullscreen: () => void;
+  /** open the quick-insert effect picker (the caller opens the Timeline panel) */
+  requestInsertEffect: () => void;
+  setEffectPicker: (open: boolean) => void;
+  requestAddTransform: () => void;
 }
 
 const initial = {
   selectedId: null,
-  panels: { instruments: true, properties: true, lanes: true },
   locked: false,
   showSeating: true,
   showLegend: true,
   search: "",
   filter: "all" as PartFilter,
   dialog: null as EditorDialog,
-  searchFocus: 0,
   fullscreen: 0,
+  effectPicker: false,
+  addTransform: 0,
 };
 
 export const useEditor = create<EditorState>((set, get) => ({
@@ -66,26 +72,27 @@ export const useEditor = create<EditorState>((set, get) => ({
   ...initial,
   bind: (projectId) => {
     if (get().projectId === projectId) return;
-    set({ projectId, ...initial, panels: get().panels });
+    set({ projectId, ...initial });
   },
   select: (selectedId) => set({ selectedId }),
-  togglePanel: (panel) => set((s) => ({ panels: { ...s.panels, [panel]: !s.panels[panel] } })),
   setLocked: (locked) => set({ locked }),
   setShowSeating: (showSeating) => set({ showSeating }),
   setShowLegend: (showLegend) => set({ showLegend }),
   setSearch: (search) => set({ search }),
   setFilter: (filter) => set({ filter }),
   openDialog: (dialog) => set({ dialog }),
-  focusSearch: () => set((s) => ({ searchFocus: s.searchFocus + 1, panels: { ...s.panels, instruments: true } })),
   requestFullscreen: () => set((s) => ({ fullscreen: s.fullscreen + 1 })),
+  requestInsertEffect: () => set({ effectPicker: true }),
+  setEffectPicker: (effectPicker) => set({ effectPicker }),
+  requestAddTransform: () => set((s) => ({ addTransform: s.addTransform + 1 })),
 }));
 
 /**
- * Runs `fn` each time the `searchFocus` or `fullscreen` counter bumps after
- * this component mounted. The counters outlive the component, so reacting to
- * their value in an effect would replay the last request on every remount.
+ * Runs `fn` each time the `fullscreen` counter bumps after this component
+ * mounted. The counter outlives the component, so reacting to its value in an
+ * effect would replay the last request on every remount.
  */
-export function useEditorRequest(which: "searchFocus" | "fullscreen", fn: () => void) {
+export function useEditorRequest(which: "fullscreen" | "addTransform", fn: () => void) {
   const ref = useRef(fn);
   useEffect(() => {
     ref.current = fn;

@@ -123,6 +123,7 @@ const project: ProjectDto = {
   parseJobId: null,
   sync: null,
   display: null,
+  motifs: null,
 };
 
 beforeEach(() => {
@@ -296,5 +297,53 @@ describe("httpApi.getProjectUrls caching", () => {
     await waitForJob(job.id);
     await api.getProjectUrls("p1");
     expect(hits).toBe(2);
+  });
+});
+
+describe("httpApi decoded recording publication", () => {
+  it("a failed replacement upload leaves the cached recording A in place", async () => {
+    const { decodeAudioFile } = await import("@/lib/audio");
+    const { cacheAudio, getCachedAudio, clearAudioCache } = await import("@/lib/api/audio-cache");
+    clearAudioCache();
+    const a = { duration: 10, tag: "A" } as unknown as AudioBuffer;
+    const b = { duration: 12, tag: "B" } as unknown as AudioBuffer;
+    cacheAudio("p1", a);
+    vi.mocked(decodeAudioFile).mockResolvedValueOnce(b);
+    route("POST", "/api/uploads", () => json({ key: "k", uploadUrl: "https://s3.test/put", expiresInSeconds: 900 }));
+    FakeXHR.status = 500; // the PUT fails
+    const api = createHttpApi({ pollIntervalMs: 1 });
+    const job = await api.uploadAudio("p1", new File(["x"], "b.mp3", { type: "audio/mpeg" }));
+    const final = await waitForJob(job.id);
+    expect(final.status).toBe("failed");
+    expect(getCachedAudio("p1")).toBe(a);
+    // the export reads the cache first: it still sees A
+    expect(await api.loadRecordingBuffer("p1")).toBe(a);
+  });
+
+  it("a successful replacement publishes B, and a download of A that finishes later does not shadow it", async () => {
+    const { decodeAudioFile } = await import("@/lib/audio");
+    const { getCachedAudio, clearAudioCache } = await import("@/lib/api/audio-cache");
+    clearAudioCache();
+    const a = { duration: 10, tag: "A" } as unknown as AudioBuffer;
+    const b = { duration: 12, tag: "B" } as unknown as AudioBuffer;
+    let releaseA: () => void = () => {};
+    route("GET", "/api/projects/p1", () => json({ project: { ...project, hasRecording: true } }));
+    route("GET", /\/api\/projects\/p1\/urls/, () => json({ score: null, audio: "https://s3.test/a.mp3", infoMap: null }));
+    route("GET", "https://s3.test/a.mp3", () => new Promise<Response>((resolve) => (releaseA = () => resolve(new Response(new Uint8Array([1, 2, 3]))))));
+    route("POST", "/api/uploads", () => json({ key: "k", uploadUrl: "https://s3.test/put", expiresInSeconds: 900 }));
+    route("POST", "/api/projects/p1/audio", () => json({ project: { ...project, hasRecording: true } }));
+    const api = createHttpApi({ pollIntervalMs: 1 });
+    // A starts downloading (e.g. Preview), then B is uploaded and registered
+    const loadingA = api.loadRecordingBuffer("p1");
+    await new Promise((r) => setTimeout(r, 5));
+    vi.mocked(decodeAudioFile).mockResolvedValueOnce(b);
+    const job = await api.uploadAudio("p1", new File(["x"], "b.mp3", { type: "audio/mpeg" }));
+    expect((await waitForJob(job.id)).status).toBe("succeeded");
+    expect(getCachedAudio("p1")).toBe(b);
+    // now A's download completes
+    vi.mocked(decodeAudioFile).mockResolvedValueOnce(a);
+    releaseA();
+    expect(await loadingA).toBe(a); // its own caller still gets the buffer it asked for
+    expect(getCachedAudio("p1")).toBe(b);
   });
 });

@@ -125,9 +125,11 @@ function GoToBarDialog({ onClose }: { onClose: () => void }) {
 
 const SHORTCUT_GROUPS: Array<{ title: string; ids: CommandId[] }> = [
   { title: "File", ids: ["file.save", "file.export", "file.open"] },
-  { title: "Edit", ids: ["edit.undo", "edit.redo", "edit.find", "edit.deselect"] },
+  { title: "Edit", ids: ["edit.undo", "edit.redo", "edit.deselect"] },
   { title: "Parts", ids: ["parts.toggleVisible", "parts.solo"] },
-  { title: "View", ids: ["view.instruments", "view.properties", "view.lanes", "view.lock", "view.fullscreen"] },
+  { title: "Transforms (one selected)", ids: ["layer.copy", "layer.paste", "layer.duplicate", "layer.split"] },
+  { title: "Layers", ids: ["layer.forward", "layer.back"] },
+  { title: "View", ids: ["view.editorPanel", "view.timeline", "view.score", "view.playback", "view.lock", "view.fullscreen"] },
   { title: "Playback", ids: ["play.toggle", "play.start", "play.back", "play.forward", "play.goto", "play.mute"] },
 ];
 
@@ -151,9 +153,10 @@ function ShortcutsDialog({ open, onClose, commands }: { open: boolean; onClose: 
         <section aria-label="Stage">
           <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">Stage (when focused)</h3>
           <dl className="space-y-1">
-            <Row label="Nudge selected part" keys="← → ↑ ↓" />
-            <Row label="Nudge further" keys={isMacPlatform() ? "⇧ + arrows" : "Shift + arrows"} />
-            <Row label="Skip 30 seconds" keys={isMacPlatform() ? "⇧← ⇧→" : "Shift+← Shift+→"} />
+            <Row label="Previous / next part" keys="[ ]" />
+            <Row label="Move selected part" keys="← → ↑ ↓" />
+            <Row label="Move further" keys={isMacPlatform() ? "⇧ + arrows" : "Shift + arrows"} />
+            <Row label="Click again where glows overlap" keys="next part" />
           </dl>
         </section>
       </div>

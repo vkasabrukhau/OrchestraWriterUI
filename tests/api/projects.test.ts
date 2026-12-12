@@ -7,7 +7,9 @@ import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { DEFAULT_SECTION_COLORS } from "@/shared/sections";
 import type { SyncState } from "@/shared/sync";
+import type { MotifMap } from "@/shared/motifs";
 import { Client, putToS3, setupDatabase, signUp, teardown, TINY_MUSICXML, upload, waitForJob } from "./helpers";
+import { newClip, newEffectClip } from "@/shared/effect-clips";
 
 beforeAll(setupDatabase);
 afterAll(teardown);
@@ -40,6 +42,41 @@ const SYNC: SyncState = {
   averageConfidence: 83,
 };
 
+const MOTIFS: MotifMap = {
+  version: 1,
+  params: { threshold: 0.8, minNotes: 5, maxNotes: 17, minStatements: 3, maxSuggestions: 8 },
+  motifs: [
+    {
+      id: "user-1",
+      name: "Opening",
+      source: "user",
+      signature: "2,2|0",
+      tokens: [
+        { interval: 2, rhythm: 0 },
+        { interval: 2, rhythm: 0 },
+      ],
+      referencePitch: 60,
+      status: "accepted",
+      occurrences: [
+        {
+          id: "P1.1:0",
+          partId: "P1",
+          staff: 1,
+          noteIndices: [0, 1, 2],
+          startTime: 0,
+          endTime: 1.5,
+          startMeasure: 1,
+          endMeasure: 1,
+          transposition: 0,
+          similarity: 1,
+          statementId: "s1",
+          status: "accepted",
+        },
+      ],
+    },
+  ],
+};
+
 describe("projects CRUD", () => {
   it("creates, lists, reads, patches and deletes", async () => {
     const { client } = await signUp();
@@ -59,6 +96,7 @@ describe("projects CRUD", () => {
       scoreKey: null,
       sync: null,
       display: null,
+      motifs: null,
     });
     expect(untitled.id).toMatch(/^\d+$/);
 
@@ -312,8 +350,50 @@ describe("audio, sync and display", () => {
     const display = await client.put<{ project: ProjectDto }>(`/api/projects/${project.id}/display`, DISPLAY);
     expect(display.status).toBe(200);
     expect(display.body.project.display).toEqual(DISPLAY);
-    for (const bad of [{ ...DISPLAY, glowScale: 3 }, { ...DISPLAY, positions: [] }, { ...DISPLAY, sections: { P1: "Choir" } }]) {
+    // showMotifs is optional (absent = on) and must be a boolean when present.
+    const withMotifs = await client.put<{ project: ProjectDto }>(`/api/projects/${project.id}/display`, { ...DISPLAY, showMotifs: false });
+    expect(withMotifs.status).toBe(200);
+    expect(withMotifs.body.project.display?.showMotifs).toBe(false);
+    // motifEffects is optional and checked; unknown keys are dropped
+    const effects = { reach: "medium", fadeOverGlows: false, meetOnDoublings: true, styles: { m1: { preset: "shards", color: "rose", junk: 1 } } };
+    const withEffects = await client.put<{ project: ProjectDto }>(`/api/projects/${project.id}/display`, { ...DISPLAY, motifEffects: effects });
+    expect(withEffects.status).toBe(200);
+    expect(withEffects.body.project.display?.motifEffects).toEqual({ ...effects, styles: { m1: { preset: "shards", color: "rose" } } });
+    await client.put(`/api/projects/${project.id}/display`, DISPLAY);
+    for (const bad of [{ ...DISPLAY, motifEffects: { ...effects, reach: "far" } }, { ...DISPLAY, motifEffects: { ...effects, styles: { m1: { color: "#ff0000" } } } }]) {
       expect((await client.put(`/api/projects/${project.id}/display`, bad)).status).toBe(400);
+    }
+    // effect clips (ADR 0036) are optional and checked; unknown keys are dropped
+    const clip = newClip({ id: "c1", name: "Effect 1", start: { bar: 1, beat: 1 }, end: { bar: 3, beat: 1 }, parts: ["P1"] });
+    const withClips = await client.put<{ project: ProjectDto }>(`/api/projects/${project.id}/display`, { ...DISPLAY, motifMode: "clips", effectClips: [{ ...clip, junk: 1 }] });
+    expect(withClips.status).toBe(200);
+    expect(withClips.body.project.display).toMatchObject({ motifMode: "clips", effectClips: [clip] });
+    await client.put(`/api/projects/${project.id}/display`, DISPLAY);
+    for (const bad of [{ ...DISPLAY, motifMode: "sometimes" }, { ...DISPLAY, effectClips: [{ ...clip, look: { color: "#ff0000" } }] }, { ...DISPLAY, effectClips: {} }]) {
+      expect((await client.put(`/api/projects/${project.id}/display`, bad)).status).toBe(400);
+    }
+    // spotlight, rhythm line and pitch trail clips (ADR 0038)
+    const span = { start: { bar: 1, beat: 1 }, end: { bar: 3, beat: 1 } };
+    const newTypes = [
+      newEffectClip("spotlight", { id: "s1", name: "Spot", ...span, parts: ["P1"] }),
+      newEffectClip("rhythm-line", { id: "r1", name: "Line", ...span, parts: [] }),
+      { ...newEffectClip("pitch-trail", { id: "t1", name: "Trail", ...span, parts: ["P1"] }), heads: { P1: { dx: 0.1, dy: -0.05 } } },
+    ];
+    const withNewTypes = await client.put<{ project: ProjectDto }>(`/api/projects/${project.id}/display`, { ...DISPLAY, motifMode: "clips", effectClips: newTypes });
+    expect(withNewTypes.status).toBe(200);
+    expect(withNewTypes.body.project.display?.effectClips).toEqual(newTypes);
+    expect((await client.put(`/api/projects/${project.id}/display`, { ...DISPLAY, effectClips: [{ ...newTypes[1], accent: "loud" }] })).status).toBe(400);
+    await client.put(`/api/projects/${project.id}/display`, DISPLAY);
+    for (const bad of [{ ...DISPLAY, glowScale: 3 }, { ...DISPLAY, positions: [] }, { ...DISPLAY, sections: { P1: "Choir" } }, { ...DISPLAY, showMotifs: "yes" }]) {
+      expect((await client.put(`/api/projects/${project.id}/display`, bad)).status).toBe(400);
+    }
+    // Customize setup state (ADR 0027): optional, checked when present.
+    const withLayout: DisplaySettings = { ...DISPLAY, layout: { style: "standard", preset: "chamber-group", confirmed: true } };
+    const laid = await client.put<{ project: ProjectDto }>(`/api/projects/${project.id}/display`, withLayout);
+    expect(laid.status).toBe(200);
+    expect(laid.body.project.display?.layout).toEqual(withLayout.layout);
+    for (const layout of [[], { style: "fancy", preset: "symphony", confirmed: true }, { style: "standard", preset: "marching-band", confirmed: true }, { style: "standard", preset: "symphony", confirmed: "yes" }]) {
+      expect((await client.put(`/api/projects/${project.id}/display`, { ...DISPLAY, layout })).status).toBe(400);
     }
     // Display edits log at most one "edit" line per 10 minutes.
     await client.put(`/api/projects/${project.id}/display`, { ...DISPLAY, glowScale: 1.2 });
@@ -338,6 +418,42 @@ describe("audio, sync and display", () => {
     // Bad audio bodies.
     expect((await client.post(`/api/projects/${project.id}/audio`, { key: key2, filename: "x.mp3", durationSec: -1 })).status).toBe(400);
     expect((await client.post(`/api/projects/${project.id}/audio`, { key: key2, filename: "x.mp3", durationSec: 3, peaks: [2] })).status).toBe(400);
+  });
+});
+
+describe("motifs", () => {
+  it("round-trips the motif map, rejects bad shapes, and clears it when the score is replaced", async () => {
+    const { client } = await signUp();
+    const project = await newProject(client, "Motifs");
+
+    const saved = await client.put<{ project: ProjectDto }>(`/api/projects/${project.id}/motifs`, { ...MOTIFS, extra: "dropped" });
+    expect(saved.status).toBe(200);
+    expect(saved.body.project.motifs).toEqual(MOTIFS);
+    expect((await client.get<{ project: ProjectDto }>(`/api/projects/${project.id}`)).body.project.motifs).toEqual(MOTIFS);
+
+    const motif = MOTIFS.motifs[0];
+    for (const bad of [
+      { ...MOTIFS, version: 2 },
+      { ...MOTIFS, motifs: "x" },
+      { ...MOTIFS, params: { ...MOTIFS.params, threshold: 3 } },
+      { ...MOTIFS, motifs: [{ ...motif, status: "maybe" }] },
+      { ...MOTIFS, motifs: [{ ...motif, occurrences: [{ ...motif.occurrences[0], similarity: 2 }] }] },
+      [MOTIFS],
+    ]) {
+      expect((await client.put(`/api/projects/${project.id}/motifs`, bad)).status, JSON.stringify(bad).slice(0, 80)).toBe(400);
+    }
+
+    // The first score keeps the motifs (nothing to replace) ...
+    const first = await upload(client, { kind: "score", filename: "a.musicxml", contentType: "text/xml", projectId: project.id }, TINY_MUSICXML);
+    const reg1 = await client.post<RegisterScoreResponse>(`/api/projects/${project.id}/score`, { key: first, filename: "a.musicxml" });
+    await waitForJob(client, reg1.body.job.id);
+    expect((await client.get<{ project: ProjectDto }>(`/api/projects/${project.id}`)).body.project.motifs).toEqual(MOTIFS);
+
+    // ... a replacement score clears them: occurrences point at the old notes.
+    const second = await upload(client, { kind: "score", filename: "b.musicxml", contentType: "text/xml", projectId: project.id }, TINY_MUSICXML);
+    const reg2 = await client.post<RegisterScoreResponse>(`/api/projects/${project.id}/score`, { key: second, filename: "b.musicxml" });
+    expect(reg2.body.project.motifs).toBeNull();
+    await waitForJob(client, reg2.body.job.id);
   });
 });
 
@@ -419,6 +535,7 @@ describe("isolation between users", () => {
       ["GET", `/api/projects/${id}/urls`],
       ["PUT", `/api/projects/${id}/sync`, SYNC],
       ["PUT", `/api/projects/${id}/display`, DISPLAY],
+      ["PUT", `/api/projects/${id}/motifs`, MOTIFS],
       ["DELETE", `/api/projects/${id}/audio`],
       ["POST", `/api/projects/${id}/score`, { key: scoreKey, filename: "a.xml" }],
       ["POST", `/api/projects/${id}/audio`, { key: audioKey, filename: "a.mp3", durationSec: 1 }],
