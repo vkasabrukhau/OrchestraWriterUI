@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback, useId, useMemo, useRef } from "react";
-import { cx } from "@/lib/utils/format";
+import { cx, formatTime } from "@/lib/utils/format";
+import { usePlayback } from "@/lib/store/playback";
+
+/** Keyboard steps on the Position slider, in seconds: arrows, then Shift + arrows or Page Up/Down. */
+export const WAVEFORM_STEP_SEC = 5;
+export const WAVEFORM_BIG_STEP_SEC = 10;
 
 export function Waveform({
   peaks,
@@ -13,6 +18,7 @@ export function Waveform({
   markers,
   bands,
   interactive = true,
+  duration: durationProp,
 }: {
   peaks: number[];
   /** 0–1 */
@@ -26,7 +32,11 @@ export function Waveform({
   /** colored ranges, e.g. confidence bands */
   bands?: Array<{ from: number; to: number; color: string }>;
   interactive?: boolean;
+  /** seconds the slider spans, for its keyboard steps and spoken value; defaults to the playback's */
+  duration?: number;
 }) {
+  const playbackDuration = usePlayback((s) => s.duration);
+  const duration = durationProp ?? playbackDuration;
   const id = useId();
   const ref = useRef<HTMLDivElement>(null);
   const n = peaks.length;
@@ -50,18 +60,44 @@ export function Waveform({
     [onSeek, interactive],
   );
 
+  // A slider's keys (WAI-ARIA): Home/End jump to the ends, arrows step 5 s,
+  // Shift + arrows and Page Up/Down 10 s. The global playback shortcuts leave
+  // keys on a focused slider to it.
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (!onSeek || !interactive || e.altKey || e.metaKey || e.ctrlKey) return;
+    const step = (sec: number) => (duration > 0 ? Math.max(0, Math.min(1, progress + sec / duration)) : null);
+    const big = e.shiftKey ? WAVEFORM_BIG_STEP_SEC : WAVEFORM_STEP_SEC;
+    let to: number | null;
+    if (e.key === "Home") to = 0;
+    else if (e.key === "End") to = 1;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowDown") to = step(-big);
+    else if (e.key === "ArrowRight" || e.key === "ArrowUp") to = step(big);
+    else if (e.key === "PageDown") to = step(-WAVEFORM_BIG_STEP_SEC);
+    else if (e.key === "PageUp") to = step(WAVEFORM_BIG_STEP_SEC);
+    else return;
+    e.preventDefault();
+    if (to !== null) onSeek(to);
+  };
+
   return (
     <div
       ref={ref}
-      className={cx("relative w-full select-none touch-none", interactive && "cursor-pointer", className)}
+      className={cx("relative w-full select-none touch-none outline-none", interactive && "focus-round cursor-pointer", className)}
       style={{ height }}
       onPointerDown={(e) => {
         seek(e);
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
       }}
+      // a click seeks without taking focus, so Space still plays and pauses
+      onMouseDown={(e) => interactive && e.preventDefault()}
       onPointerMove={(e) => e.buttons === 1 && seek(e)}
+      onKeyDown={interactive ? onKeyDown : undefined}
       role={interactive ? "slider" : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      aria-valuemin={interactive ? 0 : undefined}
+      aria-valuemax={interactive ? 100 : undefined}
       aria-valuenow={Math.round(progress * 100)}
+      aria-valuetext={interactive && duration > 0 ? `${formatTime(progress * duration)} of ${formatTime(duration)}` : undefined}
       aria-label="Position"
     >
       <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>

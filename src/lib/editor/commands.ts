@@ -8,6 +8,8 @@
  * `src/components/editor/useEditorCommands.ts`.
  */
 
+import { clampToStage } from "@/lib/visualizer/seating";
+
 export interface Shortcut {
   /** `KeyboardEvent.key`, case-insensitive (with Alt, also the digit/letter of `KeyboardEvent.code`) */
   key: string;
@@ -303,9 +305,9 @@ export function matchesShortcut(e: Pick<KeyboardEvent, "key" | "code" | "metaKey
 /** Keyboard nudge step as a fraction of the stage (Shift = bigger). */
 export const NUDGE_STEP = { x: 0.01, y: 0.015, bigFactor: 5 };
 
-/** Clamp the same way Stage clamps a drag. */
+/** Clamp the same way Stage clamps a drag: into the stage's safe area (STAGE_SAFE). */
 export function clampPosition(p: { x: number; y: number }): { x: number; y: number } {
-  return { x: Math.min(0.97, Math.max(0.03, p.x)), y: Math.min(0.9, Math.max(0.05, p.y)) };
+  return clampToStage(p);
 }
 
 /**

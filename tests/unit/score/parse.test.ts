@@ -250,7 +250,7 @@ describe("parseMusicXml: parts and sections", () => {
   it("derives names, abbreviations and sections from the part list", () => {
     const { infoMap, meta } = parseOk(Q + "part-list.musicxml");
     expect(infoMap.instruments.map((i) => [i.id, i.name, i.shortName, i.section])).toEqual([
-      ["P1", "P1", "P1", "Strings"], // empty part-name → id; instrument-sound strings.viola
+      ["P1", "Viola", "Vla.", "Strings"], // empty part-name → instrument-name; instrument-sound strings.viola
       ["P2", "Kit", "Kit", "Percussion"], // MIDI channel 10
       ["P3", "Line 3", "Line 3", "Woodwinds"], // GM program 74 (flute)
       ["P4", "Piano", "Pno.", "Other"], // GM program 1
@@ -261,6 +261,27 @@ describe("parseMusicXml: parts and sections", () => {
     expect(meta.composer).toBe("Test Composer");
     expect(meta.title).toBe("Part List");
     expect(infoMap.warnings).toEqual(['Part "Piano" has no notes.']);
+  });
+
+  it("a blank part name falls back to the instrument, the abbreviation, then Part N, never the id", () => {
+    const measure = `<measure number="1"><attributes><divisions>1</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note></measure>`;
+    const xml = `<?xml version="1.0"?><score-partwise version="4.0"><part-list>
+      <score-part id="P1"><part-name>  </part-name><score-instrument id="P1-I1"><instrument-name>Oboe</instrument-name></score-instrument></score-part>
+      <score-part id="P2"><part-name>
+      </part-name><part-abbreviation>Hn.</part-abbreviation></score-part>
+      <score-part id="P3"><part-name/></score-part>
+      <score-part id="P7"><part-name> </part-name></score-part>
+      </part-list>${["P1", "P2", "P3", "P7", "P9"].map((id) => `<part id="${id}">${measure}</part>`).join("")}</score-partwise>`;
+    const out = parseMusicXml({ bytes: strToU8(xml), filename: "blank-names.musicxml" });
+    expect(out.ok).toBe(true);
+    if (!out.ok) return;
+    expect(out.infoMap.instruments.map((i) => [i.id, i.name])).toEqual([
+      ["P1", "Oboe"],
+      ["P2", "Hn."],
+      ["P3", "Part 3"],
+      ["P7", "Part 4"],
+      ["P9", "Part 5"], // not in the part list
+    ]);
   });
 
   it("keeps written pitch for transposing instruments and records the transposition", () => {

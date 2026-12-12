@@ -1,5 +1,6 @@
 "use client";
 
+import { nextFreeName, sameName } from "@/lib/utils/names";
 import { DEFAULT_MOVEMENT, FIRST_LAYER, MAX_GROUPS, MAX_LAYERS, MAX_TRANSFORMS, flatRule, layerFree, layerOf, resolveGroups, type ColorRule, type Movement, type Target, type Transform, type TransformLayer } from "@/shared/display";
 import { nextGroupColor } from "@/lib/editor/group-colors";
 import { create } from "zustand";
@@ -118,7 +119,8 @@ interface ProjectState {
   resetColors: () => void;
   /** color groups (ADR 0030): returns the new group's id */
   createGroup: (name: string, partIds: string[]) => string | null;
-  renameGroup: (id: string, name: string) => void;
+  /** False (and nothing changes) when the name is empty or another group already has it. */
+  renameGroup: (id: string, name: string) => boolean;
   deleteGroup: (id: string) => void;
   setGroupRule: (id: string, rule: ColorRule, opts?: EditOptions) => void;
   /** a palette's colors onto the color groups in order (repeating), one undo step (ADR 0034) */
@@ -296,6 +298,9 @@ function clearHistory() {
   session = null;
   lastMerge = null;
 }
+
+/** Tests only: the undo history lives outside the store, so `setState` can't reset it between tests. */
+export const resetHistoryForTests = clearHistory;
 
 function clearTimers() {
   for (const kind of Object.keys(timers) as SaveKind[]) {
@@ -743,16 +748,20 @@ export const useProject = create<ProjectState>((set, get) => {
       const rule: ColorRule = { ...flatRule(color), hue: { base: color, by: partIds.length > 1 ? "instrument" : "none", spread: partIds.length > 1 ? 30 : 0 } };
       const nextOf = { ...groupOf };
       for (const p of partIds) nextOf[p] = id;
-      editDisplay((s) => (s.display ? { ...s.display, groups: [...groups, { id, name: name.trim() || `Group ${groups.length + 1}`, rule }], groupOf: nextOf } : null));
+      editDisplay((s) => (s.display ? { ...s.display, groups: [...groups, { id, name: name.trim() || nextFreeName("Group", groups.map((g) => g.name)), rule }], groupOf: nextOf } : null));
       return id;
     },
 
-    renameGroup: (id, name) =>
-      editDisplay((s) => {
-        if (!s.display || !s.infoMap || !name.trim()) return null;
-        const { groups, groupOf } = resolveGroups(s.infoMap.instruments, s.display);
-        return { ...s.display, groups: groups.map((g) => (g.id === id ? { ...g, name: name.trim().slice(0, 80) } : g)), groupOf };
-      }),
+    renameGroup: (id, name) => {
+      const { display, infoMap } = get();
+      const next = name.trim().slice(0, 80);
+      if (!display || !infoMap || !next) return false;
+      const { groups, groupOf } = resolveGroups(infoMap.instruments, display);
+      // two groups with one name can't be told apart in the legend
+      if (groups.some((g) => g.id !== id && sameName(g.name, next))) return false;
+      editDisplay((s) => (s.display ? { ...s.display, groups: groups.map((g) => (g.id === id ? { ...g, name: next } : g)), groupOf } : null));
+      return true;
+    },
 
     deleteGroup: (id) =>
       editDisplay((s) => {

@@ -111,6 +111,30 @@ describe("color groups", () => {
     expect(groupOf("P1")).toBe("sec-strings");
   });
 
+  it("a group can't be renamed to a name another group has (trimmed, any case)", () => {
+    const id = s().createGroup("Melody", ["P1"])!;
+    const name = () => s().display!.groups!.find((x) => x.id === id)!.name;
+    expect(s().renameGroup(id, " strings ")).toBe(false);
+    expect(name()).toBe("Melody");
+    expect(s().renameGroup(id, "   ")).toBe(false);
+    expect(s().renameGroup(id, " Tune ")).toBe(true);
+    expect(name()).toBe("Tune");
+    // its own name in another case is fine
+    expect(s().renameGroup(id, "TUNE")).toBe(true);
+    expect(name()).toBe("TUNE");
+  });
+
+  it("an unnamed new group takes the lowest free number, never a name still in use", () => {
+    const a = s().createGroup("", [])!;
+    const b = s().createGroup("", [])!;
+    const names = () => s().display!.groups!.filter((g) => !g.section).map((g) => g.name);
+    expect(names()).toEqual(["Group 1", "Group 2"]);
+    s().deleteGroup(a);
+    s().createGroup("", []);
+    expect(names()).toEqual(["Group 2", "Group 1"]);
+    void b;
+  });
+
   it("deleting a group sends its parts back to their sections", () => {
     const id = s().createGroup("Melody", ["P1", "P3"])!;
     s().deleteGroup(id);

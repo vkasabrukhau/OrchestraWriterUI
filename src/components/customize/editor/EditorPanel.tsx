@@ -335,7 +335,7 @@ function PartContext({ infoMap, display, id }: { infoMap: InfoMap; display: Disp
         )}
       </Row>
       <Row label="Color">
-        <FieldBox className="flex-1">
+        <FieldBox className="min-w-0 flex-1">
           <PaletteColor value={color} onChange={(c) => setPartColor(id, c, { merge: `color:${id}` })} onPick={(c) => setPartColor(id, c)} label={`${inst.name} color`} />
           <HexInput id="part-hex" value={color} onCommit={(hex) => setPartColor(id, hex)} />
         </FieldBox>

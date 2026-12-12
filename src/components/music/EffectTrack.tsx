@@ -9,6 +9,7 @@ import { clipSpanFor, createClip, duplicateClip, insertEffect, lastUsedEffect, r
 import { usePreferences } from "@/lib/store/preferences";
 import { DEFAULT_EFFECT, EFFECT_DRAG_MIME, effectDef, isEffectType } from "@/lib/effects/registry";
 import { packClipRows, type ClipRows } from "@/lib/effects/rows";
+import { matchesShortcut } from "@/lib/editor/commands";
 import { cx } from "@/lib/utils/format";
 
 /**
@@ -18,8 +19,8 @@ import { cx } from "@/lib/utils/format";
  * (ADR 0037), drag a clip to move it, drag its edges to resize; everything
  * snaps to beats. Clips that overlap in time get their own sub-row, the later
  * (winning) one above; the row grows to fit (`useEffectTrackLayout`).
- * Click a clip to edit it in the Editor panel; Delete removes it and Cmd/Ctrl+D
- * duplicates it. Clips later in the list are drawn on top, and win where they
+ * Click a clip to edit it in the Editor panel; Delete removes it and Cmd+D
+ * (Ctrl+D off macOS) duplicates it. Clips later in the list are drawn on top, and win where they
  * overlap on the same part.
  */
 
@@ -47,8 +48,8 @@ export function useEffectTrackLayout(infoMap: InfoMap): EffectTrackLayout {
 }
 /** px at each end of a clip that resize instead of move */
 const HANDLE_PX = 6;
-/** a drag shorter than this (px) is a click */
-const CLICK_PX = 4;
+/** a drag shorter than this (px) is a click: on empty space it only deselects */
+const CLICK_PX = 6;
 
 type Drag =
   | { kind: "new"; from: number; to: number; x0: number }
@@ -88,7 +89,8 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         removeClip(id);
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d") {
+      } else if (matchesShortcut(e, { key: "d", mod: true })) {
+        // the platform's modifier only, like ⌘Z (Cmd on macOS, Ctrl elsewhere)
         e.preventDefault();
         duplicateClip(id);
       }
@@ -150,7 +152,8 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
     if (!drag) return;
     setDrag(null);
     if (drag.kind === "new") {
-      if (Math.abs(e.clientX - drag.x0) >= CLICK_PX && drag.to !== drag.from) createClip(drag.from, drag.to);
+      // a drag shorter than a bar becomes a one-bar clip (clipSpanFor); a click only deselects
+      if (Math.abs(e.clientX - drag.x0) >= CLICK_PX) createClip(drag.from, drag.to);
       else useClipUi.getState().select(null);
       return;
     }

@@ -34,6 +34,17 @@ describe("clipSpanFor", () => {
   it("orders and clamps a drawn span", () => {
     expect(clipSpanFor(infoMap, { from: 30, to: 5 }, 4)).toEqual({ start: 5, end: 24 });
   });
+  it("grows a span shorter than a bar (a click or a tiny drag) to one bar, inside the score", () => {
+    expect(clipSpanFor(infoMap, { from: 9, to: 9 }, 4)).toEqual({ start: 9, end: 13 });
+    expect(clipSpanFor(infoMap, { from: 9, to: 10 }, 4)).toEqual({ start: 9, end: 13 });
+    expect(clipSpanFor(infoMap, { from: 23, to: 23.5 }, 4)).toEqual({ start: 20, end: 24 });
+    expect(clipSpanFor(infoMap, { from: 4, to: 8 }, 4)).toEqual({ start: 4, end: 8 });
+  });
+  it("a drawn clip is never a sliver", () => {
+    const clip = createClip(8, 9)!; // one beat
+    expect(clip.start).toEqual({ bar: 3, beat: 1 });
+    expect(clip.end).toEqual({ bar: 4, beat: 1 });
+  });
 });
 
 describe("insertEffect", () => {

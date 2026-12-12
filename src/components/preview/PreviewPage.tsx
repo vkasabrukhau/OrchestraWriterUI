@@ -17,6 +17,7 @@ import { useProjectTiming } from "@/lib/store/useProjectTiming";
 import { partColor } from "@/lib/visualizer";
 import { cx } from "@/lib/utils/format";
 import { Stage } from "@/components/visualizer/Stage";
+import { showAllParts } from "@/lib/editor/show-all";
 import { useWaveform } from "@/components/visualizer/useWaveform";
 import { useGlowSources } from "@/lib/visualizer/glow/useGlowSources";
 import { Transport } from "@/components/music/Transport";
@@ -185,7 +186,7 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
           >
             {/* no wider than lets the stage and the transport under it fit in the window (full screen lifts the cap) */}
             <div ref={stageRef} className="relative mx-auto max-w-[max(36rem,calc((100dvh-21rem)*16/9))] [&:fullscreen]:flex [&:fullscreen]:items-center [&:fullscreen]:bg-stage">
-              <Stage infoMap={infoMap} display={display} clock={clock} sources={sources} onFrame={onFrame} onMeasure={onMeasure} motifs={motifs} />
+              <Stage infoMap={infoMap} display={display} clock={clock} sources={sources} onFrame={onFrame} onMeasure={onMeasure} motifs={motifs} onShowAll={showAllParts} />
             </div>
           </Panel>
           {!panels.stage && (

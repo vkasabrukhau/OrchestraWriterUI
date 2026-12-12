@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Popover } from "radix-ui";
 import { ChevronDown, Plus, X } from "lucide-react";
 import { MAX_PALETTES, MAX_PALETTE_COLORS, PRESET_PALETTES, allPalettes, type Palette } from "@/shared/palettes";
-import { usePreferences } from "@/lib/store/preferences";
+import { nextPaletteName, usePreferences } from "@/lib/store/preferences";
 import { useProject } from "@/lib/store/project";
 import { useCustomizeUi } from "@/lib/store/customize-ui";
 import { groupsOf } from "@/lib/visualizer/scene";
@@ -150,7 +150,7 @@ export function Palettes({ infoMap, display }: { infoMap: InfoMap; display: Disp
 
   const fromGroups = () => {
     const colors = [...new Set(groups.map((g) => g.rule.hue.base.toLowerCase()))].slice(0, MAX_PALETTE_COLORS);
-    prefs().addPalette(`My palette ${mine.length + 1}`, colors);
+    prefs().addPalette(nextPaletteName(mine), colors);
   };
   const copy = () => prefs().addPalette(`${palette.name} copy`, palette.colors);
 

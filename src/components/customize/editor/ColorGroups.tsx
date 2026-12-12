@@ -11,6 +11,7 @@ import { useProject } from "@/lib/store/project";
 import { useEditor } from "@/lib/store/editor";
 import { useCustomizeUi } from "@/lib/store/customize-ui";
 import { cx } from "@/lib/utils/format";
+import { nextFreeName, sameName } from "@/lib/utils/names";
 import { FieldBox, bareInput } from "@/components/editor/parts";
 import { Group, LinkButton, PartChecklist, RuleRows, RuleStrip } from "./rules";
 
@@ -38,7 +39,7 @@ export function ColorGroups({ infoMap, display }: { infoMap: InfoMap; display: D
     useCustomizeUi.getState().setContext({ kind: "group", id });
   };
   const create = () => {
-    const id = useProject.getState().createGroup(`Group ${groups.filter((g) => !g.section).length + 1}`, []);
+    const id = useProject.getState().createGroup(nextFreeName("Group", groups.map((g) => g.name)), []);
     if (id) open(id);
   };
 
@@ -100,7 +101,7 @@ export function GroupContext({ infoMap, display, group }: { infoMap: InfoMap; di
 
   return (
     <section aria-label="Color group" className="space-y-4 px-3 py-2.5">
-      <GroupName key={group.id} group={group} onCommit={(name) => p.renameGroup(group.id, name)} />
+      <GroupName key={group.id} group={group} others={groups.filter((g) => g.id !== group.id).map((g) => g.name)} onCommit={(name) => p.renameGroup(group.id, name)} />
 
       <Group title={`Parts (${members.length})`}>
         {members.length === 0 ? (
@@ -165,10 +166,17 @@ export function GroupContext({ infoMap, display, group }: { infoMap: InfoMap; di
   );
 }
 
-function GroupName({ group, onCommit }: { group: ColorGroup; onCommit: (name: string) => void }) {
+function GroupName({ group, others, onCommit }: { group: ColorGroup; others: string[]; onCommit: (name: string) => boolean }) {
   const [draft, setDraft] = useState<string | null>(null);
+  /** the name another group already has: kept out, and said why */
+  const [taken, setTaken] = useState<string | null>(null);
   const commit = () => {
-    if (draft !== null && draft.trim() && draft.trim() !== group.name) onCommit(draft);
+    const next = draft?.trim() ?? "";
+    if (draft !== null && next && next !== group.name) {
+      const clash = others.find((n) => sameName(n, next));
+      if (clash || !onCommit(next)) setTaken(clash ?? next);
+      else setTaken(null);
+    }
     setDraft(null);
   };
   return (
@@ -177,7 +185,10 @@ function GroupName({ group, onCommit }: { group: ColorGroup; onCommit: (name: st
       <FieldBox>
         <input
           value={draft ?? group.name}
-          onChange={(e) => setDraft(e.target.value.slice(0, 80))}
+          onChange={(e) => {
+            setDraft(e.target.value.slice(0, 80));
+            setTaken(null);
+          }}
           onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === "Enter") commit();
@@ -187,9 +198,15 @@ function GroupName({ group, onCommit }: { group: ColorGroup; onCommit: (name: st
             }
           }}
           aria-label="Group name"
+          aria-describedby={taken ? `group-name-taken-${group.id}` : undefined}
           className={bareInput}
         />
       </FieldBox>
+      {taken && (
+        <span id={`group-name-taken-${group.id}`} role="status" className="block text-[11.5px] text-ink-2">
+          Another group is called {taken}
+        </span>
+      )}
     </label>
   );
 }

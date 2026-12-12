@@ -5,6 +5,7 @@ import { DEFAULT_PREFERENCES, type Preferences } from "@/shared/api";
 import { DEFAULT_PALETTE_ID, MAX_PALETTES, MAX_PALETTE_COLORS, readPalettes, type Palette } from "@/shared/palettes";
 import { api } from "@/lib/api";
 import { cleanRecentEffects, type EffectType } from "@/shared/effect-clips";
+import { nextFreeName } from "@/lib/utils/names";
 
 export type ThemeId = Preferences["theme"];
 
@@ -32,6 +33,11 @@ interface PreferencesState extends Preferences {
   hydrateFrom: (prefs: Partial<Preferences> | null | undefined) => void;
   /** back to defaults, stop persisting (sign-out) */
   reset: () => void;
+}
+
+/** "My palette 2": the lowest number none of your palettes uses. */
+export function nextPaletteName(palettes: Palette[]): string {
+  return nextFreeName("My palette", palettes.map((p) => p.name));
 }
 
 export function pickPreferences(s: Preferences): Preferences {

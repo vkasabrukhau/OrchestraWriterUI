@@ -1,11 +1,16 @@
 /** Small color helpers for the Customize inspector. */
 
-const HEX = /^#?([0-9a-f]{6})$/i;
+const HEX = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i;
 
-/** "#d97a68" from "D97A68", "#D97A68" or "d97a68"; null when it is not a 6-digit hex color. */
+/**
+ * "#d97a68" from "D97A68", "#D97A68" or "d97a68", and "#aabbcc" from the
+ * short form "#abc"; null when it is not a 3- or 6-digit hex color.
+ */
 export function normalizeHex(input: string): string | null {
   const m = HEX.exec(input.trim());
-  return m ? `#${m[1].toLowerCase()}` : null;
+  if (!m) return null;
+  const h = m[1].toLowerCase();
+  return h.length === 3 ? `#${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}` : `#${h}`;
 }
 
 function toRgb(hex: string): [number, number, number] {

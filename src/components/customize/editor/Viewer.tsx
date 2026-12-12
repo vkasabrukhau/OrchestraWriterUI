@@ -6,6 +6,7 @@ import { DEFAULT_MOVEMENT, type Pull } from "@/shared/display";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { useProject } from "@/lib/store/project";
+import { showAllParts } from "@/lib/editor/show-all";
 import { startGestureDrag } from "@/lib/editor/drag";
 import { usePlayback } from "@/lib/store/playback";
 import { useEditor, useEditorRequest, usePartActivity } from "@/lib/store/editor";
@@ -130,7 +131,7 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
 
   return (
     <section className="flex min-h-0 flex-1 flex-col" aria-label="Viewer">
-      <div ref={frameRef} className="relative flex min-h-0 flex-1 flex-col bg-paper-3 [&:fullscreen]:bg-stage">
+      <div ref={frameRef} className="group/viewer relative flex min-h-0 flex-1 flex-col bg-paper-3 [&:fullscreen]:bg-stage">
         {/* states that change what the stage does, always in sight (top right: the stage's legend is top left) */}
         <div className="absolute right-2 top-11 z-10 flex flex-col items-end gap-1.5">
           {locked && (
@@ -153,7 +154,14 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
             </span>
           )}
         </div>
-        <div className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-[var(--radius-sm)] bg-paper-2/90 p-0.5 shadow-xs">
+        {/* resolution and full screen: shown while the pointer is over the viewer or keyboard focus is in it, so they don't cover the right label column (always shown without hover, e.g. touch) */}
+        <div
+          className={cx(
+            "absolute right-2 top-2 z-10 flex items-center gap-1 rounded-[var(--radius-sm)] bg-paper-2/90 p-0.5 shadow-xs",
+            "opacity-0 group-has-[:focus-visible]/viewer:opacity-100 group-hover/viewer:opacity-100 [@media(hover:none)]:opacity-100",
+            !display.reducedMotion && "transition-opacity duration-150",
+          )}
+        >
           <div role="radiogroup" aria-label="Editing resolution" title="Lower the editing resolution if playback stutters. Preview and the video always use full resolution." className="flex">
             {RENDER_SCALES.map((s) => (
               <button
@@ -207,6 +215,7 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
               showSeating={showSeating}
               onFrame={onFrame}
               renderScale={renderScale}
+              onShowAll={showAllParts}
               ariaLabel="Orchestra stage. Click a glow to select it and drag to move it. With the stage focused, [ and ] pick the previous or next part and the arrow keys move it."
               className="shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
             />
@@ -261,7 +270,8 @@ export function PlaybackPanel({ infoMap, hasRecording }: { infoMap: InfoMap; has
   const bar = usePlayback((s) => measureAt(s.time));
   const peaks = useWaveform({ peaks: storePeaks, infoMap });
   return (
-    <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden">
+    // safe centering: when the wrapped transport is taller than the panel it starts at the top (play first) and scrolls, never clipped above
+    <div className="flex min-h-0 flex-1 flex-col justify-center-safe overflow-y-auto">
       <EditorTransport
         peaks={peaks}
         standalone={false}

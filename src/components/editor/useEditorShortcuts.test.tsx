@@ -13,10 +13,11 @@ vi.mock("@/lib/audio", () => ({ peaksFromInfoMap: () => [] }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/projects/p1/customize" }));
 
 import { PlaybackShortcuts } from "@/components/music/Transport";
+import { Waveform } from "@/components/music/Waveform";
 import { buildCommands, type CommandContext } from "@/lib/editor/commands";
 import { useEditor, useEditorRequest } from "@/lib/store/editor";
 import { usePlayback } from "@/lib/store/playback";
-import { useProject } from "@/lib/store/project";
+import { resetHistoryForTests, useProject } from "@/lib/store/project";
 import { useEditorShortcuts } from "./useEditorCommands";
 
 const display: DisplaySettings = {
@@ -33,11 +34,12 @@ const display: DisplaySettings = {
 
 const save = vi.fn();
 const toggleVisible = vi.fn();
+const undo = vi.fn();
 
 const layerAct = { duplicate: vi.fn(), copy: vi.fn(), paste: vi.fn(), split: vi.fn(), forward: vi.fn(), back: vi.fn(), toggle: vi.fn(), remove: vi.fn() };
 
 function Harness({ extra = {} }: { extra?: Partial<CommandContext> }) {
-  const act = new Proxy({ save, setVisible: toggleVisible, layer: layerAct }, { get: (t: Record<string, unknown>, k: string) => (t[k] ??= vi.fn()) }) as unknown as CommandContext["act"];
+  const act = new Proxy({ save, setVisible: toggleVisible, undo, layer: layerAct }, { get: (t: Record<string, unknown>, k: string) => (t[k] ??= vi.fn()) }) as unknown as CommandContext["act"];
   const commands = buildCommands({
     ready: true,
     dirty: false,
@@ -78,12 +80,18 @@ function Harness({ extra = {} }: { extra?: Partial<CommandContext> }) {
         </div>
       </div>
       <div role="slider" tabIndex={0} aria-valuenow={1} data-testid="slider" />
+      <div role="listbox" tabIndex={0} aria-label="Effect clips" data-testid="clips">
+        <div role="option" aria-selected="true">
+          Effect 1
+        </div>
+      </div>
     </>
   );
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetHistoryForTests();
   useProject.setState({ projectId: "p1", display, dirty: false, canUndo: false, canRedo: false });
   useEditor.setState({ selectedId: "P1", locked: false });
   usePlayback.setState({ time: 10, duration: 100, playing: false });
@@ -139,6 +147,30 @@ describe("editor shortcuts", () => {
   });
 });
 
+describe("undo from the effect clip track", () => {
+  // the stress test pressed Meta+Z in a browser that reports Windows (Playwright's "Desktop Chrome"
+  // device): undo follows the platform's modifier, so only Ctrl+Z is undo there
+  const mac = navigator.platform.toLowerCase().includes("mac");
+  const mod = mac ? { metaKey: true } : { ctrlKey: true };
+  const other = mac ? { ctrlKey: true } : { metaKey: true };
+
+  it("Cmd/Ctrl+Z undoes while a clip listbox with a selected option has focus", () => {
+    const { getByTestId } = render(<Harness extra={{ canUndo: true }} />);
+    const clips = getByTestId("clips");
+    clips.focus();
+    expect(fireEvent.keyDown(clips, { key: "z", code: "KeyZ", ...mod })).toBe(false);
+    expect(undo).toHaveBeenCalledTimes(1);
+  });
+
+  it("the other platform's modifier is not undo", () => {
+    const { getByTestId } = render(<Harness extra={{ canUndo: true }} />);
+    const clips = getByTestId("clips");
+    clips.focus();
+    fireEvent.keyDown(clips, { key: "z", code: "KeyZ", ...other });
+    expect(undo).not.toHaveBeenCalled();
+  });
+});
+
 describe("playback shortcuts leave keys to the focused widget", () => {
   it("Space on a menu item does not also toggle playback", () => {
     const { getByTestId } = render(<Harness />);
@@ -167,6 +199,47 @@ describe("playback shortcuts leave keys to the focused widget", () => {
     expect(usePlayback.getState().time).toBe(10);
     expect(usePlayback.getState().playing).toBe(false);
     expect(usePlayback.getState().muted).toBe(false);
+  });
+});
+
+describe("the playback Position slider (Waveform)", () => {
+  function WithWaveform() {
+    const time = usePlayback((s) => s.time);
+    const duration = usePlayback((s) => s.duration);
+    return (
+      <>
+        <Harness />
+        <Waveform peaks={[0.2, 0.5]} progress={time / duration} onSeek={(f) => usePlayback.getState().seek(f * duration)} />
+      </>
+    );
+  }
+
+  it("is a focusable slider with its range and a spoken time", () => {
+    const { getByRole } = render(<WithWaveform />);
+    const pos = getByRole("slider", { name: "Position" });
+    expect(pos.tabIndex).toBe(0);
+    expect(pos.getAttribute("aria-valuemin")).toBe("0");
+    expect(pos.getAttribute("aria-valuemax")).toBe("100");
+    expect(pos.getAttribute("aria-valuetext")).toBe("0:10 of 1:40");
+  });
+
+  it("Home and End jump to the ends; arrows step 5 s, Shift + arrows 10 s; nothing else seeks too", () => {
+    const { getByRole } = render(<WithWaveform />);
+    const pos = getByRole("slider", { name: "Position" });
+    pos.focus();
+    expect(fireEvent.keyDown(pos, { key: "End" })).toBe(false);
+    expect(usePlayback.getState().time).toBe(100);
+    fireEvent.keyDown(pos, { key: "Home" });
+    expect(usePlayback.getState().time).toBe(0);
+    fireEvent.keyDown(pos, { key: "ArrowRight" });
+    expect(usePlayback.getState().time).toBeCloseTo(5);
+    fireEvent.keyDown(pos, { key: "ArrowRight", shiftKey: true });
+    expect(usePlayback.getState().time).toBeCloseTo(15);
+    fireEvent.keyDown(pos, { key: "ArrowLeft" });
+    expect(usePlayback.getState().time).toBeCloseTo(10);
+    fireEvent.keyDown(pos, { key: "ArrowLeft", shiftKey: true });
+    fireEvent.keyDown(pos, { key: "ArrowLeft", shiftKey: true });
+    expect(usePlayback.getState().time).toBe(0);
   });
 });
 

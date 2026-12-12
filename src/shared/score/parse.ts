@@ -163,7 +163,8 @@ export function parseMusicXml({ bytes, filename }: ParseInput): ParseOutcome {
     const def = defById.get(p.id);
     if (def) return def;
     const id = p.id || `P${i + 1}`;
-    return { id, name: id, abbreviation: "", instrumentName: "", instrumentSound: "", midiProgram: null, midiChannel: null };
+    // no part-list entry: a plain name, never the raw id ("P7")
+    return { id, name: `Part ${i + 1}`, abbreviation: "", instrumentName: "", instrumentSound: "", midiProgram: null, midiChannel: null };
   });
   for (const d of defs) {
     if (!rawParts.some((p) => p.id === d.id)) warnings.push(`Part "${d.name}" is listed but has no music; it was skipped.`);
@@ -322,16 +323,19 @@ export function parseMusicXml({ bytes, filename }: ParseInput): ParseOutcome {
 
 function readPartList(root: XEl): PartDef[] {
   const list = child(root, "part-list");
-  return childrenOf(list, "score-part").map((sp) => {
+  return childrenOf(list, "score-part").map((sp, i) => {
     const id = sp.attrs.id ?? "";
     const instrument = child(sp, "score-instrument");
     const midi = child(sp, "midi-instrument");
-    const name = clean(childText(sp, "part-name")) || id;
+    const abbreviation = clean(childText(sp, "part-abbreviation"));
+    const instrumentName = clean(childText(instrument, "instrument-name"));
+    // a blank part name falls back to the instrument, its abbreviation, then "Part N"; never the raw id
+    const name = clean(childText(sp, "part-name")) || instrumentName || abbreviation || `Part ${i + 1}`;
     return {
       id,
       name,
-      abbreviation: clean(childText(sp, "part-abbreviation")),
-      instrumentName: clean(childText(instrument, "instrument-name")),
+      abbreviation,
+      instrumentName,
       instrumentSound: clean(childText(instrument, "instrument-sound")),
       midiProgram: num(childText(midi, "midi-program")),
       midiChannel: num(childText(midi, "midi-channel")),
