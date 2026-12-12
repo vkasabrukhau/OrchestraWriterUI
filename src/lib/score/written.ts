@@ -39,9 +39,3 @@ export function playbackBarFor(written: number[], writtenIndex: number, currentM
   }
   return best;
 }
-
-/** Written bar range [first, last] (0-based, inclusive) of a page. */
-export function pageRange(page: number, perPage: number, count: number): [number, number] {
-  const first = Math.max(0, Math.min(page * perPage, Math.max(0, count - 1)));
-  return [first, Math.min(count - 1, first + perPage - 1)];
-}

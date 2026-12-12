@@ -1,16 +1,6 @@
 // Row types mirroring the SQL tables (snake_case, as Postgres returns them).
 // pg returns BIGINT as string, REAL/INTEGER as number, JSONB parsed, TIMESTAMPTZ as Date.
 
-export type UserRow = {
-  id: number;
-  name: string;
-  email: string;
-  email_verified: boolean;
-  image: string | null;
-  created_at: Date;
-  updated_at: Date;
-};
-
 export type AudioFileRow = {
   id: number;
   user_id: number;

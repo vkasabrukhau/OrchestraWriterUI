@@ -1,4 +1,4 @@
-import { BRIGHTNESS_LADDER, DYNAMICS, dynamicFromIndex, type Dynamic } from "@/shared/dynamics";
+import { dynamicFromIndex, type Dynamic } from "@/shared/dynamics";
 import type { InfoMap, Instrument, Note, StyleMarking } from "@/shared/info-map";
 import { sectionForInstrumentName, type Section } from "@/shared/sections";
 import { createRng, smoothNoise } from "@/lib/utils/rng";
@@ -121,11 +121,3 @@ export function buildMockInfoMap(spec: MockScoreSpec): InfoMap {
     warnings: spec.warnings ?? [],
   };
 }
-
-/** Moved to src/shared/score/names.ts; kept as an alias for older imports. */
-export const abbreviate = abbreviateInstrumentName;
-
-/** Moved to src/lib/score/segments.ts; re-exported so existing imports keep working. */
-export { activitySegments, segmentAt, measureDynamic, type ActivitySegment } from "@/lib/score/segments";
-
-export { BRIGHTNESS_LADDER, DYNAMICS };

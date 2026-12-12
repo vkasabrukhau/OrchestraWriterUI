@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InfoMap, MeasureInfo } from "@/shared/info-map";
-import { pageRange, playbackBarFor, writtenCount, writtenIndices } from "@/lib/score/written";
+import { playbackBarFor, writtenCount, writtenIndices } from "@/lib/score/written";
 import { parseOk } from "./helpers";
 
 const map = (measures: MeasureInfo[], timing?: InfoMap["timing"]): InfoMap => ({ instruments: [], measures, duration: measures.length, tempo: 120, timeSignature: "4/4", warnings: [], timing });
@@ -33,11 +33,5 @@ describe("playback bars ↔ written bars", () => {
     expect(playbackBarFor(written, 1, 5)).toBe(4);
     expect(playbackBarFor(written, 3, 1)).toBe(6);
     expect(playbackBarFor(written, 9, 1)).toBeNull();
-  });
-
-  it("pages cover the written bars without running past the end", () => {
-    expect(pageRange(0, 8, 20)).toEqual([0, 7]);
-    expect(pageRange(2, 8, 20)).toEqual([16, 19]);
-    expect(pageRange(5, 8, 20)).toEqual([19, 19]);
   });
 });

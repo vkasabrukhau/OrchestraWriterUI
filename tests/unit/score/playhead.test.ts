@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barAtScoreTime, fractionAtX, fractionInBar, normalizeOnsets, playheadX } from "@/lib/score/playhead";
+import { barAtScoreTime, fractionInBar, normalizeOnsets, playheadX } from "@/lib/score/playhead";
 import type { MeasureInfo } from "@/shared/info-map";
 
 const measures: MeasureInfo[] = [
@@ -90,18 +90,5 @@ describe("playheadX", () => {
 
   it("falls back to a linear sweep without onsets", () => {
     expect(playheadX([], 100, 300, 0.25)).toBe(150);
-  });
-});
-
-describe("fractionAtX", () => {
-  it("snaps a click to the nearest onset", () => {
-    expect(fractionAtX(quarters, 100, 300, 170)).toBe(0.25);
-    expect(fractionAtX(quarters, 100, 300, 105)).toBe(0);
-    expect(fractionAtX(quarters, 100, 300, 299)).toBe(0.75);
-  });
-
-  it("is linear without onsets", () => {
-    expect(fractionAtX([], 100, 300, 200)).toBe(0.5);
-    expect(fractionAtX([], 100, 100, 200)).toBe(0);
   });
 });

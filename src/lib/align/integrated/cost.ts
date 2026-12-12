@@ -21,7 +21,6 @@ import { PCS, type SyncFeatures } from "./features";
 import { maximumFilter, uniformFilter } from "./signal";
 
 export const CUE_WEIGHTS = { harmony: 0.55, dynamics: 0.15, attack: 0.25, rest: 0.15, structure: 0.1 } as const;
-export type Cue = keyof typeof CUE_WEIGHTS;
 /** cost of a corridor cell outside the recording */
 export const OUTSIDE_COST = 2;
 
@@ -118,17 +117,6 @@ export function pairCost(s: ScoreCueSide, a: CueSide, i: number, j: number, useS
     den += W.structure;
   }
   return den > 0 ? num / den : 0.5;
-}
-
-/** Weight of the cues available for (i, j), as a fraction of all five (for evidence reporting). */
-export function evidenceWeight(s: ScoreCueSide, a: CueSide, i: number, j: number): number {
-  let den = 0;
-  if (s.harmonyValid[i]) den += W.harmony;
-  if (s.sounding[i] && s.variation[i] > 0.035 && a.variation[j] > 0.035) den += W.dynamics;
-  if (s.attack[i] > 0.12 || a.attack[j] > 0.12) den += W.attack;
-  if (s.confirmedRest[i]) den += W.rest;
-  if ((s.novelty[i] > 0.15 || a.novelty[j] > 0.15) && s.noveltyValid[i] && a.noveltyValid[j]) den += W.structure;
-  return den / (W.harmony + W.dynamics + W.attack + W.rest + W.structure);
 }
 
 /** Full n × m matrix (row-major, score rows) for the coarse search. */

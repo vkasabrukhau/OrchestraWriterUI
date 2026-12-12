@@ -46,11 +46,6 @@ export function sectionOf(display: DisplaySettings | null, id: string, fallback:
   return display?.sections?.[id] ?? fallback;
 }
 
-/** Colors per section from the display settings, so the roll matches Customize. */
-export function sectionColorsFor(display: DisplaySettings | null): Record<string, string> {
-  return { ...(display?.sectionColors ?? {}) };
-}
-
 export function buildRollIndex(infoMap: InfoMap, aligned: MeasureAlignment[], display: DisplaySettings | null): RollIndex {
   const toRec = (t: number) => (aligned.length ? scoreToRecordingTime(infoMap, aligned, t) : t);
   const notes: RollNote[] = [];

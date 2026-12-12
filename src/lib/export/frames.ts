@@ -130,12 +130,6 @@ export function captionDetail(measure: number, totalMeasures?: number): string {
   return totalMeasures && totalMeasures > 0 ? `bar ${n} of ${totalMeasures}` : `bar ${n}`;
 }
 
-export function captionText(title: string, measure: number, totalMeasures?: number): string {
-  const t = title.trim();
-  const detail = captionDetail(measure, totalMeasures);
-  return t ? `${t} · ${detail}` : detail;
-}
-
 /** Audio frames per AudioData chunk handed to the AAC encoder. */
 export const AUDIO_CHUNK_FRAMES = 1024;
 
@@ -169,14 +163,4 @@ export function framesProgress(done: number, total: number): number {
 export function audioProgress(done: number, total: number): number {
   const f = total > 0 ? Math.min(1, done / total) : 1;
   return PROGRESS_WEIGHTS.prepare + PROGRESS_WEIGHTS.frames + f * PROGRESS_WEIGHTS.audio;
-}
-
-/** Filesystem-safe base name for a download ("Symphony No. 5 / I" → "Symphony No. 5 - I"). */
-export function safeFilename(name: string, fallback = "orchestra-visualizer"): string {
-  const cleaned = name
-    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " - ")
-    .replace(/\s+/g, " ")
-    .replace(/^[\s.-]+|[\s.-]+$/g, "")
-    .slice(0, 120);
-  return cleaned || fallback;
 }

@@ -5,7 +5,6 @@
  * Postgres stores integers.
  */
 import type { ActivityItem, Director, Program, ProjectStage, ProjectSummary } from "./domain";
-import type { InfoMap } from "./info-map";
 import type { Job } from "./jobs";
 import type { DisplaySettings } from "./project-file";
 import type { SyncState } from "./sync";
@@ -140,9 +139,6 @@ export interface ProjectUrls {
   infoMap: string | null;
   expiresInSeconds: number;
 }
-
-/** Returned by GET /api/projects/:id/info-map-url consumers after fetching the JSON. */
-export type InfoMapDocument = InfoMap;
 
 /* ------------------------------------------------------------------ */
 /* Exports                                                             */

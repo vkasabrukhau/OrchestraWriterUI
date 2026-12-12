@@ -172,10 +172,6 @@ function clearTimers() {
   pendingKinds.clear();
 }
 
-export function hasPendingSave(kind?: SaveKind): boolean {
-  return kind ? pendingKinds.has(kind) : pendingKinds.size > 0;
-}
-
 function summaryOf(project: ProjectDto): ProjectSummary {
   const { scoreKey, audioFileId, audioKey, infoMapKey, audioPeaks, parseJobId, sync, display, ...summary } = project;
   void scoreKey;
