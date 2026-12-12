@@ -23,8 +23,7 @@ shared. Two things connect this repo to them:
 
 **Local development against AWS.** `npm run aws:env` writes `.env.aws`
 (gitignored) from AWS with your own `aws configure` credentials: the Aurora
-endpoint, the bucket, the state machine ARN and, if you may read SSM, the
-Google sign-in pair. Then `npm run db:ping:aws` and `npm run dev:aws`. Plain
+endpoint, the bucket and, if you may read SSM, the Google sign-in pair. Then `npm run db:ping:aws` and `npm run dev:aws`. Plain
 `npm run dev` still uses the docker compose stack. This repo is public: never
 commit `.env.aws` or paste its values into a tracked file.
 
@@ -53,26 +52,28 @@ The App Runner health check must be HTTP `/api/health` (the API lives under
 right path. The deploy workflow fails when App Runner rolls a deployment back,
 so a failed health check shows up as a red run.
 
-## Transcription pipeline (Step Functions + Lambda): parked
+## Transcription pipeline: removed from the code, AWS resources still exist
 
-`scripts/pipeline-init.sh` created a state machine and six Lambdas
-(`orchestra-writer-split|transcribe|merge|notate|finalize|fail`). They are no
-longer deployed from CI, and nothing here calls them: the routes are mounted
-only with `PIPELINE_ENABLED=1`, the model step is still a placeholder, and the
-whole pipeline had run twice (both tests, 2026-10-23). Idle Lambdas and a
-state machine cost nothing; the worker images in ECR cost cents.
+The audio-to-score pipeline (Step Functions + six Lambdas) was removed from
+this repo on 2026-12-11 (ADR 0043): it had no UI, ran a placeholder model and
+had only ever run twice, both tests. `scripts/pipeline-init.sh` created these
+resources and nothing deletes them automatically. They are idle and cost
+close to nothing, but they are dead weight in the account:
 
-The shape does not fit a real model either. MuScriptor decodes a recording
-in order (each chunk is conditioned on the previous one so instruments stay
-consistent), needs a GPU to run near real time, and can exceed Lambda's
-15-minute limit, so 30-second chunks fanned out to 20 Lambdas is the wrong
-split. When transcription ships, run one GPU job per recording (AWS Batch on
-spot GPU instances, or SageMaker asynchronous inference; both scale to zero),
-started by Step Functions or the API, and keep Lambda for small glue. The
-MuScriptor weights are CC BY-NC: non-commercial use only. To retire the old
-resources instead: delete the six functions, the state machine, the
-`orchestra-writer-worker` ECR repository and role, and unset
-`STATE_MACHINE_ARN` on the App Runner service.
+- Lambda functions `orchestra-writer-split|transcribe|merge|notate|finalize|fail`
+- the `orchestra-writer-transcription` state machine
+- the `orchestra-writer-worker` ECR repository
+- IAM roles `orchestra-writer-worker` and `orchestra-writer-pipeline`, and the
+  inline policy named `pipeline` on `orchestra-writer-github-deploy` and
+  `orchestra-writer-apprunner-task` (it lets them start executions and update
+  the Lambdas; neither role needs it any more)
+- `STATE_MACHINE_ARN` on the App Runner service, if it was ever set (the app no
+  longer reads it)
+- the database tables `app.transcription_jobs`, `app.sheets`,
+  `app.orchestral_sets`, `app.audio_file_instruments`, `app.instruments` and
+  the `orchestra_worker` role (see `src/server/db/sql/README.md`)
+
+Deleting them is a manual step for someone with admin access.
 
 ## Policy for a collaborator running locally
 

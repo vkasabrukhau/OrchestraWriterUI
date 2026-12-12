@@ -5,18 +5,12 @@ beforeAll(setupDatabase);
 afterAll(teardown);
 
 describe("public endpoints", () => {
-  it("answers health, db health, config and status without a session", async () => {
+  it("answers health, db health and config without a session", async () => {
     const anon = new Client();
     expect((await anon.get("/api/health")).body).toEqual({ ok: true });
     expect((await anon.get("/api/health/db")).body).toEqual({ ok: true });
     const config = await anon.get<{ googleEnabled: boolean }>("/api/config");
     expect(typeof config.body.googleEnabled).toBe("boolean");
-    const status = await anon.get<{ ok: boolean; database: { ok: boolean }; storage: { ok: boolean }; auth: { signedIn: boolean } }>(
-      "/api/status",
-    );
-    expect(status.body.database.ok).toBe(true);
-    expect(status.body.storage.ok).toBe(true);
-    expect(status.body.auth.signedIn).toBe(false);
   });
 
   it("answers unknown API paths with a JSON 404", async () => {
@@ -54,9 +48,6 @@ describe("protected routes", () => {
     ["PATCH", "/api/programs/1"],
     ["DELETE", "/api/programs/1"],
     ["GET", "/api/activity"],
-    ["GET", "/api/files"],
-    ["GET", "/api/transcriptions"],
-    ["GET", "/api/sheets/1/download-url"],
   ];
 
   it.each(routes)("%s %s is 401 without a session", async (method, path) => {

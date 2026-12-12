@@ -1,5 +1,5 @@
-// Plain S3 object reads and writes. Used by the transcription pipeline and the
-// parse-score job; API routes never move bytes themselves.
+// Plain S3 object reads and writes. Used by the parse-score job and the sample
+// project; API routes never move bytes themselves.
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { bucket } from "./keys";
 import { s3 } from "./s3Client";

@@ -38,27 +38,13 @@ to S3 with a presigned URL, then registers the key (see "Upload flow").
   seeds on boot. Until they have run, DB routes wait; while Postgres is
   unreachable they answer 503 and retry the connection every 5 s.
 
-## Health and status (no session)
+## Health (no session)
 
 | Method | Path | Returns |
 |---|---|---|
 | GET | `/api/health` | `{ ok: true }`; liveness, no DB. App Runner's health check. |
 | GET | `/api/health/db` | `{ ok: true }` or 503 `{ ok: false }` |
 | GET | `/api/config` | `{ googleEnabled: boolean }` |
-| GET | `/api/status` | self-checks, below |
-
-`GET /api/status`:
-
-```json
-{
-  "ok": true,
-  "server":   { "env": "production", "time": "2026-10-26T06:20:42.189Z", "baseUrl": "https://..." },
-  "database": { "ok": true, "latencyMs": 12, "instruments": 31, "detail": "PostgreSQL 17.9, 31 instruments seeded, host orchestra-db-1" },
-  "storage":  { "ok": true, "latencyMs": 80, "bucket": "orchestra-audio", "detail": "bucket orchestra-audio reachable in us-east-1" },
-  "pipeline": { "mode": "inline", "stateMachine": null },
-  "auth":     { "googleEnabled": false, "signedIn": true, "user": { "id": "1", "name": "Ada", "email": "ada@example.com" } }
-}
-```
 
 ## Auth (Better Auth, under `/api/auth`)
 
@@ -214,28 +200,6 @@ Job ids are numeric strings (`"42"`). Poll every 0.5–2 s until `succeeded` or 
 
 `ActivityDto`: `{ id, kind: "import" | "sync" | "export" | "edit" | "share", projectId, text, at }`.
 
-## Transcription pipeline (kept from the backend repo; not in the visualizer UI)
-
-Session required. Turns a recording into sheet music through AWS Step Functions
-in production, or the same steps in-process locally.
-
-| Method | Path | Body | Returns |
-|---|---|---|---|
-| GET | `/api/files` | | `{ files: File[] }`, newest first |
-| POST | `/api/files/upload-url` | `{ filename, contentType }` (`audio/*`, `video/*`, `application/octet-stream`) | `{ key, uploadUrl }` (key `users/<uid>/<uuid>-<name>`) |
-| POST | `/api/files` | `{ name, key, audioLengthSeconds }` | 201 `{ file }`; 403 if `key` is not under your prefix |
-| GET | `/api/files/:id/download-url` | | `{ url }` (15 min) |
-| DELETE | `/api/files/:id` | | 204 |
-| POST | `/api/transcriptions` | `{ audioFileId }` | 201 `{ job: Transcription }`, status `running` |
-| GET | `/api/transcriptions` | | `{ jobs: Transcription[] }`, newest first, at most 50 |
-| GET | `/api/transcriptions/:id` | | `{ job: Transcription }`, with `sheets` once `succeeded` |
-| GET | `/api/sheets/:id/download-url` | | `{ url }`, presigned MusicXML download (15 min) |
-
-`File`: `{ id: number, name, key, audioLengthSeconds, createdAt }`.
-`Transcription`: `{ id, audioFileId, audioName, status, chunkCount, setId, error, createdAt, startedAt, finishedAt, sheets?: { id, name, instrument }[] }`.
-(These two keep the backend's numeric ids.) The model is a placeholder until
-the model team replaces `src/server/pipeline/model.ts`.
-
 ## Trying it with curl
 
 ```bash
@@ -247,6 +211,5 @@ curl -s -b jar -H "Origin: $B" -H 'content-type: application/json' -X POST $B/ap
 ```
 
 `scripts/smoke-test.sh [base-url]` runs the whole flow (sign-up, project,
-score upload, parse job, display, delete, recordings, transcription, sign-out,
-account deletion). `npm run test:api` runs the integration tests in
+score upload, parse job, display, delete, sign-out, account deletion). `npm run test:api` runs the integration tests in
 `tests/api/` against `docker compose up -d`.

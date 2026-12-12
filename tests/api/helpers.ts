@@ -145,7 +145,7 @@ export const TINY_MUSICXML = `<?xml version="1.0" encoding="UTF-8"?>
 </score-partwise>
 `;
 
-/** Call from beforeAll: applies migrations + seeds (same code the server runs on boot). */
+/** Call from beforeAll: applies migrations (same code the server runs on boot). */
 export async function setupDatabase(): Promise<void> {
   await prepareDatabase();
   if (databaseStatus() !== "ready") {

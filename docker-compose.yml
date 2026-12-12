@@ -2,7 +2,7 @@
 # Postgres 17 (same major as Aurora) + S3Mock (local S3) + optionally the app image.
 #
 #   docker compose up -d                      Postgres + S3Mock only. Then `npm run dev` on your machine;
-#                                             migrations and seeds run on boot (src/instrumentation.ts).
+#                                             migrations run on boot (src/instrumentation.ts).
 #   docker compose --profile app up --build   ...plus the production image (Dockerfile: Next.js standalone),
 #                                             on http://localhost:3000, started the way App Runner starts it.
 #   docker compose --profile app down -v      stop everything and wipe local data.
@@ -67,7 +67,7 @@ services:
       retries: 20
 
   # The production image, byte for byte what App Runner runs: Next.js standalone
-  # server.js; migrations and seeds run from instrumentation on start.
+  # server.js; migrations run from instrumentation on start.
   app:
     profiles: ["app"]
     build: .

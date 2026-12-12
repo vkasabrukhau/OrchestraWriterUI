@@ -1,8 +1,8 @@
 // The Hono app behind every /api/* request. Next.js mounts it in
 // src/app/api/[[...route]]/route.ts; tests drive it directly with app.request().
 //
-// Order: logging (dev) -> optional CORS -> body limit -> DB-free routes
-// (health, config, status) -> database gate -> Better Auth -> resource routes.
+// Order: optional CORS -> CSRF -> body limit -> DB-free routes (health,
+// config) -> database gate -> Better Auth -> resource routes.
 // One error handler (routes/errors.ts) answers for all of them.
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -15,13 +15,10 @@ import { ensureDatabase } from "./db/readiness";
 import { activityRoutes } from "./routes/activity";
 import { errorBody, handleError, handleNotFound } from "./routes/errors";
 import { exportsRoutes } from "./routes/exports";
-import { filesRoutes } from "./routes/files";
 import { jobsRoutes } from "./routes/jobs";
 import { meRoutes } from "./routes/me";
 import { programsRoutes } from "./routes/programs";
 import { projectsRoutes } from "./routes/projects";
-import { statusRoutes } from "./routes/status";
-import { sheetsRoutes, transcriptionsRoutes } from "./routes/transcriptions";
 import { uploadsRoutes } from "./routes/uploads";
 
 /** JSON bodies only (files go straight to S3). Sync state for a long piece is the largest. */
@@ -29,8 +26,6 @@ const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
 export function createApp() {
   const app = new Hono().basePath("/api");
-
-  // Request logging: Next.js already prints one line per request in dev.
 
   // A frontend on another origin needs CORS with credentials so the session
   // cookie travels. The Next.js app itself is same-origin and needs none of this.
@@ -65,8 +60,6 @@ export function createApp() {
   });
   // What the frontend needs to know before anyone is signed in.
   app.get("/config", (c) => c.json({ googleEnabled: Boolean(env.auth.google.clientId && env.auth.google.clientSecret) }));
-  // Self-checks; reports a database outage instead of failing on it.
-  app.route("/status", statusRoutes);
 
   // Everything below needs Postgres: wait for boot migrations, 503 while unreachable.
   app.use("*", async (_c, next) => {
@@ -84,11 +77,6 @@ export function createApp() {
   app.route("/programs", programsRoutes);
   app.route("/activity", activityRoutes);
   app.route("/jobs", jobsRoutes);
-  if (env.pipeline.enabled) {
-    app.route("/files", filesRoutes);
-    app.route("/transcriptions", transcriptionsRoutes);
-    app.route("/sheets", sheetsRoutes);
-  }
 
   app.notFound(handleNotFound);
   app.onError(handleError);

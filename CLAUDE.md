@@ -59,7 +59,7 @@ unit:   npm test                    # vitest: src/**/*.test.ts(x), tests/unit
 api:    npm run test:api            # tests/api against docker compose
 e2e:    npm run test:e2e            # Playwright (Chromium) against the dev server
 build:  npm run build
-db:     npm run db:migrate | db:seed | db:ping
+db:     npm run db:migrate | db:ping
 ```
 
 Source layout: `src/app` routes in `(auth)`, `(app)`, `(workflow)` groups plus

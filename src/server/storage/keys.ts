@@ -10,8 +10,6 @@
 //   users/<uid>/projects/<pid>/exports/<uuid>-<name>    MP4 / .ovproj exports
 //   users/<uid>/projects/<pid>/info-map-<jobId>.json    written by the parse-score job
 //   users/<uid>/imports/<uuid>-<name>                   .ovproj files being opened
-//   users/<uid>/<uuid>-<name>                           /api/files recordings (transcription)
-//   users/<uid>/jobs/<jobId>/...                        transcription pipeline output
 import { randomUUID } from "node:crypto";
 import {
   DeleteObjectCommand,
@@ -67,18 +65,9 @@ export function newImportKey(userId: number, filename: string): string {
   return `${userPrefix(userId)}imports/${randomUUID()}-${safeFilename(filename, "project")}`;
 }
 
-/** Key for /api/files recordings: users/<userId>/<uuid>-<safe-filename>. */
-export function newAudioKey(userId: number, filename: string): string {
-  return `${userPrefix(userId)}${randomUUID()}-${safeFilename(filename, "audio")}`;
-}
-
 /** Where the parse-score job writes the information map. One per job, so a superseded job never overwrites a newer one. */
 export function infoMapKey(userId: number, projectId: number, jobId: number): string {
   return `${projectPrefix(userId, projectId)}info-map-${jobId}.json`;
-}
-
-export function keyBelongsTo(key: string, userId: number): boolean {
-  return key.startsWith(userPrefix(userId)) && !key.includes("..");
 }
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";

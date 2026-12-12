@@ -41,7 +41,6 @@ jobs:
         ports: ["9090:9090"]
     env:
       NODE_ENV: test
-      PIPELINE_ENABLED: "1"
       DB_HOST: localhost
       DB_PORT: "5433"
       DB_NAME: orchestra
@@ -63,7 +62,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run db:migrate && npm run db:seed
+      - run: npm run db:migrate
       - run: npm run test:api
 
   e2e:
@@ -114,7 +113,7 @@ jobs:
       # Migrate before the server starts. Better Auth checks its tables the
       # moment the auth module loads and caches a failed check until restart,
       # so on this empty database the boot-time migrations come too late.
-      - run: npm run db:migrate && npm run db:seed
+      - run: npm run db:migrate
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()

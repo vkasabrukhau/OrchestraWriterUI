@@ -105,8 +105,3 @@ jobs:
           URL=$(aws apprunner describe-service --service-arn "$ARN" --query Service.ServiceUrl --output text)
           echo "url=https://$URL" >> "$GITHUB_OUTPUT"
           echo "Deployed: https://$URL"
-
-  # The Lambda pipeline (Dockerfile.worker, scripts/pipeline-init.sh) is no
-  # longer built here: it has no UI, still runs a placeholder model, and its
-  # Dockerfile expects the old repo's server/ layout. The six functions keep
-  # the image they last had. See infra/README.md, "Transcription pipeline".

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # The production image: the Next.js standalone server, with the Hono API inside it.
 # What App Runner runs, and what `docker compose --profile app up --build` runs locally.
-# On start, src/instrumentation.ts applies migrations + seeds from src/server/db/sql.
+# On start, src/instrumentation.ts applies migrations from src/server/db/sql.
 #
 # Only the files the build needs are copied (no .dockerignore required): never the
 # host's node_modules (wrong platform), .next, or .env files (secrets stay out of layers).

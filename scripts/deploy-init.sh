@@ -290,7 +290,7 @@ cat <<JSON
         "DB_NAME": "$DB_NAME",
         "DB_USER": "$DB_USER",
         "S3_AUDIO_BUCKET": "$S3_AUDIO_BUCKET",
-        "BETTER_AUTH_URL": "$1"$PIPELINE_ENV
+        "BETTER_AUTH_URL": "$1"
       },
       "RuntimeEnvironmentSecrets": { $SECRETS_JSON }
     }
@@ -300,13 +300,6 @@ cat <<JSON
 }
 JSON
 }
-# If scripts/pipeline-init.sh created the state machine, the API runs jobs on it;
-# otherwise the API runs the pipeline in-process (PIPELINE_MODE defaults to inline).
-SM_ARN=$(aws stepfunctions list-state-machines --query "stateMachines[?name=='$APP_NAME-transcription'].stateMachineArn" --output text 2>/dev/null || true)
-PIPELINE_ENV=""
-[ -n "$SM_ARN" ] && PIPELINE_ENV=",
-        \"STATE_MACHINE_ARN\": \"$SM_ARN\""
-echo "pipeline: ${SM_ARN:-inline (no state machine yet)}"
 # 1 vCPU / 2 GB: one instance serves the API, the Next.js pages and the parse-score
 # job (scores up to 50 MB are read and parsed in-process), so 0.25 vCPU / 0.5 GB
 # stalled every request during a parse and left no memory headroom.
