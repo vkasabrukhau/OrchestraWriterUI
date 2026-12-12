@@ -2,23 +2,31 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { CircleHelp, X } from "lucide-react";
 import { create } from "zustand";
 import type { TourPage } from "@/shared/api";
 import { usePreferences } from "@/lib/store/preferences";
 import { cx } from "@/lib/utils/format";
 import { Button } from "@/components/ui/Button";
 import { Kbd } from "@/components/ui/Kbd";
+import { Tooltip } from "@/components/ui/Tooltip";
 import type { TourStep } from "./steps";
 import { MarkerGlyph } from "@/components/sync/markers/MarkerIcon";
 
 /**
- * The spotlight walkthrough (ADR 0048): the page dims, one feature stays lit
- * in a cut-out, and a small box beside it names it in a sentence or two.
+ * The spotlight walkthrough (ADR 0048): the page fades toward paper, one
+ * feature keeps its ink inside a cut-out, and a small box beside it names it
+ * in a sentence or two.
  * Back / Next / Skip, or ← → Enter Esc. The lit feature can be used while it
  * runs; the rest of the page can't be clicked. Spots appear in place (a short
  * fade), never sliding from the last one. It starts by itself on a user's first visit to the page
  * (remembered on the profile, `preferences.toursDone`) and again from the
  * ? button in the corner.
+ *
+ * Its look follows the "Paper and ink" design language: the veil is the
+ * page's own paper, never a dark scrim; the ring and the tags use the one
+ * functional blue for "look here" (`--mark`, or the accent where a theme
+ * has no `--mark`); the box is a borderless sheet with one primary action.
  */
 export const useTour = create<{ page: TourPage | null; start: (page: TourPage) => void; stop: () => void }>((set) => ({
   page: null,
@@ -30,6 +38,11 @@ const PAD = 6;
 const GAP = 12;
 const CARD_W = 300;
 const MARGIN = 12;
+
+/** What is not lit is washed toward the page's paper. A token mix, so it follows the theme. */
+const VEIL = "color-mix(in srgb, var(--paper) 74%, transparent)";
+/** "Look here": the ring around the lit feature and the tags on it. */
+const MARK = "var(--mark, var(--brass))";
 
 interface Rect {
   x: number;
@@ -72,7 +85,10 @@ const same = (a: Rect | null, b: Rect | null) => a === b || (!!a && !!b && Math.
 
 type Side = "right" | "left" | "bottom" | "top";
 
-/** Where the box goes: the side with the most room that fits it, then kept on screen. */
+/**
+ * Where the box goes: the side with the most room that fits it, then kept on
+ * screen. It sits a hair from the ring, which is what ties the two together.
+ */
 function place(target: Rect, card: { w: number; h: number }) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
@@ -96,9 +112,7 @@ function place(target: Rect, card: { w: number; h: number }) {
   else [x, y] = [target.x + target.w - card.w - GAP, target.y + target.h - card.h - GAP];
   x = Math.max(MARGIN, Math.min(vw - card.w - MARGIN, x));
   y = Math.max(MARGIN, Math.min(vh - card.h - MARGIN, y));
-  // the arrow points at the target's middle, along the box's facing edge
-  const arrow = side === "right" || side === "left" ? Math.max(14, Math.min(card.h - 14, cy - y)) : Math.max(14, Math.min(card.w - 14, cx - x));
-  return { x, y, side, arrow };
+  return { x, y };
 }
 
 export function Tour({ page, steps, ready = true, onStart, onEnd }: { page: TourPage; steps: TourStep[]; ready?: boolean; onStart?: () => void; onEnd?: () => void }) {
@@ -223,8 +237,9 @@ function TourOverlay({ page, steps, onStart, onEnd }: { page: TourPage; steps: T
 
   if (!step) return null;
   const pos = rect && ready ? place(rect, card) : null;
-  // each spot appears where it is, no sliding: the ring, box and tags fade in
-  const appear = reduced ? "" : "motion-safe:animate-[fade-in_180ms_ease-out_both]";
+  // each spot appears where it is, no sliding: the ring and tags fade in, the box pops in
+  const appear = reduced ? "" : "fade-in";
+  const popIn = reduced ? "" : "pop-in";
   const vw = typeof window === "undefined" ? 0 : window.innerWidth;
   const vh = typeof window === "undefined" ? 0 : window.innerHeight;
   const last = index === steps.length - 1;
@@ -242,25 +257,34 @@ function TourOverlay({ page, steps, onStart, onEnd }: { page: TourPage; steps: T
           ].map((b, i) => (
             <div key={i} className="pointer-events-auto absolute" style={b} onPointerDown={(e) => e.preventDefault()} />
           ))}
-          <div aria-hidden className="pointer-events-none absolute rounded-[10px]" style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h, boxShadow: "0 0 0 200vmax rgba(10, 12, 16, 0.62)" }} />
-          {ready && <div key={`ring-${index}`} aria-hidden className={cx("pointer-events-none absolute rounded-[10px] ring-2 ring-brass", appear)} style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }} />}
+          <div aria-hidden className="pointer-events-none absolute rounded-[10px]" style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h, boxShadow: `0 0 0 200vmax ${VEIL}` }} />
+          {ready && (
+            <div
+              key={`ring-${index}`}
+              aria-hidden
+              className={cx("pointer-events-none absolute rounded-[10px]", appear)}
+              style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h, boxShadow: `0 0 0 1.5px ${MARK}, var(--shadow-lg)` }}
+            />
+          )}
         </>
       ) : (
-        <div aria-hidden className="pointer-events-auto absolute inset-0 bg-[rgba(10,12,16,0.62)]" onPointerDown={(e) => e.preventDefault()} />
+        <div aria-hidden className="pointer-events-auto absolute inset-0" style={{ background: VEIL }} onPointerDown={(e) => e.preventDefault()} />
       )}
       {ready &&
         callouts.map((c) =>
           c.kind === "marker" ? (
             <div key={`${index}-${c.label}`} aria-hidden className={cx("pointer-events-none absolute flex items-start gap-1.5", appear)} style={{ left: c.x - 8, top: c.y + 2 }}>
               <MarkerGlyph state="pending" size={16} />
-              <span className="mt-0.5 rounded-full bg-brass px-2 py-0.5 text-[11px] font-semibold text-paper shadow">{c.label}</span>
+              <span className="mt-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium text-paper shadow-sm" style={{ background: MARK }}>
+                {c.label}
+              </span>
             </div>
           ) : (
             <span
               key={`${index}-${c.label}`}
               aria-hidden
-              className={cx("pointer-events-none absolute rounded-full bg-brass px-2 py-0.5 text-[11px] font-semibold text-paper shadow", appear)}
-              style={{ left: c.x + 6, top: c.y + 8 }}
+              className={cx("pointer-events-none absolute rounded-full px-2 py-0.5 text-[11px] font-medium text-paper shadow-sm", appear)}
+              style={{ left: c.x + 6, top: c.y + 8, background: MARK }}
             >
               ← {c.label}
             </span>
@@ -273,31 +297,26 @@ function TourOverlay({ page, steps, onStart, onEnd }: { page: TourPage; steps: T
         aria-labelledby="tour-title"
         aria-describedby="tour-text"
         key={`card-${index}`}
-        className={cx("card pointer-events-auto absolute w-[300px] p-4 shadow-xl", appear, !pos && "invisible")}
+        className={cx("pointer-events-auto absolute w-[300px] rounded-[var(--radius-lg)] bg-paper-2 p-4 shadow-[var(--shadow-lg)]", popIn, !pos && "invisible")}
         style={pos ? { left: pos.x, top: pos.y } : { left: 0, top: 0 }}
       >
-        {pos && pos.side !== "inside" && (
-          <span
-            aria-hidden
-            className="absolute h-3 w-3 rotate-45 border-line bg-[inherit]"
-            style={
-              pos.side === "right"
-                ? { left: -6, top: pos.arrow - 6, borderLeftWidth: 1, borderBottomWidth: 1 }
-                : pos.side === "left"
-                  ? { right: -6, top: pos.arrow - 6, borderRightWidth: 1, borderTopWidth: 1 }
-                  : pos.side === "bottom"
-                    ? { top: -6, left: pos.arrow - 6, borderLeftWidth: 1, borderTopWidth: 1 }
-                    : { bottom: -6, left: pos.arrow - 6, borderRightWidth: 1, borderBottomWidth: 1 }
-            }
-          />
-        )}
-        <p className="tnum text-[11px] font-medium text-ink-3">
-          {index + 1} of {steps.length}
-        </p>
-        <h2 id="tour-title" className="mt-1 font-serif text-[17px] leading-snug text-ink">
-          {step.title}
-        </h2>
-        <p id="tour-text" className="mt-1.5 text-[13px] leading-relaxed text-ink-2">
+        <div className="flex items-start gap-2">
+          <h2 id="tour-title" className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-ink">
+            {step.title}
+          </h2>
+          {!last && (
+            <button
+              type="button"
+              onClick={finish}
+              aria-label="Skip walkthrough"
+              title="Skip walkthrough"
+              className="press focus-round -mr-1.5 -mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full text-ink-3 transition-colors hover:bg-paper-3 hover:text-ink"
+            >
+              <X size={14} aria-hidden />
+            </button>
+          )}
+        </div>
+        <p id="tour-text" className="mt-1 text-[13px] leading-relaxed text-ink-2">
           {step.text}
           {step.keys && (
             <span className="ml-1.5 inline-flex gap-1 align-middle">
@@ -308,11 +327,9 @@ function TourOverlay({ page, steps, onStart, onEnd }: { page: TourPage; steps: T
           )}
         </p>
         <div className="mt-4 flex items-center gap-2">
-          {!last && (
-            <button type="button" onClick={finish} className="text-[12px] text-ink-3 hover:text-ink hover:underline">
-              Skip walkthrough
-            </button>
-          )}
+          <p className="tnum whitespace-nowrap text-[11px] text-ink-3">
+            {index + 1} of {steps.length}
+          </p>
           <span className="ml-auto" />
           {index > 0 && (
             <Button size="sm" variant="ghost" onClick={() => go(index - 1)}>
@@ -332,18 +349,19 @@ function TourOverlay({ page, steps, onStart, onEnd }: { page: TourPage; steps: T
 /** The ? in the corner: replays this page's walkthrough. */
 export function HelpButton({ page, className }: { page: TourPage; className?: string }) {
   return (
-    <button
-      type="button"
-      data-tour="help"
-      onClick={() => useTour.getState().start(page)}
-      aria-label="Replay the walkthrough"
-      title="Replay the walkthrough"
-      className={cx(
-        "fixed bottom-4 right-4 z-40 grid h-9 w-9 place-items-center rounded-full border border-line-strong bg-paper font-serif text-[17px] font-semibold text-ink-2 shadow-md hover:bg-paper-3 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass",
-        className,
-      )}
-    >
-      ?
-    </button>
+    <Tooltip label="Replay the walkthrough" side="left">
+      <button
+        type="button"
+        data-tour="help"
+        onClick={() => useTour.getState().start(page)}
+        aria-label="Replay the walkthrough"
+        className={cx(
+          "press focus-round fixed bottom-4 right-4 z-40 grid h-9 w-9 place-items-center rounded-full bg-paper-2 text-ink-3 shadow-md transition-colors hover:text-ink",
+          className,
+        )}
+      >
+        <CircleHelp size={18} aria-hidden />
+      </button>
+    </Tooltip>
   );
 }

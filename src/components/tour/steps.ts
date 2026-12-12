@@ -99,7 +99,7 @@ export const CUSTOMIZE_TOUR: TourStep[] = [
   { id: "parts", target: "#editor-parts", title: "Who’s on stage", text: "Show or hide parts, group them, and set where they sit.", prepare: showSection("parts") },
   { id: "colors", target: "#editor-colors", title: "Colors", text: "Pick each group’s colors. They can also change with pitch or dynamics.", prepare: showSection("colors") },
   { id: "look", target: "#editor-look", title: "The look", text: "Glow size, labels and movement for the whole piece.", prepare: showSection("look") },
-  { id: "effects", target: "#editor-effects", title: "Effects", text: "Rings, spotlights and trails around the glows. They never change a glow’s brightness.", prepare: showSection("effects") },
+  { id: "effects", target: "#editor-effects", title: "Effects", text: "Rings, spotlights and trails around the glows. They never change the glows themselves.", prepare: showSection("effects") },
   { id: "text", target: "#editor-text", title: "Text on screen", text: "Caption, keys and notes for the video. Turn off what you don’t need.", prepare: showSection("text") },
   {
     id: "transforms",
