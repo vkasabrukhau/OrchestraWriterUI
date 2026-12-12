@@ -8,7 +8,9 @@ inside this Next.js app: `src/server/` is mounted at `/api` by
 2026-12-12): the browser app, the App Runner service with the API inside it,
 Aurora, S3, the supporting AWS services and the deploy path. Its second page,
 "Database schema", is still the original backend schema and does not show the
-visualizer tables (`app.projects` and the rest).
+visualizer tables (`app.projects` and the rest). The same content split into
+eight 16:9 slides (one draw.io page and one PNG each) is in
+`../presentation/`.
 
 ## Layout
 
