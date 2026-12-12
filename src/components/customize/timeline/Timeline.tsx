@@ -179,7 +179,8 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
   // T, from the editor's shortcuts
   useEditorRequest("addTransform", () => (range ? addClip(range.start, range.end, range.layer) : addAtPlayhead()));
 
-  // drag across a track, the ruler or the pitch map: after a few px it marks a bar range; a click does `onClick`
+  // drag across a track, the ruler or the pitch map: after a few px it marks a bar range;
+  // a click moves the playhead to the clicked time, then does the row's `onClick` (select it)
   const rangeDrag = (e: ReactPointerEvent, onClick?: () => void, layer?: string) => {
     if (e.button !== 0) return;
     const sx = e.clientX;
@@ -200,9 +201,10 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
       target.removeEventListener("pointermove", move);
       target.removeEventListener("pointerup", up);
       target.removeEventListener("pointercancel", up);
-      if (!dragging && onClick) {
+      if (!dragging) {
         ui().setRange(null);
-        onClick();
+        seekScoreTime(Math.max(0, Math.min(infoMap.duration, t0)));
+        onClick?.();
       }
     };
     target.addEventListener("pointermove", move);
@@ -232,7 +234,7 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
         }
         className="h-6"
       >
-        <Ruler infoMap={infoMap} view={view} width={width} onPointerDown={(e) => rangeDrag(e, () => seekScoreTime(tOf(e.clientX)))} />
+        <Ruler infoMap={infoMap} view={view} width={width} onPointerDown={(e) => rangeDrag(e)} />
       </TrackRow>
 
       {/* effects, above the layers (ADR 0033, 0039) */}
@@ -262,7 +264,7 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
                   <div
                     className={cx("relative min-w-0 flex-1 cursor-crosshair", off && "bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--line)_6px_7px)]")}
                     onPointerDown={(e) => rangeDrag(e, () => selectLayer(layer.id), layer.id)}
-                    title="Click to select the layer; drag across bars to mark a passage on it"
+                    title="Click to go there and select the layer; drag across bars to mark a passage on it"
                   />
                 </div>
               );
@@ -306,7 +308,7 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
 
       {/* the whole piece: selecting it edits everything (Display) */}
       <TrackRow label={<span className="truncate font-medium text-ink-2">Whole piece</span>} className="h-7">
-        <div className="absolute inset-0 cursor-crosshair" onPointerDown={(e) => rangeDrag(e, selectWhole)} title="Click to edit the whole piece; drag across bars to mark a passage">
+        <div className="absolute inset-0 cursor-crosshair" onPointerDown={(e) => rangeDrag(e, selectWhole)} title="Click to go there and edit the whole piece; drag across bars to mark a passage">
           <span
             className={cx(
               "pointer-events-none absolute inset-x-0.5 inset-y-1 flex items-center rounded-[var(--radius-xs)] border px-2 text-[10.5px] font-medium",
@@ -326,7 +328,7 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
       {/* pitch map */}
       <div className="flex min-h-[40px] flex-1 border-b border-line">
         <div className="flex w-[var(--tl-label)] shrink-0 items-start border-r border-line px-2 py-1 text-ink-3">Pitch</div>
-        <div ref={plotRef} className="relative min-w-0 flex-1 cursor-crosshair overflow-hidden" onPointerDown={(e) => rangeDrag(e)} title="Drag across bars to mark a passage for a transform">
+        <div ref={plotRef} className="relative min-w-0 flex-1 cursor-crosshair overflow-hidden" onPointerDown={(e) => rangeDrag(e)} title="Click to go there; drag across bars to mark a passage for a transform">
           <PitchMap infoMap={infoMap} display={display} view={view} />
         </div>
       </div>
