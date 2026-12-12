@@ -81,6 +81,45 @@ test("draws an effect clip, picks its parts and look, and saves it", async ({ pa
     await page.keyboard.press("Delete");
     await expect(option).toHaveCount(0);
   });
+
+  await test.step("with the track focused, Cmd/Ctrl+D duplicates and Cmd/Ctrl+Z undoes each step", async () => {
+    // the app's modifier follows the platform it reports (Playwright's Desktop Chrome reports Windows)
+    const mod = (await page.evaluate(() => /mac/i.test((navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? navigator.platform)))
+      ? "Meta"
+      : "Control";
+    const options = page.getByRole("listbox", { name: /Effect clips/ }).getByRole("option");
+    await page.keyboard.press(`${mod}+z`); // undo the Delete
+    await expect(options).toHaveCount(1);
+    await options.first().click();
+    for (let i = 0; i < 3; i++) await page.keyboard.press(`${mod}+d`);
+    await expect(options).toHaveCount(4);
+    for (let i = 0; i < 3; i++) await page.keyboard.press(`${mod}+z`);
+    await expect(options).toHaveCount(1);
+    await expect(options.first()).toHaveAccessibleName(/Opening glow/);
+  });
+
+  await test.step("a click on empty track space adds nothing; a short drag adds a one-bar clip", async () => {
+    const track = page.getByRole("listbox", { name: /Effect clips/ });
+    const options = track.getByRole("option");
+    const box = (await track.boundingBox())!;
+    const x = box.x + box.width - 40;
+    const y = box.y + box.height - 3;
+    await page.mouse.click(x, y);
+    await expect(options).toHaveCount(1);
+    await page.mouse.move(x - 20, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 12, y, { steps: 2 });
+    await page.mouse.up();
+    await expect(options).toHaveCount(2);
+    // not a sliver: the saved clip spans a whole bar
+    await expect
+      .poll(async () => {
+        const clips = (await (await page.request.get(`/api/projects/${project.id}`)).json()).project.display?.effectClips ?? [];
+        const c = clips[1];
+        return c ? { bars: c.end.bar - c.start.bar, beat: c.end.beat === c.start.beat } : null;
+      }, { timeout: 10_000 })
+      .toEqual({ bars: 1, beat: true });
+  });
 });
 
 /** Finding an effect (ADR 0037): quick insert with E, and dragging a card from the library onto the track. */

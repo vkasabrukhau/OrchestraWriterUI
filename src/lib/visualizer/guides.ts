@@ -1,4 +1,4 @@
-import { CONDUCTOR } from "./seating";
+import { ARC_RADIUS, CONDUCTOR } from "./seating";
 
 /**
  * Stage guides drawn over the glow: the seating-plan arcs, the conductor's
@@ -93,7 +93,8 @@ export function drawGuides(ctx: GuideCtx, o: DrawGuidesOptions) {
     ctx.strokeStyle = o.palette.line;
     ctx.globalAlpha = SEATING_ARC_ALPHA;
     ctx.lineWidth = 1;
-    for (const r of [0.3, 0.46, 0.58, 0.72]) {
+    // the default plan's rings, so a seated part sits on its arc
+    for (const r of [ARC_RADIUS.Strings, ARC_RADIUS.Woodwinds, ARC_RADIUS.Brass, ARC_RADIUS.Percussion]) {
       ctx.beginPath();
       ctx.ellipse(cx, cy, r * w, r * w * (16 / 9) * 0.78, 0, Math.PI * 1.08, Math.PI * 1.92);
       ctx.stroke();

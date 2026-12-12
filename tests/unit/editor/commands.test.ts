@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildCommands, clampPosition, formatShortcut, matchesShortcut, type CommandContext } from "@/lib/editor/commands";
+import { STAGE_SAFE } from "@/lib/visualizer/seating";
 
 function ctx(over: Partial<CommandContext> = {}): CommandContext {
   const act = new Proxy({}, { get: (t: Record<string, unknown>, k: string) => (t[k] ??= vi.fn()) }) as CommandContext["act"];
@@ -112,8 +113,9 @@ describe("buildCommands", () => {
 });
 
 describe("clampPosition", () => {
-  it("keeps parts on the stage like a drag does", () => {
-    expect(clampPosition({ x: -1, y: 2 })).toEqual({ x: 0.03, y: 0.9 });
+  it("keeps parts in the stage's safe area like a drag does", () => {
+    expect(clampPosition({ x: -1, y: 2 })).toEqual({ x: STAGE_SAFE.left, y: STAGE_SAFE.bottom });
+    expect(clampPosition({ x: 2, y: -1 })).toEqual({ x: STAGE_SAFE.right, y: STAGE_SAFE.top });
     expect(clampPosition({ x: 0.5, y: 0.5 })).toEqual({ x: 0.5, y: 0.5 });
   });
 });

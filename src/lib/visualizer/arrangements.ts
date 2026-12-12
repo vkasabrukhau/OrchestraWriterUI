@@ -2,13 +2,14 @@ import type { Instrument } from "@/shared/info-map";
 import type { PartPosition } from "@/shared/project-file";
 import type { ArrangementPresetId } from "@/shared/arrangement";
 import { SECTION_ORDER, type Section } from "@/shared/sections";
-import { defaultPositions, polarToStage } from "./seating";
+import { defaultPositions, fitToStage, polarToStage } from "./seating";
 
 /**
  * Seating templates for Customize's Arrangement step (ADR 0027). Each one
  * places the score's real parts; nothing is invented or dropped. Positions
  * are on the 0–1 stage with the conductor at bottom center, like
- * `defaultPositions` (which is the "symphony" template).
+ * `defaultPositions` (which is the "symphony" template), and always end up
+ * inside STAGE_SAFE.
  */
 
 type Sections = Record<string, Section> | undefined;
@@ -115,7 +116,8 @@ export function arrangementPositions(
   original: Seats,
 ): Seats {
   if (preset === "original") return { ...original };
-  return { ...original, ...TEMPLATES[preset](instruments, sections) };
+  // each template is drawn on the conductor's arcs, then fitted into STAGE_SAFE as a whole
+  return { ...original, ...fitToStage(TEMPLATES[preset](instruments, sections)) };
 }
 
 /** A suggested preset from the sections present and the number of parts. */

@@ -11,6 +11,7 @@ import { useEditor, usePartActivity } from "@/lib/store/editor";
 import { useCustomizeUi } from "@/lib/store/customize-ui";
 import { PARTS_SEARCH_THRESHOLD, partsListModel } from "@/lib/editor/parts-list";
 import { cx } from "@/lib/utils/format";
+import { nextFreeName } from "@/lib/utils/names";
 import { Dyn } from "@/components/music/Dyn";
 import { FieldBox, bareInput } from "@/components/editor/parts";
 import { toast } from "@/components/ui/toast";
@@ -48,7 +49,7 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
     if (!ids.length) return;
     const { groups, groupOf } = groupsOf(infoMap, display);
     const from = [...new Set(ids.map((id) => groups.find((g) => g.id === groupOf[id])?.name).filter(Boolean))];
-    const name = (naming ?? "").trim() || `Group ${groups.filter((g) => !g.section).length + 1}`;
+    const name = (naming ?? "").trim() || nextFreeName("Group", groups.map((g) => g.name));
     const id = useProject.getState().createGroup(name, ids);
     if (!id) return;
     const names = ids.map((x) => infoMap.instruments.find((i) => i.id === x)?.name).filter(Boolean);
