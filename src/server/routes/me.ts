@@ -27,6 +27,7 @@ const PREFERENCE_KEYS = [
   "recentEffects",
   "palettes",
   "activePalette",
+  "markerGuideDone",
 ] as const satisfies ReadonlyArray<keyof Preferences>;
 
 function parsePreferences(value: unknown): Partial<Preferences> {
@@ -56,6 +57,7 @@ function parsePreferences(value: unknown): Partial<Preferences> {
     }
   }
   if (value.activePalette !== undefined) out.activePalette = optStr(value.activePalette, "preferences.activePalette", { min: 1, max: 120 })!;
+  if (value.markerGuideDone !== undefined) out.markerGuideDone = bool(value.markerGuideDone, "preferences.markerGuideDone");
   return out;
 }
 

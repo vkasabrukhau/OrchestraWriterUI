@@ -28,6 +28,7 @@ interface PreferencesState extends Preferences {
   addPalette: (name: string, colors: string[]) => string | null;
   updatePalette: (id: string, patch: Partial<Omit<Palette, "id">>) => void;
   removePalette: (id: string) => void;
+  setMarkerGuideDone: (v: boolean) => void;
   /** seed from GET /api/me; ignored while a local change is still being saved */
   hydrateFrom: (prefs: Partial<Preferences> | null | undefined) => void;
   /** back to defaults, stop persisting (sign-out) */
@@ -45,6 +46,7 @@ export function pickPreferences(s: Preferences): Preferences {
     recentEffects: s.recentEffects,
     palettes: s.palettes,
     activePalette: s.activePalette,
+    markerGuideDone: s.markerGuideDone,
   };
 }
 
@@ -60,6 +62,7 @@ function sanitize(prefs: Partial<Preferences> | null | undefined): Preferences {
     recentEffects: Array.isArray(p.recentEffects) ? cleanRecentEffects(p.recentEffects) : DEFAULT_PREFERENCES.recentEffects,
     palettes: readPalettes(p.palettes ?? []),
     activePalette: typeof p.activePalette === "string" && p.activePalette ? p.activePalette : DEFAULT_PREFERENCES.activePalette,
+    markerGuideDone: typeof p.markerGuideDone === "boolean" ? p.markerGuideDone : DEFAULT_PREFERENCES.markerGuideDone,
   };
 }
 
@@ -137,6 +140,7 @@ export const usePreferences = create<PreferencesState>((set, get) => {
       const s = get();
       update({ palettes: s.palettes.filter((p) => p.id !== id), activePalette: s.activePalette === id ? DEFAULT_PALETTE_ID : s.activePalette });
     },
+    setMarkerGuideDone: (markerGuideDone) => update({ markerGuideDone }),
     hydrateFrom: (prefs) => {
       // A local edit is still on its way to the server: don't let an older
       // profile response roll it back.

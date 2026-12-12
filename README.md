@@ -50,9 +50,9 @@ npm run dev               # http://localhost:3000 (database migrations run on bo
 
 1. Sign up with any email and a password of 8 or more characters.
 2. Your library starts with **Sample · Tchaikovsky 6 (Hallé)**: the first
-   movement's score, the Hallé recording and a finished sync (no markers),
-   ready at Customize. It is the shared baseline for manual testing, created
-   once per user the first time the library loads (deleting it does not bring
+   movement's score, the Hallé recording and a finished sync (no markers). It
+   opens on Sync, where a new user gets the marker walkthrough (ADR 0042). It
+   is the shared baseline for manual testing, created once per user the first time the library loads (deleting it does not bring
    it back), from `fixtures/sample/`. Set `SAMPLE_PROJECT=off` to disable it.
 3. For a project of your own, click **New project** and drop
    `fixtures/scores/orchestra-demo.musicxml`. To try the Sync step, also drop
@@ -133,7 +133,7 @@ compares it with a reference table (needs `ffmpeg`).
 - `fixtures/`: the demo score and recording, parser quirk fixtures
   (`npm run fixtures` regenerates the generated ones), and `sample/` (the
   library's sample project).
-- `docs/`: the spec, design decisions (`decisions/`, ADRs 0001–0026), plans,
+- `docs/`: the spec, design decisions (`decisions/`, ADRs 0001–0042), plans,
   research and handoff notes.
 - `infra/`, `scripts/`: AWS resources and deploy scripts.
 

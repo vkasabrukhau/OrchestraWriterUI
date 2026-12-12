@@ -761,3 +761,20 @@ html.resizing-row * {
 @media (prefers-reduced-motion: reduce) {
   .setup-sample > * { animation: none; }
 }
+/* Marker guide walkthrough (ADR 0042): outline the part of the Sync workspace the open step is about. */
+[data-guide-target="confidence"] #pane-confidence::after,
+[data-guide-target="score"] #pane-score::after,
+[data-guide-target="joint"] #pane-joint::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  border: 2px solid var(--brass);
+  border-radius: 4px;
+  pointer-events: none;
+}
+[data-guide-target="markers"] #side-markers,
+[data-guide-target="sync"] #side-sync {
+  box-shadow: inset 3px 0 0 var(--brass);
+  background: var(--brass-soft);
+}

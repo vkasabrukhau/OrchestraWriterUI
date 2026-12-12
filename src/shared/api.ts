@@ -58,6 +58,8 @@ export interface Preferences {
   palettes: Palette[];
   /** the palette the color pickers offer (a preset or one of `palettes`) */
   activePalette: string;
+  /** the user finished (or dismissed for good) the Sync marker walkthrough (ADR 0042) */
+  markerGuideDone: boolean;
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -70,6 +72,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   recentEffects: [],
   palettes: [],
   activePalette: DEFAULT_PALETTE_ID,
+  markerGuideDone: false,
 };
 
 export interface ProfileDto extends Director {

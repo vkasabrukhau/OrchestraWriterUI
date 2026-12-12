@@ -37,3 +37,6 @@ paths:
 - Accuracy claims need a real recording: compare with `scripts/eval-real.ts`
   (reference table or consensus of two independent methods), not only the
   synthetic demo.
+- The marker guide (ADR 0042, `src/components/sync/guide/content.ts`) tells
+  users how markers behave. When pending markers, recompute ranges, marker
+  reach or the marker keys change, update its copy in the same change.

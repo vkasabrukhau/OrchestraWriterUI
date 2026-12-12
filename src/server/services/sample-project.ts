@@ -4,7 +4,8 @@
 //
 // The sample project: Tchaikovsky's Symphony No. 6, first movement, with the
 // Hallé recording and a finished sync, put in each user's library once so
-// teammates have a ready baseline for manual testing.
+// teammates have a ready baseline for manual testing. It opens on Sync, where
+// a new user gets the marker walkthrough (ADR 0042).
 //
 // Files live in fixtures/sample/ (shipped in the Docker image):
 //   tchaikovsky-6-mvt1.mxl        the score
@@ -94,7 +95,7 @@ async function createSampleOnce(userId: number): Promise<void> {
     if (parsed?.parse_status !== "succeeded") throw new Error(`the sample score did not parse: ${parsed?.parse_error ?? parsed?.parse_status}`);
 
     await saveSync(userId, projectId, sync);
-    await patchProject(userId, projectId, { title: SAMPLE_TITLE, stage: "customize" });
+    await patchProject(userId, projectId, { title: SAMPLE_TITLE, stage: "sync" });
   } catch (err) {
     // undo so the next library load tries again
     if (projectId !== null) await deleteProject(userId, projectId).catch(() => {});

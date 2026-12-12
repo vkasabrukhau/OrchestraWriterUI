@@ -45,6 +45,7 @@ export function mergePreferences(stored: unknown): Preferences {
   if (Array.isArray(s.recentEffects)) out.recentEffects = cleanRecentEffects(s.recentEffects);
   if (s.palettes !== undefined) out.palettes = readPalettes(s.palettes);
   if (typeof s.activePalette === "string" && s.activePalette) out.activePalette = s.activePalette;
+  if (typeof s.markerGuideDone === "boolean") out.markerGuideDone = s.markerGuideDone;
   return out;
 }
 
