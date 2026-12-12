@@ -266,6 +266,7 @@ function ToolRow({ commands: k }: { commands: Commands }) {
         disabled={!k["nav.preview"].enabled}
         trailing={<ArrowRight size={14} />}
         aria-label="Continue to Preview"
+        data-tour="customize-continue"
       >
         <span className="max-sm:hidden">Continue to Preview</span>
         <span className="sm:hidden">Preview</span>

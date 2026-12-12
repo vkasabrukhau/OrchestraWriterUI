@@ -58,8 +58,17 @@ export interface Preferences {
   palettes: Palette[];
   /** the palette the color pickers offer (a preset or one of `palettes`) */
   activePalette: string;
-  /** the user finished (or dismissed for good) the Sync marker walkthrough (ADR 0042) */
-  markerGuideDone: boolean;
+  /** pages whose spotlight walkthrough the user finished or skipped, so it no longer starts by itself (ADR 0048) */
+  toursDone: TourPage[];
+}
+
+/** the pages with a spotlight walkthrough (ADR 0048) */
+export const TOUR_PAGES = ["sync", "customize"] as const;
+export type TourPage = (typeof TOUR_PAGES)[number];
+
+/** known tour pages, no repeats; unknown ones dropped */
+export function cleanToursDone(v: unknown[]): TourPage[] {
+  return TOUR_PAGES.filter((p) => v.includes(p));
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -72,7 +81,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   recentEffects: [],
   palettes: [],
   activePalette: DEFAULT_PALETTE_ID,
-  markerGuideDone: false,
+  toursDone: [],
 };
 
 export interface ProfileDto extends Director {

@@ -233,16 +233,19 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
           </span>
         }
         className="h-6"
+        tour="tl-ruler"
       >
         <Ruler infoMap={infoMap} view={view} width={width} onPointerDown={(e) => rangeDrag(e)} />
       </TrackRow>
 
       {/* effects, above the layers (ADR 0033, 0039) */}
-      <EffectsRows infoMap={infoMap} view={view} width={width} />
+      <div data-tour="tl-effects" className="shrink-0">
+        <EffectsRows infoMap={infoMap} view={view} width={width} />
+      </div>
 
       {/* layers, top first: each holds transforms that don't overlap (ADR 0033) */}
       {rows.length > 0 && (
-        <div className="relative max-h-[50%] min-h-[26px] shrink-0 overflow-y-auto overflow-x-hidden">
+        <div className="relative max-h-[50%] min-h-[26px] shrink-0 overflow-y-auto overflow-x-hidden" data-tour="tl-layers">
           <div role="list" aria-label="Layers, top first" className="relative">
             {rows.map(({ layer, transforms: ts }, row) => {
               const index = stack.length - 1 - row;
@@ -307,7 +310,7 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
       )}
 
       {/* the whole piece: selecting it edits everything (Display) */}
-      <TrackRow label={<span className="truncate font-medium text-ink-2">Whole piece</span>} className="h-7">
+      <TrackRow label={<span className="truncate font-medium text-ink-2">Whole piece</span>} className="h-7" tour="tl-whole">
         <div className="absolute inset-0 cursor-crosshair" onPointerDown={(e) => rangeDrag(e, selectWhole)} title="Click to go there and edit the whole piece; drag across bars to mark a passage">
           <span
             className={cx(
@@ -362,9 +365,9 @@ function clampView(v: View, duration: number): View {
   return { t0, t1: t0 + span };
 }
 
-function TrackRow({ label, children, className, style }: { label: ReactNode; children: ReactNode; className?: string; style?: React.CSSProperties }) {
+function TrackRow({ label, children, className, style, tour }: { label: ReactNode; children: ReactNode; className?: string; style?: React.CSSProperties; tour?: string }) {
   return (
-    <div className={cx("flex shrink-0 border-b border-line", className)} style={style}>
+    <div className={cx("flex shrink-0 border-b border-line", className)} style={style} data-tour={tour}>
       <div className="flex w-[var(--tl-label)] shrink-0 items-center border-r border-line px-2 text-ink-3">{label}</div>
       <div className="relative min-w-0 flex-1 overflow-hidden">{children}</div>
     </div>

@@ -118,10 +118,10 @@ export async function deleteAccount(request: APIRequestContext, account: Account
   if (res.status() !== 204) throw new Error(`account deletion failed: ${await describeResponse(res)}`);
 }
 
-/** Whether this account has finished the Sync marker walkthrough (`preferences.markerGuideDone`). */
-export async function setMarkerGuideDone(request: APIRequestContext, done: boolean): Promise<void> {
-  const res = await request.put("/api/me", { data: { preferences: { markerGuideDone: done } }, headers: { origin: ORIGIN } });
-  if (!res.ok()) throw new Error(`setting markerGuideDone failed: ${await describeResponse(res)}`);
+/** The pages whose walkthrough this account has finished (`preferences.toursDone`, ADR 0048). */
+export async function setToursDone(request: APIRequestContext, pages: Array<"sync" | "customize">): Promise<void> {
+  const res = await request.put("/api/me", { data: { preferences: { toursDone: pages } }, headers: { origin: ORIGIN } });
+  if (!res.ok()) throw new Error(`setting toursDone failed: ${await describeResponse(res)}`);
 }
 
 /** Dev-server HMR messages that patch or reload the page; the handshake (connected, sync) still passes. */
@@ -186,9 +186,9 @@ export const test = base.extend<Fixtures>({
   account: async ({ page, clientIp }, provide) => {
     const account = newCredentials();
     await signUpViaApi(page.request, account, clientIp);
-    // A new account gets the marker walkthrough on its first visit to Sync (ADR 0042).
-    // Tests start past it; the walkthrough's own test turns it back on with showMarkerGuide.
-    await setMarkerGuideDone(page.request, true);
+    // A new account gets a walkthrough on its first visit to Sync and Customize (ADR 0048).
+    // Tests start past them; the walkthrough's own test turns them back on.
+    await setToursDone(page.request, ["sync", "customize"]);
     await provide(account);
     await deleteAccount(page.request, account, clientIp);
   },

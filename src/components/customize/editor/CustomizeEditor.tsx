@@ -1,5 +1,8 @@
 "use client";
 
+import { Tour, HelpButton } from "@/components/tour/Tour";
+import { CUSTOMIZE_TOUR } from "@/components/tour/steps";
+import { useCustomizeUi, type EditorSectionId } from "@/lib/store/customize-ui";
 import { useEffect, useMemo } from "react";
 import type { DisplaySettings } from "@/shared/project-file";
 import type { InfoMap } from "@/shared/info-map";
@@ -20,6 +23,15 @@ import { Timeline } from "../timeline/Timeline";
  * maximize, hide and move. Playback's clock and keys live here, so they keep
  * working whatever happens to the Playback panel.
  */
+let savedSections: EditorSectionId[] | null = null;
+const saveSections = () => {
+  savedSections = useCustomizeUi.getState().openSections;
+};
+const restoreSections = () => {
+  if (savedSections) useCustomizeUi.setState({ openSections: savedSections });
+  savedSections = null;
+};
+
 export function CustomizeEditor({ infoMap, display, hasRecording }: { infoMap: InfoMap; display: DisplaySettings; hasRecording: boolean }) {
   const selectedId = useEditor((s) => s.selectedId);
   const select = useEditor((s) => s.select);
@@ -63,6 +75,9 @@ export function CustomizeEditor({ infoMap, display, hasRecording }: { infoMap: I
       <PlaybackClock />
       <PlaybackShortcuts />
       <Dock dock={dock} bodies={bodies} onChange={setDock} onReset={resetLayout} />
+      {/* the spotlight walkthrough (ADR 0048): it opens sections as it goes and puts the user's back after */}
+      <Tour page="customize" steps={CUSTOMIZE_TOUR} onStart={saveSections} onEnd={restoreSections} />
+      <HelpButton page="customize" />
     </div>
   );
 }
