@@ -33,9 +33,8 @@ the same workflow.
 - The image build cannot be broken by a test file any more. It was: two tests
   under `src/` imported a helper from `tests/` that the Dockerfile did not
   copy, the build type-checked them, and the three deploys after PR #14
-  failed. The Dockerfile still copies two test files it
-  no longer needs; they are left in place so this change merges cleanly with
-  the fix in PR #19, and can be deleted afterwards.
+  failed. PR #19 fixed that deploy by copying the helper;
+  with the build tsconfig the Dockerfile copies nothing from `tests/`.
 - Docs-only pushes to `main` (`docs/**`, `infra/**`, `*.md`) run neither
   workflow; they were already excluded from deploys.
 - Pull requests run one workflow instead of two. A newer push to a pull

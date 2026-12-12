@@ -178,3 +178,31 @@ Append-only. Newest entry at the bottom. Written by `/handoff`.
   headers, Next.js 16.5.1.
 - A trial merge with PR #19's branch: no conflicts.
 - E2E on the merged tree: see the PR's checks.
+
+---
+
+## 2026-12-12 — PR #19 merged; the Dockerfile copies no test files
+
+**Done**
+- PR #19 was merged to `main` at the owner's request (merge commit
+  `ae5e6af`), which starts the first deploy since PR #12.
+- Merged `main` into this branch (no conflicts), then removed both
+  `COPY tests/...` lines and their comments from the Dockerfile: with
+  `tsconfig.build.json` the build does not type-check tests. This was next
+  step 2 of the entry above.
+
+**Decisions**
+- None new. ADR 0045 says the Dockerfile copies nothing from `tests/`.
+
+**Open questions / blockers**
+- The result of the deploy that PR #19 started is in the PR #16 description,
+  not here.
+
+**Next steps**
+1. The steps of the first entry, without PR #5, the Next.js upgrade and the
+   Dockerfile lines.
+
+**Verified by**
+- `docker build .` with no test files in the image build: passes.
+- The PR's checks cover the rest (the `image` job builds the same
+  Dockerfile).

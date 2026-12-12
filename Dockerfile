@@ -20,14 +20,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json package-lock.json next.config.ts tsconfig.json tsconfig.build.json ./
 COPY src ./src
-# next build type-checks every .ts/.tsx under the context, including the tests
-# in src/ (e.g. src/components/ui/toast.test.tsx). Their jest-dom matchers
-# (toBeInTheDocument, ...) are typed by this setup file; without it the build fails.
-COPY tests/setup-dom.ts ./tests/setup-dom.ts
-# Two tests in src/ (MotifsPanel, QuickInsertEffect) import this fixture builder
-# from tests/; it only imports from src, so one file is enough. A new import of
-# tests/ from a test under src/ needs its COPY here too.
-COPY tests/unit/motifs/helpers.ts ./tests/unit/motifs/helpers.ts
+# next build type-checks the app, not the tests (tsconfig.build.json), so
+# nothing from tests/ is copied: the test files under src/ are not checked here.
 # public/ holds no tracked files today (fonts come from next/font and a CDN).
 # When static files are added there, add `COPY public ./public` here.
 RUN mkdir -p public
