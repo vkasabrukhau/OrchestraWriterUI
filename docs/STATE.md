@@ -3,14 +3,14 @@
 Edited only on `main` (or in the PR that merges). Everything Claude needs to
 know about *where we are* lives here; *what we're building* lives in `docs/spec/`.
 
-Last updated: 2026-11-16 (`feat/sync-revamp`, `feat/customize-redesign` and `feat/redline-sync` merged; deployed to App Runner from `main`)
+Last updated: 2026-12-03 (`feat/marker-guide`, PR #12: marker guide and walkthrough on Sync, not deployed until it merges; before that `feat/sync-revamp`, `feat/customize-redesign` and `feat/redline-sync` merged and deployed to App Runner from `main`)
 
 ## Status by requirement
 
 | # | Requirement | Status | Branch / owner | Notes |
 |---|---|---|---|---|
 | 1 | Upload score (MusicXML) + optional MP3 | in review | feat/backend-integration | Presigned S3 uploads; server parse-score job with the shared parser (`src/shared/score`); `.mxl` supported |
-| 2 | Sync score and audio (auto + manual, confidence) | in review | feat/redline-sync | Integrated tempo from original search, ported to the Web Worker (ADR 0014) and brought to parity with its Python reference (ADR 0024), chroma DTW fallback (ADR 0009); note-level markers, pending until a recompute (ADR 0018), fixed anchors inside the aligners (ADR 0021) that re-time only the stretch they reach (ADR 0024); range recomputes (ADR 0019); on real recordings 288/290 (Tchaikovsky 6) and 393/426 (Romeo and Juliet) consensus bars within 100 ms; Redline aligner as a selectable experiment (ADR 0026), so the first sync waits for "Start sync"; confidence is a heuristic, uncalibrated |
+| 2 | Sync score and audio (auto + manual, confidence) | in review | feat/redline-sync | Integrated tempo from original search, ported to the Web Worker (ADR 0014) and brought to parity with its Python reference (ADR 0024), chroma DTW fallback (ADR 0009); note-level markers, pending until a recompute (ADR 0018), fixed anchors inside the aligners (ADR 0021) that re-time only the stretch they reach (ADR 0024); range recomputes (ADR 0019); on real recordings 288/290 (Tchaikovsky 6) and 393/426 (Romeo and Juliet) consensus bars within 100 ms; Redline aligner as a selectable experiment (ADR 0026), so the first sync waits for "Start sync"; marker guide walks a user through placing markers (ADR 0027); confidence is a heuristic, uncalibrated |
 | 3 | Information map | in review | feat/backend-integration | Parser + 20 quirk fixtures; stored as `info-map-<job>.json` in S3; types in `src/shared/info-map.ts` |
 | 4 | Customize display (one style, colors, positions, 64 parts) | in review | feat/customize-redesign | Desktop-style editor (ADR 0022): menu bar, tool bar, undo/redo, part lanes; settings autosave to `projects.display`; 64 parts at 60 fps on a fast machine |
 | 5 | Generate the visual | in review | feat/backend-integration | Canvas 2D renderer; labels drawn on canvas for export |
@@ -28,9 +28,9 @@ Status values: not started · in progress · in review · done · blocked
 | Screen | Status | Notes |
 |---|---|---|
 | Sign in / Sign up | wired | email + password; Google when configured |
-| Library, Programs, Profile, Settings | wired | real data; decluttered; a temporary sample project (Tchaikovsky 6 · Hallé) is added to every library unless `SAMPLE_PROJECT=off` |
+| Library, Programs, Profile, Settings | wired | real data; decluttered; a temporary sample project (Tchaikovsky 6 · Hallé) is added to every library unless `SAMPLE_PROJECT=off`; it opens on Sync |
 | Import | wired | real uploads, parse job, open `.ovproj`; temporary "Use sample files" |
-| Sync | wired | workspace with resizable panes (ADR 0017): engraved score with confidence per bar (ADR 0015), joint playback with piano roll and waveform (ADR 0020), markers and measures sidebar; nudge default, ms advanced |
+| Sync | wired | workspace with resizable panes (ADR 0017): engraved score with confidence per bar (ADR 0015), joint playback with piano roll and waveform (ADR 0020), markers and measures sidebar; nudge default, ms advanced; marker guide with a first-visit walkthrough (ADR 0027) |
 | Customize | wired | Editor chrome (ADR 0022); narrow layouts collapse the menus and steps |
 | Preview | wired | real audio, collapsible panels; engraved score panel (OSMD, ADR 0015), schematic fallback |
 | Export | wired | project file + MP4, history |
@@ -47,6 +47,8 @@ Status values: not started · in progress · in review · done · blocked
 10. **Sample project and Redline experiment** – both are on by default and marked temporary. The Hallé recording is a commercial release and the redline source license is unconfirmed: remove or switch off before an official launch (README checklist, ADR 0026).
 11. **Old info maps** – scores imported before `feat/redline-sync` keep the old score clock until re-imported. Re-parse on load when `timing.expression` is missing?
 8. **Password reset** – needs an email provider (Better Auth `sendResetPassword`); until then a lost password loses the account.
+12. **Marker guide strictness** – the walkthrough opens by itself on a user's first Sync visit and returns until finished or dismissed, but does not block "Continue to Customize" (ADR 0027). Should it?
+13. **Open work outside `main`** – PR #5 (audio-to-score transcription, experimental) conflicts with `main`; `feat/motif-detection` (motif recognition and particle visuals) has no PR and reads as later-phase display scope. Neither is reflected in the tables above.
 9. **Storage quotas** – uploads are capped per file (50 MB score, 500 MB recording, 2 GB export) but there is no per-user quota or lifecycle rule for abandoned uploads yet.
 
 ## Known breakage
@@ -62,6 +64,12 @@ Status values: not started · in progress · in review · done · blocked
   follow-up.
 - While playing, Preview re-renders React work every frame: with 64 parts at
   4× CPU throttle it runs about 10 fps (Customize 18). Needs a perf pass.
+- Marker details in the Sync sidebar are 300 px wide in a narrower column and
+  are clipped on the right (seen at 1440 px).
+- `next dev` on Next.js 16.4.3 prints a security advisory notice and can exit
+  once before starting on a second run. The upgrade has not been evaluated.
+- Sample projects created before `feat/marker-guide` stay at Customize; new
+  ones open on Sync.
 - Better Auth's production rate limit trusts a client-supplied
   `x-forwarded-for`; set `advanced.ipAddress` for the App Runner proxy.
 

@@ -18,6 +18,7 @@ interface PreferencesState extends Preferences {
   setExportResolution: (v: Preferences["exportResolution"]) => void;
   setExportFrameRate: (v: Preferences["exportFrameRate"]) => void;
   setEmailOnExport: (v: boolean) => void;
+  setMarkerGuideDone: (v: boolean) => void;
   /** seed from GET /api/me; ignored while a local change is still being saved */
   hydrateFrom: (prefs: Partial<Preferences> | null | undefined) => void;
   /** back to defaults, stop persisting (sign-out) */
@@ -32,6 +33,7 @@ export function pickPreferences(s: Preferences): Preferences {
     exportResolution: s.exportResolution,
     exportFrameRate: s.exportFrameRate,
     emailOnExport: s.emailOnExport,
+    markerGuideDone: s.markerGuideDone,
   };
 }
 
@@ -44,6 +46,7 @@ function sanitize(prefs: Partial<Preferences> | null | undefined): Preferences {
     exportResolution: p.exportResolution === "720p" || p.exportResolution === "1080p" || p.exportResolution === "4k" ? p.exportResolution : DEFAULT_PREFERENCES.exportResolution,
     exportFrameRate: p.exportFrameRate === 30 || p.exportFrameRate === 60 ? p.exportFrameRate : DEFAULT_PREFERENCES.exportFrameRate,
     emailOnExport: typeof p.emailOnExport === "boolean" ? p.emailOnExport : DEFAULT_PREFERENCES.emailOnExport,
+    markerGuideDone: typeof p.markerGuideDone === "boolean" ? p.markerGuideDone : DEFAULT_PREFERENCES.markerGuideDone,
   };
 }
 
@@ -82,6 +85,7 @@ export const usePreferences = create<PreferencesState>((set, get) => {
     setExportResolution: (exportResolution) => update({ exportResolution }),
     setExportFrameRate: (exportFrameRate) => update({ exportFrameRate }),
     setEmailOnExport: (emailOnExport) => update({ emailOnExport }),
+    setMarkerGuideDone: (markerGuideDone) => update({ markerGuideDone }),
     hydrateFrom: (prefs) => {
       // A local edit is still on its way to the server: don't let an older
       // profile response roll it back.

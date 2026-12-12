@@ -40,6 +40,7 @@ export function mergePreferences(stored: unknown): Preferences {
   }
   if (s.exportFrameRate === 30 || s.exportFrameRate === 60) out.exportFrameRate = s.exportFrameRate;
   if (typeof s.emailOnExport === "boolean") out.emailOnExport = s.emailOnExport;
+  if (typeof s.markerGuideDone === "boolean") out.markerGuideDone = s.markerGuideDone;
   return out;
 }
 
