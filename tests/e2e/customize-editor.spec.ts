@@ -1,7 +1,7 @@
 import { DEMO, SCORE_FILE, api, expect, open, projectIdFrom, stepUrl, test } from "./helpers";
 
 /**
- * Customize (ADR 0027): first-visit setup (style, then arrangement) with no
+ * Customize (ADR 0027): first-visit setup (Arrangement; no style chooser, ADR 0049) with no
  * header or tool bar, then the editor: Viewer, Editor panel, Timeline.
  */
 test("Customize: setup, then the Viewer, Editor panel and Timeline", async ({ page, account }) => {
@@ -18,19 +18,12 @@ test("Customize: setup, then the Viewer, Editor panel and Timeline", async ({ pa
   const projectId = projectIdFrom(page);
   const steps = page.getByRole("navigation", { name: "Project steps" });
 
-  await test.step("the style chooser shows only the two styles", async () => {
-    await expect(page.getByRole("button", { name: "Standard" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Abstract" })).toHaveAttribute("aria-disabled", "true");
-    await expect(steps).toHaveCount(0);
-    await expect(page.getByRole("toolbar", { name: "Editing tools" })).toHaveCount(0);
-    await expect(page).toHaveURL(/#style$/);
-  });
-
   const presets = page.getByRole("radiogroup", { name: "Arrangement" });
 
-  await test.step("Standard opens the arrangement; Back returns to the styles", async () => {
-    await page.getByRole("button", { name: "Standard" }).click();
+  await test.step("a first visit opens the arrangement, with no style chooser; Back leaves Customize", async () => {
     await expect(presets).toBeVisible();
+    await expect(page.getByRole("button", { name: "Abstract" })).toHaveCount(0);
+    await expect(page.getByRole("toolbar", { name: "Editing tools" })).toHaveCount(0);
     await expect(page).toHaveURL(/#arrangement$/);
     // the suggestion comes first and is the one in use
     await expect(presets.getByRole("radio").first()).toHaveAttribute("aria-checked", "true");
@@ -38,11 +31,12 @@ test("Customize: setup, then the Viewer, Editor panel and Timeline", async ({ pa
     await expect(page.getByRole("list", { name: "Parts" }).getByRole("button")).toHaveCount(DEMO.parts);
     await expect(steps).toHaveCount(0);
     await page.getByRole("button", { name: "Back" }).click();
-    await expect(page.getByRole("button", { name: "Standard" })).toBeVisible();
+    await expect(page).not.toHaveURL(/\/customize/);
+    await page.goBack();
+    await expect(presets).toBeVisible();
   });
 
   await test.step("a refresh resumes the arrangement; Confirm opens the editor", async () => {
-    await page.getByRole("button", { name: "Standard" }).click();
     await presets.getByRole("radio", { name: /Chamber group/ }).click();
     await page.reload();
     await expect(presets).toBeVisible();

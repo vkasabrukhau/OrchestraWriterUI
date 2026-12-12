@@ -11,7 +11,7 @@ import type { Transform } from "@/shared/display";
  */
 
 /** "loading" until the page has read `display.layout` once for this visit */
-export type CustomizePhase = "loading" | "style" | "arrangement" | "editor";
+export type CustomizePhase = "loading" | "arrangement" | "editor";
 
 /** what the Editor panel is editing */
 export type EditorContext =
@@ -41,7 +41,7 @@ interface CustomizeUiState {
   /** the info map the phase was read for: a replaced score reads it again (setup reruns) */
   latchedFor: object | null;
   /** where Arrangement returns to on Back */
-  arrangementFrom: "style" | "editor";
+  arrangementFrom: "setup" | "editor";
   context: EditorContext;
   openSections: EditorSectionId[];
   picking: PickTarget | null;
@@ -53,7 +53,7 @@ interface CustomizeUiState {
   clipboard: Transform | null;
   setClipboard: (t: Transform | null) => void;
   bind: (projectId: string) => void;
-  setPhase: (phase: CustomizePhase, from?: "style" | "editor") => void;
+  setPhase: (phase: CustomizePhase, from?: "setup" | "editor") => void;
   /** read the phase for this score once (see `initialPhase`) */
   latch: (phase: CustomizePhase, infoMap: object | null) => void;
   setContext: (context: EditorContext) => void;
@@ -70,7 +70,7 @@ const ALL_SECTIONS: EditorSectionId[] = ["parts", "colors", "palettes", "look", 
 const initial = {
   phase: "loading" as CustomizePhase,
   latchedFor: null as object | null,
-  arrangementFrom: "style" as const,
+  arrangementFrom: "setup" as const,
   context: { kind: "global" } as EditorContext,
   openSections: ["parts", "colors", "look", "t-color", "t-movement", "t-size", "t-label"] as EditorSectionId[],
   picking: null as PickTarget | null,
@@ -88,7 +88,7 @@ export const useCustomizeUi = create<CustomizeUiState>((set, get) => ({
     set({ projectId, ...initial, openSections: get().openSections });
   },
   setPhase: (phase, from) => set(from ? { phase, arrangementFrom: from } : { phase }),
-  latch: (phase, latchedFor) => set({ phase, latchedFor, arrangementFrom: "style", context: { kind: "global" }, picking: null, checked: null, range: null }),
+  latch: (phase, latchedFor) => set({ phase, latchedFor, arrangementFrom: "setup", context: { kind: "global" }, picking: null, checked: null, range: null }),
   setContext: (context) => set({ context, picking: null }),
   setPicking: (picking) => set({ picking }),
   setChecked: (checked) => set({ checked }),
@@ -121,8 +121,8 @@ export function stackRows<T extends { id: string; start: number; end: number }>(
   return out;
 }
 
-/** The phase to open with, read once per visit from the saved layout and the URL hash. */
-export function initialPhase(layout: { confirmed: boolean } | undefined, hash: string): CustomizePhase {
+/** The phase to open with, read once per visit from the saved layout. */
+export function initialPhase(layout: { confirmed: boolean } | undefined): CustomizePhase {
   if (!layout || layout.confirmed) return "editor";
-  return hash === "#arrangement" ? "arrangement" : "style";
+  return "arrangement";
 }

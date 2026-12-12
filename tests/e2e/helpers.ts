@@ -381,11 +381,10 @@ async function setColorInput(input: Locator, hex: string): Promise<void> {
 }
 
 /**
- * A new project's first visit to Customize opens setup (ADR 0027): pick
- * Standard, then Confirm the suggested arrangement. Waits for the editor.
+ * A new project's first visit to Customize opens setup (ADR 0027): Confirm
+ * the suggested arrangement. Waits for the editor.
  */
 export async function passCustomizeSetup(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Standard" }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect(page.getByRole("heading", { name: "Customize the display", level: 1 })).toBeAttached();
   // the chosen seating is on the server before a test reads it back
