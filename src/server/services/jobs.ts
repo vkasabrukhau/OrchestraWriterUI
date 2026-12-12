@@ -4,7 +4,7 @@ import type { JobDto } from "@/shared/api";
 import type { JobKind, JobStatus } from "@/shared/jobs";
 import type { PoolClient } from "pg";
 import { query } from "../db/client";
-import { NotFoundError } from "../errors";
+import { NotFoundError, TooManyRequestsError } from "../errors";
 import type { JobRow } from "../types/db";
 
 const COLUMNS = "id, user_id, project_id, kind, status, progress, message, result, error, created_at, updated_at";
@@ -36,6 +36,28 @@ export async function createJob(
   const params = [userId, input.projectId, input.kind, input.status ?? "running", input.message];
   const rows = db ? (await db.query<JobRow>(sql, params)).rows : await query<JobRow>(sql, params);
   return rows[0]!;
+}
+
+/** How many parse-score jobs one user may have in flight at once. */
+export const MAX_ACTIVE_PARSES = 3;
+
+/**
+ * Refuse another parse-score job while the user has MAX_ACTIVE_PARSES running.
+ * A parse buffers the whole score and runs on the server's one thread, so one
+ * account must not be able to stack them up. Call it inside the transaction
+ * that creates the job: the advisory lock (held until that transaction ends)
+ * makes the count exact when several requests arrive together.
+ */
+export async function assertParseSlot(userId: number, db: PoolClient): Promise<void> {
+  await db.query("SELECT pg_advisory_xact_lock(hashtext('orchestra.parse'), $1::int)", [userId]);
+  const res = await db.query<{ active: number }>(
+    `SELECT count(*)::int AS active FROM app.jobs
+      WHERE user_id = $1 AND kind = 'parse-score' AND status IN ('queued', 'running')`,
+    [userId],
+  );
+  if (res.rows[0]!.active >= MAX_ACTIVE_PARSES) {
+    throw new TooManyRequestsError("Several scores are still being read. Wait for one to finish, then try again.");
+  }
 }
 
 /** Progress update from a running job. Never moves a finished job. */

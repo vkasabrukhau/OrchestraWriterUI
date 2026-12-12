@@ -9,9 +9,6 @@
 //   users/<uid>/projects/<pid>/audio/<uuid>-<name>      uploaded recording
 //   users/<uid>/projects/<pid>/exports/<uuid>-<name>    MP4 / .ovproj exports
 //   users/<uid>/projects/<pid>/info-map-<jobId>.json    written by the parse-score job
-//   users/<uid>/imports/<uuid>-<name>                   .ovproj files being opened
-//   users/<uid>/<uuid>-<name>                           /api/files recordings (transcription)
-//   users/<uid>/jobs/<jobId>/...                        transcription pipeline output
 import { randomUUID } from "node:crypto";
 import {
   DeleteObjectCommand,
@@ -38,12 +35,13 @@ export function bucket(): string {
   return env.s3.audioBucket;
 }
 
-/** Lowercase, [a-z0-9._-] only, at most 80 characters. */
+/** Lowercase, [a-z0-9._-] only, no ".." (isProjectObjectKey refuses it), at most 80 characters. */
 export function safeFilename(filename: string, fallback = "file"): string {
   return (
     filename
       .toLowerCase()
       .replace(/[^a-z0-9._-]+/g, "-")
+      .replace(/\.{2,}/g, ".")
       .replace(/^[-.]+|-+$/g, "")
       .slice(0, 80) || fallback
   );
@@ -62,23 +60,9 @@ export function newProjectObjectKey(userId: number, projectId: number, folder: P
   return `${projectPrefix(userId, projectId)}${folder}/${randomUUID()}-${safeFilename(filename, folder)}`;
 }
 
-/** A fresh key for a project file being opened (not tied to a project yet). */
-export function newImportKey(userId: number, filename: string): string {
-  return `${userPrefix(userId)}imports/${randomUUID()}-${safeFilename(filename, "project")}`;
-}
-
-/** Key for /api/files recordings: users/<userId>/<uuid>-<safe-filename>. */
-export function newAudioKey(userId: number, filename: string): string {
-  return `${userPrefix(userId)}${randomUUID()}-${safeFilename(filename, "audio")}`;
-}
-
 /** Where the parse-score job writes the information map. One per job, so a superseded job never overwrites a newer one. */
 export function infoMapKey(userId: number, projectId: number, jobId: number): string {
   return `${projectPrefix(userId, projectId)}info-map-${jobId}.json`;
-}
-
-export function keyBelongsTo(key: string, userId: number): boolean {
-  return key.startsWith(userPrefix(userId)) && !key.includes("..");
 }
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -93,14 +77,17 @@ export function isProjectObjectKey(key: string, userId: number, projectId: numbe
 }
 
 /**
- * URL the browser can PUT the file to. It must send the same Content-Type, and
- * when `bytes` is given the same Content-Length (signed, so the upload cannot
- * be larger than announced).
+ * URL the browser can PUT the file to. Content-Length is part of the signature,
+ * so S3 refuses a body of any other size: an upload cannot be larger than the
+ * `bytes` the caller checked against the per-kind limit. Content-Type is not
+ * signed (the S3 presigner leaves it out), so the type stored is whatever the
+ * browser sends; the allowlist in services/uploads.ts is a check on the
+ * request, not on the object.
  */
-export function presignUpload(key: string, contentType: string, bytes?: number): Promise<string> {
+export function presignUpload(key: string, contentType: string, bytes: number): Promise<string> {
   return getSignedUrl(
     s3Presign,
-    new PutObjectCommand({ Bucket: bucket(), Key: key, ContentType: contentType, ...(bytes ? { ContentLength: bytes } : {}) }),
+    new PutObjectCommand({ Bucket: bucket(), Key: key, ContentType: contentType, ContentLength: bytes }),
     { expiresIn: URL_TTL_SECONDS },
   );
 }

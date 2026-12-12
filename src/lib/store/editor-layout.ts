@@ -96,8 +96,3 @@ export const useEditorLayout = create<EditorLayoutState>((set, get) => ({
     write({ dock: get().dock, renderScale });
   },
 }));
-
-/** Whether a panel is shown (not hidden; it may be minimized). */
-export function usePanelShown(id: DockId): boolean {
-  return useEditorLayout((s) => !s.dock.hidden.includes(id));
-}

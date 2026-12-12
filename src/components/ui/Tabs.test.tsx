@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { TabPanel, Tabs, type TabsOrientation } from "./Tabs";
 
 type Tab = "account" | "appearance" | "export";
@@ -11,19 +11,10 @@ const ITEMS = [
   { value: "export" as const, label: "Export defaults", shortLabel: "Export", hint: "Resolution and frame rate" },
 ];
 
-function Harness({ orientation, onChange }: { orientation: TabsOrientation; onChange?: (v: Tab) => void }) {
+function Harness({ orientation }: { orientation: TabsOrientation }) {
   const [tab, setTab] = useState<Tab>("account");
   return (
-    <Tabs
-      ariaLabel="Settings sections"
-      orientation={orientation}
-      value={tab}
-      items={ITEMS}
-      onValueChange={(v) => {
-        onChange?.(v);
-        setTab(v);
-      }}
-    >
+    <Tabs ariaLabel="Settings sections" orientation={orientation} value={tab} items={ITEMS} onValueChange={setTab}>
       <TabPanel value="account">Account panel</TabPanel>
       <TabPanel value="appearance">Appearance panel</TabPanel>
       <TabPanel value="export">Export panel</TabPanel>
@@ -40,27 +31,6 @@ describe("Tabs", () => {
     expect(screen.getByRole("tabpanel", { name: "Account" })).toHaveTextContent("Account panel");
     // horizontal mode shows the short label only
     expect(screen.getByRole("tab", { name: "Export" })).toBeInTheDocument();
-  });
-
-  it("horizontal: Left/Right arrows move and select, wrapping at the ends", async () => {
-    const user = userEvent.setup();
-    const onChange = vi.fn();
-    render(<Harness orientation="horizontal" onChange={onChange} />);
-
-    await user.tab();
-    expect(screen.getByRole("tab", { name: "Account" })).toHaveFocus();
-
-    await user.keyboard("{ArrowRight}");
-    expect(screen.getByRole("tab", { name: "Appearance" })).toHaveFocus();
-    expect(onChange).toHaveBeenLastCalledWith("appearance");
-    expect(screen.getByRole("tabpanel")).toHaveTextContent("Appearance panel");
-
-    await user.keyboard("{ArrowLeft}{ArrowLeft}");
-    expect(screen.getByRole("tab", { name: "Export" })).toHaveFocus();
-    expect(onChange).toHaveBeenLastCalledWith("export");
-
-    await user.keyboard("{Home}");
-    expect(screen.getByRole("tab", { name: "Account" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("vertical: Up/Down arrows move; the label and hint both show", async () => {

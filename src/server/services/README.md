@@ -11,6 +11,5 @@ Every query that reads or changes a user's data has `user_id = $n` in its `WHERE
 - `uploads.ts`: content-type allowlist and presigned PUT targets.
 - `exports.ts`, `programs.ts`, `activity.ts`: export history, concert programs, the activity feed.
 - `display-defaults.ts`: default `DisplaySettings` for a freshly parsed score.
-- `files.ts`, `transcriptions.ts`, `status.ts`: kept from the backend repo (recordings for the transcription pipeline, `/api/status` checks).
 
 Convention: DTOs are camelCase with string ids; rows are snake_case (`types/db.ts`). The service does the translation.

@@ -107,6 +107,3 @@ export function useAudioEngine(
   const error = usePlayback((s) => s.error);
   return { ready, error };
 }
-
-/** Alias matching the file name. */
-export const usePlaybackEngine = useAudioEngine;

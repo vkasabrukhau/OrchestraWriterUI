@@ -744,13 +744,6 @@ export function sosfiltfiltInto(sos: Float64Array, x: Float32Array | Float64Arra
   return edge;
 }
 
-/** convenience wrapper returning a new array (tests and parity scripts) */
-export function sosfiltfilt(sos: Float64Array, x: Float32Array | Float64Array): Float64Array {
-  const work = new Float64Array(x.length + 2 * sosPadLength(sos));
-  const edge = sosfiltfiltInto(sos, x, work);
-  return work.slice(edge, edge + x.length);
-}
-
 // ---------------------------------------------------------------------------
 // Pitch features (STMSP) and chroma
 

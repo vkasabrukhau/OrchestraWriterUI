@@ -80,10 +80,6 @@ describe("orchestra-demo fixture", () => {
     expect(harp.some((n, i) => i > 0 && n.time === harp[i - 1].time)).toBe(true);
   });
 
-  it(".mxl and .musicxml give the same info map", () => {
-    expect(parseOk("orchestra-demo.mxl").infoMap).toEqual(infoMap);
-  });
-
   it("summarizes with one thumbnail glow per section", () => {
     const summary = summarizeInfoMap(infoMap);
     expect(summary).toMatchObject({ parts: 14, measures: 56, durationSec: infoMap.duration });

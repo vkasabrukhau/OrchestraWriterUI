@@ -1,7 +1,7 @@
 /**
  * Color groups, movement and transforms in the display settings (ADR 0030),
- * and the one strict reader of `DisplaySettings` shared by the server, the
- * mock API and `.ovproj` import.
+ * and the one strict reader of `DisplaySettings` shared by the server and
+ * `.ovproj` import.
  *
  * Everything here is optional on `DisplaySettings`: a display without these
  * fields gets one color group per section (the section's color, a flat rule),
@@ -421,7 +421,7 @@ export function readDisplayExtras(body: Record<string, unknown>): Pick<DisplaySe
   return out;
 }
 
-/** Strict reader of a whole `DisplaySettings` (the server and the mock API); unknown keys are dropped. */
+/** Strict reader of a whole `DisplaySettings` (the server and `.ovproj` import); unknown keys are dropped. */
 export function parseDisplay(body: unknown): DisplaySettings {
   if (!isObj(body)) fail("display must be an object");
   if (!Array.isArray(body.visibleParts) || !body.visibleParts.every((p) => typeof p === "string")) fail("visibleParts must be an array of part ids");

@@ -14,7 +14,7 @@ type XmlState = { status: "loading" } | { status: "ready"; xml: string } | { sta
 /**
  * The score panel: engraved notation from the uploaded MusicXML when it can
  * be loaded and drawn, otherwise the schematic ScoreStrip (no score file,
- * the mock API, or a file OSMD cannot read). Clicking a note makes it the
+ * or a file OSMD cannot read). Clicking a note makes it the
  * start point (the playback store's `cue`) without moving playback; on Sync
  * it also selects the note for a marker (`onPick`). A double click plays from
  * the note. The passage being repeated lives in the playback store

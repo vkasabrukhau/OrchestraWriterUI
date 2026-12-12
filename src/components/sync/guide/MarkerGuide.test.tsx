@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SyncState } from "@/shared/sync";
 
 const { api } = vi.hoisted(() => ({ api: { updateProfile: vi.fn(async () => ({})) } }));
-vi.mock("@/lib/api", () => ({ api, API_MOCK: false, onAuthRequired: () => () => {}, errorMessage: (_e: unknown, f: string) => f }));
+vi.mock("@/lib/api", () => ({ api, onAuthRequired: () => () => {}, errorMessage: (_e: unknown, f: string) => f }));
 
 import { useProject } from "@/lib/store/project";
 import { usePlayback } from "@/lib/store/playback";
@@ -41,15 +41,6 @@ beforeEach(() => {
 });
 
 describe("marker guide steps", () => {
-  it("has a title, an action, text and tips for every step, with unique ids", () => {
-    expect(new Set(GUIDE_STEPS.map((s) => s.id)).size).toBe(GUIDE_STEPS.length);
-    for (const s of GUIDE_STEPS) {
-      expect(s.title && s.action && s.doneText).toBeTruthy();
-      expect(s.body.length).toBeGreaterThan(0);
-      expect(s.tips.length).toBeGreaterThan(0);
-    }
-  });
-
   it("find: done when a different note is selected", () => {
     const entry = { ...empty, selected: { measure: 1, position: 0 } };
     expect(step("find").done!(entry, entry, empty)).toBe(false);

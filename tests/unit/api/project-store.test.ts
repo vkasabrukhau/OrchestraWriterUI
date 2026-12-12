@@ -17,7 +17,6 @@ const { api } = vi.hoisted(() => ({
 
 vi.mock("@/lib/api", () => ({
   api,
-  API_MOCK: false,
   onAuthRequired: () => () => {},
   errorMessage: (e: unknown, f: string) => (e instanceof Error ? e.message : f),
 }));

@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 
 vi.mock("@/lib/api", () => ({
   api: { saveDisplay: vi.fn(() => Promise.resolve()), updateProfile: vi.fn(() => Promise.resolve()) },
-  API_MOCK: false,
   onAuthRequired: () => () => {},
   errorMessage: (e: unknown, f: string) => (e instanceof Error ? e.message : f),
 }));

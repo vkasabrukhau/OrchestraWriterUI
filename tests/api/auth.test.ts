@@ -5,18 +5,28 @@ beforeAll(setupDatabase);
 afterAll(teardown);
 
 describe("public endpoints", () => {
-  it("answers health, db health, config and status without a session", async () => {
+  it("answers health, db health and config without a session", async () => {
     const anon = new Client();
     expect((await anon.get("/api/health")).body).toEqual({ ok: true });
     expect((await anon.get("/api/health/db")).body).toEqual({ ok: true });
     const config = await anon.get<{ googleEnabled: boolean }>("/api/config");
     expect(typeof config.body.googleEnabled).toBe("boolean");
-    const status = await anon.get<{ ok: boolean; database: { ok: boolean }; storage: { ok: boolean }; auth: { signedIn: boolean } }>(
-      "/api/status",
-    );
-    expect(status.body.database.ok).toBe(true);
-    expect(status.body.storage.ok).toBe(true);
-    expect(status.body.auth.signedIn).toBe(false);
+  });
+
+  it("reports not ready when the boot migrations failed, even though Postgres answers", async () => {
+    // readiness.ts keeps its state on globalThis (see the comment there)
+    const state = (globalThis as { __orchestraDbState?: { status: string } }).__orchestraDbState!;
+    expect(state.status).toBe("ready");
+    state.status = "failed";
+    try {
+      const res = await new Client().get("/api/health/db");
+      expect(res.status).toBe(503);
+      expect(res.body).toEqual({ ok: false, reason: "migrations_failed" });
+      // liveness is unaffected, so App Runner does not restart the service in a loop
+      expect((await new Client().get("/api/health")).status).toBe(200);
+    } finally {
+      state.status = "ready";
+    }
   });
 
   it("answers unknown API paths with a JSON 404", async () => {
@@ -44,6 +54,7 @@ describe("protected routes", () => {
     ["GET", "/api/projects/1/urls"],
     ["PUT", "/api/projects/1/sync"],
     ["PUT", "/api/projects/1/display"],
+    ["PUT", "/api/projects/1/motifs"],
     ["GET", "/api/projects/1/exports"],
     ["POST", "/api/projects/1/exports"],
     ["GET", "/api/exports/1/download-url"],
@@ -54,9 +65,6 @@ describe("protected routes", () => {
     ["PATCH", "/api/programs/1"],
     ["DELETE", "/api/programs/1"],
     ["GET", "/api/activity"],
-    ["GET", "/api/files"],
-    ["GET", "/api/transcriptions"],
-    ["GET", "/api/sheets/1/download-url"],
   ];
 
   it.each(routes)("%s %s is 401 without a session", async (method, path) => {

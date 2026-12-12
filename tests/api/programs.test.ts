@@ -78,9 +78,16 @@ describe("programs", () => {
     expect(list.body.programs.map((p) => p.name).sort()).toEqual(["Autumn Gala", "Spring"]);
 
     // Validation.
-    for (const body of [{ name: "" }, { color: "Neon" }, { date: "next friday" }, { projectIds: ["x"] }, { projectIds: ["999999999"] }]) {
+    const invalid: Array<[object, number]> = [
+      [{ name: "" }, 400],
+      [{ color: "Neon" }, 400],
+      [{ date: "next friday" }, 400],
+      [{ projectIds: ["x"] }, 400],
+      [{ projectIds: ["999999999"] }, 404], // well-formed id, no such project
+    ];
+    for (const [body, status] of invalid) {
       const res = await client.patch(`/api/programs/${program.id}`, body);
-      expect([400, 404], JSON.stringify(body)).toContain(res.status);
+      expect(res.status, JSON.stringify(body)).toBe(status);
     }
     expect((await client.post("/api/programs", {})).status).toBe(400);
 

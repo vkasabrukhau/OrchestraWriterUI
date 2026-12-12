@@ -3,7 +3,6 @@ import {
   RESOLUTIONS,
   audioChunkCount,
   captionDetail,
-  captionText,
   defaultVideoBitrate,
   estimateMp4Bytes,
   exportFrameCount,
@@ -13,7 +12,6 @@ import {
   isKeyFrame,
   muxCodecFor,
   planarStereo,
-  safeFilename,
   videoCodecCandidates,
 } from "@/lib/export/frames";
 
@@ -84,8 +82,7 @@ describe("export frame helpers", () => {
   });
 
   it("writes the caption", () => {
-    expect(captionText("Symphony No. 5", 42, 502)).toBe("Symphony No. 5 · bar 42 of 502");
-    expect(captionText("  ", 3)).toBe("bar 3");
+    expect(captionDetail(42, 502)).toBe("bar 42 of 502");
     expect(captionDetail(0.2)).toBe("bar 1");
   });
 
@@ -101,10 +98,5 @@ describe("export frame helpers", () => {
   it("reports frame progress inside its phase", () => {
     expect(framesProgress(0, 100)).toBeCloseTo(0.02);
     expect(framesProgress(100, 100)).toBeCloseTo(0.92);
-  });
-
-  it("makes safe download names", () => {
-    expect(safeFilename("Symphony No. 5 / I: Allegro")).toBe("Symphony No. 5 - I - Allegro");
-    expect(safeFilename("...")).toBe("orchestra-visualizer");
   });
 });

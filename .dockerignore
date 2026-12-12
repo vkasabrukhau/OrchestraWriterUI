@@ -1,0 +1,12 @@
+# The Dockerfile copies only what the build needs, by name. This file is the
+# safety net: whatever a later, broader COPY says, these never enter the image.
+.git
+.claude
+node_modules
+.next
+**/.env*
+**/*.pem
+**/.DS_Store
+test-results
+playwright-report
+coverage

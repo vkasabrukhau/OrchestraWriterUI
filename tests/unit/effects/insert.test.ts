@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/api", () => ({
   api: { saveDisplay: vi.fn(() => Promise.resolve()), updateProfile: vi.fn(() => Promise.resolve()) },
-  API_MOCK: false,
   onAuthRequired: () => () => {},
   errorMessage: (e: unknown, f: string) => (e instanceof Error ? e.message : f),
 }));

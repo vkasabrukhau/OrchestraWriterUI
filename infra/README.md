@@ -23,8 +23,7 @@ shared. Two things connect this repo to them:
 
 **Local development against AWS.** `npm run aws:env` writes `.env.aws`
 (gitignored) from AWS with your own `aws configure` credentials: the Aurora
-endpoint, the bucket, the state machine ARN and, if you may read SSM, the
-Google sign-in pair. Then `npm run db:ping:aws` and `npm run dev:aws`. Plain
+endpoint, the bucket and, if you may read SSM, the Google sign-in pair. Then `npm run db:ping:aws` and `npm run dev:aws`. Plain
 `npm run dev` still uses the docker compose stack. This repo is public: never
 commit `.env.aws` or paste its values into a tracked file.
 
@@ -48,31 +47,46 @@ gh variable set AWS_DEPLOY_ROLE_ARN -R vkasabrukhau/OrchestraWriterUI \
   --body arn:aws:iam::ACCOUNT_ID:role/orchestra-writer-github-deploy
 ```
 
+`scripts/deploy-init.sh` writes a trust limited to the `environment:production`
+subjects (it used to write `repo:<repo>:*`, any workflow on any branch, which
+re-running it would have put back). Re-running it now also drops the
+`ref:refs/heads/main` and old-repo subjects; the deploy does not use them.
+Pushing an image is a deploy (App Runner rolls out `:latest` by itself, with
+the task role), so who may assume this role is who may deploy. The
+`production` environment has no branch rule yet: set "Deployment branches" to
+`main` in the repository settings, or a workflow on any branch can name the
+environment and get the same subject.
+
+The deploy workflow runs the CI workflow first and deploys only when it
+passes (ADR 0045).
+
 The App Runner health check must be HTTP `/api/health` (the API lives under
 `/api`). The old app answered only `/health`; `scripts/deploy-init.sh` sets the
 right path. The deploy workflow fails when App Runner rolls a deployment back,
 so a failed health check shows up as a red run.
 
-## Transcription pipeline (Step Functions + Lambda): parked
+## Transcription pipeline: removed from the code, AWS resources still exist
 
-`scripts/pipeline-init.sh` created a state machine and six Lambdas
-(`orchestra-writer-split|transcribe|merge|notate|finalize|fail`). They are no
-longer deployed from CI, and nothing here calls them: the routes are mounted
-only with `PIPELINE_ENABLED=1`, the model step is still a placeholder, and the
-whole pipeline had run twice (both tests, 2026-10-23). Idle Lambdas and a
-state machine cost nothing; the worker images in ECR cost cents.
+The audio-to-score pipeline (Step Functions + six Lambdas) was removed from
+this repo on 2026-12-11 (ADR 0043): it had no UI, ran a placeholder model and
+had only ever run twice, both tests. `scripts/pipeline-init.sh` created these
+resources and nothing deletes them automatically. They are idle and cost
+close to nothing, but they are dead weight in the account:
 
-The shape does not fit a real model either. MuScriptor decodes a recording
-in order (each chunk is conditioned on the previous one so instruments stay
-consistent), needs a GPU to run near real time, and can exceed Lambda's
-15-minute limit, so 30-second chunks fanned out to 20 Lambdas is the wrong
-split. When transcription ships, run one GPU job per recording (AWS Batch on
-spot GPU instances, or SageMaker asynchronous inference; both scale to zero),
-started by Step Functions or the API, and keep Lambda for small glue. The
-MuScriptor weights are CC BY-NC: non-commercial use only. To retire the old
-resources instead: delete the six functions, the state machine, the
-`orchestra-writer-worker` ECR repository and role, and unset
-`STATE_MACHINE_ARN` on the App Runner service.
+- Lambda functions `orchestra-writer-split|transcribe|merge|notate|finalize|fail`
+- the `orchestra-writer-transcription` state machine
+- the `orchestra-writer-worker` ECR repository
+- IAM roles `orchestra-writer-worker` and `orchestra-writer-pipeline`, and the
+  inline policy named `pipeline` on `orchestra-writer-github-deploy` and
+  `orchestra-writer-apprunner-task` (it lets them start executions and update
+  the Lambdas; neither role needs it any more)
+- `STATE_MACHINE_ARN` on the App Runner service, if it was ever set (the app no
+  longer reads it)
+- the database tables `app.transcription_jobs`, `app.sheets`,
+  `app.orchestral_sets`, `app.audio_file_instruments`, `app.instruments` and
+  the `orchestra_worker` role (see `src/server/db/sql/README.md`)
+
+Deleting them is a manual step for someone with admin access.
 
 ## Policy for a collaborator running locally
 
@@ -100,4 +114,7 @@ This grants a login to the database, not table permissions; those come from the 
 
 - Aurora is reachable from the internet on 5432 (TLS and IAM token still required). A VPC connector + NAT gateway would close it.
 - Backup retention was 1 day and deletion protection off at setup time. Raise to 7+ days and enable protection.
+- The health check is liveness only (`/api/health`, no database), so a deploy whose boot migration fails still rolls out. `/api/health/db` answers 503 with `reason: "migrations_failed"` in that case; `scripts/smoke-test.sh <url>` after a deploy catches it.
+- On boot the server marks every running job as failed (`src/server/db/recovery.ts`). With one instance that is right; during a rollout or with two instances it also fails a parse the other instance is still running (that parse then overwrites the status when it finishes).
+- GitHub: `main` is not protected, the `production` environment has no rules, and secret scanning, push protection and Dependabot alerts are off. The repository is public.
 - No custom domain; the App Runner URL is the site URL. Changing it means re-registering the Google redirect URI and re-running `deploy-init.sh`.

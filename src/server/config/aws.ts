@@ -1,4 +1,4 @@
-// Shared AWS SDK settings used by the RDS signer, the S3 clients and Step Functions.
+// Shared AWS SDK settings used by the RDS signer and the S3 clients.
 // Credentials are normally NOT set here: the SDK resolves them from env vars,
 // ~/.aws, or an attached IAM role, in that order. The one exception is the local
 // S3 stand-in, which gets fixed dummy credentials from config/env.ts.

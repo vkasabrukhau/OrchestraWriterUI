@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { headObject } from "@/server/storage/keys";
+import { MAX_UPLOAD_BYTES } from "@/server/storage/limits";
 import type { ExportDto, ProjectDto, ProjectUrls, RegisterScoreResponse, UploadTarget } from "@/shared/api";
 import type { ActivityItem, ProjectSummary } from "@/shared/domain";
 import type { InfoMap } from "@/shared/info-map";
@@ -154,31 +156,30 @@ describe("uploads", () => {
       ["export", "application/zip"],
     ];
     for (const [kind, contentType] of ok) {
-      const res = await client.post<UploadTarget>("/api/uploads", { kind, filename: "My File.bin", contentType, projectId: project.id });
+      const res = await client.post<UploadTarget>("/api/uploads", { kind, filename: "My File.bin", contentType, projectId: project.id, bytes: 1234 });
       expect(res.status, `${kind} ${contentType}`).toBe(200);
       const folder = kind === "export" ? "exports" : kind;
       expect(res.body.key).toMatch(new RegExp(`^users/${userId}/projects/${project.id}/${folder}/[0-9a-f-]{36}-my-file\\.bin$`));
       expect(res.body.uploadUrl).toContain(encodeURIComponent(res.body.key).replace(/%2F/g, "/"));
       expect(res.body.expiresInSeconds).toBe(900);
+      // the size is part of the signature, so S3 refuses a body of any other length
+      expect(new URL(res.body.uploadUrl).searchParams.get("X-Amz-SignedHeaders")).toContain("content-length");
     }
 
-    const imported = await client.post<UploadTarget>("/api/uploads", {
-      kind: "project",
-      filename: "Concert.ovproj",
-      contentType: "application/zip",
-    });
-    expect(imported.status).toBe(200);
-    expect(imported.body.key).toMatch(new RegExp(`^users/${userId}/imports/[0-9a-f-]{36}-concert\\.ovproj$`));
-
     const rejected: Array<Record<string, unknown>> = [
-      { kind: "score", filename: "x.mp3", contentType: "audio/mpeg", projectId: project.id },
-      { kind: "audio", filename: "x.xml", contentType: "text/xml", projectId: project.id },
-      { kind: "audio", filename: "x.html", contentType: "text/html", projectId: project.id },
-      { kind: "export", filename: "x.mov", contentType: "video/quicktime", projectId: project.id },
-      { kind: "project", filename: "x.json", contentType: "application/json" },
-      { kind: "avatar", filename: "x.png", contentType: "image/png", projectId: project.id },
-      { kind: "score", filename: "x.xml", contentType: "text/xml" },
-      { kind: "score", filename: "", contentType: "text/xml", projectId: project.id },
+      { kind: "score", filename: "x.mp3", contentType: "audio/mpeg", projectId: project.id, bytes: 10 },
+      { kind: "audio", filename: "x.xml", contentType: "text/xml", projectId: project.id, bytes: 10 },
+      { kind: "audio", filename: "x.html", contentType: "text/html", projectId: project.id, bytes: 10 },
+      { kind: "export", filename: "x.mov", contentType: "video/quicktime", projectId: project.id, bytes: 10 },
+      { kind: "project", filename: "x.ovproj", contentType: "application/zip", projectId: project.id, bytes: 10 },
+      { kind: "avatar", filename: "x.png", contentType: "image/png", projectId: project.id, bytes: 10 },
+      { kind: "score", filename: "x.xml", contentType: "text/xml", bytes: 10 },
+      { kind: "score", filename: "", contentType: "text/xml", projectId: project.id, bytes: 10 },
+      // the size is required, positive and whole
+      { kind: "score", filename: "x.xml", contentType: "text/xml", projectId: project.id },
+      { kind: "score", filename: "x.xml", contentType: "text/xml", projectId: project.id, bytes: 0 },
+      { kind: "score", filename: "x.xml", contentType: "text/xml", projectId: project.id, bytes: 10.5 },
+      { kind: "score", filename: "x.xml", contentType: "text/xml", projectId: project.id, bytes: "10" },
     ];
     for (const body of rejected) {
       expect((await client.post("/api/uploads", body)).status, JSON.stringify(body)).toBe(400);
@@ -186,8 +187,51 @@ describe("uploads", () => {
 
     // Someone else's project: 404, never a URL.
     const other = await signUp();
-    const res = await other.client.post("/api/uploads", { kind: "score", filename: "x.xml", contentType: "text/xml", projectId: project.id });
+    const res = await other.client.post("/api/uploads", { kind: "score", filename: "x.xml", contentType: "text/xml", projectId: project.id, bytes: 10 });
     expect(res.status).toBe(404);
+  });
+
+  it("refuses a file over the limit for its kind, before signing and again at registration", async () => {
+    const { client } = await signUp();
+    const project = await newProject(client);
+    const MB = 1024 * 1024;
+    const over: Array<[string, string, number]> = [
+      ["score", "text/xml", 50 * MB + 1],
+      ["audio", "audio/mpeg", 500 * MB + 1],
+      ["export", "video/mp4", 2048 * MB + 1],
+    ];
+    for (const [kind, contentType, bytes] of over) {
+      const res = await client.post<{ code: string }>("/api/uploads", { kind, filename: "big.bin", contentType, projectId: project.id, bytes });
+      expect(res.status, kind).toBe(413);
+      expect(res.body.code).toBe("too_large");
+      expect((await client.post("/api/uploads", { kind, filename: "big.bin", contentType, projectId: project.id, bytes: bytes - 1 })).status, kind).toBe(200);
+    }
+
+    // An export that is over the limit once it sits in storage is deleted, not recorded.
+    // (The limit is lowered for this check: nobody uploads 2 GB in a test.)
+    const limits = MAX_UPLOAD_BYTES as { export: number };
+    const real = limits.export;
+    const key = await upload(client, { kind: "export", filename: "big.mp4", contentType: "video/mp4", projectId: project.id }, new Uint8Array(64));
+    limits.export = 32;
+    try {
+      const res = await client.post<{ code: string }>(`/api/projects/${project.id}/exports`, { kind: "mp4", filename: "big.mp4", key });
+      expect(res.status).toBe(413);
+      expect(res.body.code).toBe("too_large");
+    } finally {
+      limits.export = real;
+    }
+    expect(await headObject(key)).toBeNull();
+    expect((await client.get<{ exports: ExportDto[] }>(`/api/projects/${project.id}/exports`)).body.exports).toEqual([]);
+  });
+
+  it("mints a key that registers for a filename with repeated dots", async () => {
+    const { client } = await signUp();
+    const project = await newProject(client);
+    const key = await upload(client, { kind: "score", filename: "My..Score...v2.musicxml", contentType: "text/xml", projectId: project.id }, TINY_MUSICXML);
+    expect(key).toMatch(/-my\.score\.v2\.musicxml$/);
+    const reg = await client.post<RegisterScoreResponse>(`/api/projects/${project.id}/score`, { key, filename: "My..Score...v2.musicxml" });
+    expect(reg.status).toBe(202);
+    await waitForJob(client, reg.body.job.id);
   });
 });
 
@@ -528,7 +572,7 @@ describe("project deletion", () => {
     const exportKey = await upload(client, { kind: "export", filename: "d.mp4", contentType: "video/mp4", projectId: project.id }, new Uint8Array(32));
     await client.post(`/api/projects/${project.id}/exports`, { kind: "mp4", filename: "d.mp4", key: exportKey });
     // An upload that was never registered still lives under the prefix.
-    const target = await client.post<UploadTarget>("/api/uploads", { kind: "score", filename: "orphan.xml", contentType: "text/xml", projectId: project.id });
+    const target = await client.post<UploadTarget>("/api/uploads", { kind: "score", filename: "orphan.xml", contentType: "text/xml", projectId: project.id, bytes: 4 });
     expect(await putToS3(target.body.uploadUrl, "<x/>", "text/xml")).toBe(200);
     const urls = (await client.get<ProjectUrls>(`/api/projects/${project.id}/urls`)).body;
 

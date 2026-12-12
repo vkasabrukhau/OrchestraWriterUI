@@ -62,11 +62,3 @@ export function playheadX(onsets: Onset[], left: number, right: number, frac: nu
   const w = (frac - a.stamp) / (b.stamp - a.stamp);
   return a.x + Math.max(0, Math.min(1, w)) * (b.x - a.x);
 }
-
-/** Bar fraction of the onset nearest to a click at `x` (falls back to the linear position). */
-export function fractionAtX(onsets: Onset[], left: number, right: number, x: number): number {
-  if (onsets.length === 0) return right > left ? Math.max(0, Math.min(1, (x - left) / (right - left))) : 0;
-  let best = onsets[0];
-  for (const o of onsets) if (Math.abs(o.x - x) < Math.abs(best.x - x)) best = o;
-  return best.stamp;
-}

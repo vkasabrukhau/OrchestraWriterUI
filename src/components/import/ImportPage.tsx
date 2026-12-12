@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, ArrowRight, AudioLines, FolderOpen, Music2, RefreshCw, Sparkles, Upload } from "lucide-react";
 import type { AudioUploadResult, Job, OpenProjectResult, ParseScoreResult } from "@/shared/jobs";
 import { api } from "@/lib/api";
+import { useSession } from "@/lib/auth/session";
 import { useProject } from "@/lib/store/project";
 import { usePlayback } from "@/lib/store/playback";
 import { cx, formatBytes, formatTime } from "@/lib/utils/format";
@@ -128,6 +129,8 @@ export function ImportPage({ projectId }: { projectId: string }) {
     onSucceeded: onAudioDone,
   });
 
+  // off when the server runs with SAMPLE_PROJECT=off (the route is a 404 then)
+  const sampleEnabled = useSession((s) => s.sampleEnabled);
   const fillWithSample = () => {
     // a new recording invalidates the old alignment; Sync starts a fresh one
     forgetJob(`${projectId}:align`);
@@ -217,7 +220,7 @@ export function ImportPage({ projectId }: { projectId: string }) {
         }
       />
 
-      <SampleFilesCard onUse={fillWithSample} busy={scorePhase === "processing" || audioPhase === "processing"} />
+      {sampleEnabled && <SampleFilesCard onUse={fillWithSample} busy={scorePhase === "processing" || audioPhase === "processing"} />}
 
       <div className="grid gap-6 md:grid-cols-2">
         <ScoreCard

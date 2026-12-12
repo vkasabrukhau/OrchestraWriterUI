@@ -29,9 +29,6 @@ export interface RingSegment {
   to: number;
 }
 
-/** Ring radius as a share of the glow's base half-width (GLOW_SIZE rx). */
-export const MOTIF_RING_RADIUS = 0.64;
-
 /** seconds */
 export const RING_FADE_IN = 0.12;
 export const RING_FADE_OUT = 0.45;

@@ -6,7 +6,6 @@ import { DEFAULT_PALETTE_ID, type Palette } from "./palettes";
  * Postgres stores integers.
  */
 import type { ActivityItem, Director, Program, ProjectStage, ProjectSummary } from "./domain";
-import type { InfoMap } from "./info-map";
 import type { Job } from "./jobs";
 import type { DisplaySettings } from "./project-file";
 import type { EffectType } from "./effect-clips";
@@ -23,16 +22,16 @@ export interface ApiError {
 /* Uploads (presigned S3 PUT; the server never proxies bytes)          */
 /* ------------------------------------------------------------------ */
 
-export type UploadKind = "score" | "audio" | "export" | "project";
+export type UploadKind = "score" | "audio" | "export";
 
 export interface UploadRequest {
   kind: UploadKind;
   filename: string;
   contentType: string;
-  /** required for score/audio/export so the key lands under the project prefix */
-  projectId?: string;
-  /** exact size of the file; signed into the PUT so the upload cannot grow, and checked against the per-kind limit */
-  bytes?: number;
+  /** the project the file belongs to; the key lands under its prefix */
+  projectId: string;
+  /** exact size of the file in bytes; checked against the per-kind limit and signed into the PUT, so S3 refuses a body of any other size */
+  bytes: number;
 }
 
 export interface UploadTarget {
@@ -155,9 +154,6 @@ export interface ProjectUrls {
   expiresInSeconds: number;
 }
 
-/** Returned by GET /api/projects/:id/info-map-url consumers after fetching the JSON. */
-export type InfoMapDocument = InfoMap;
-
 /* ------------------------------------------------------------------ */
 /* Exports                                                             */
 /* ------------------------------------------------------------------ */
@@ -235,4 +231,15 @@ export interface RegisterScoreResponse {
 export interface ProgramResponse {
   program: ProgramDto;
   projects: ProjectSummary[];
+}
+
+/* ------------------------------------------------------------------ */
+/* Public configuration (GET /api/config, no session needed)           */
+/* ------------------------------------------------------------------ */
+
+export interface AppConfig {
+  /** Google sign-in is configured on this server */
+  googleEnabled: boolean;
+  /** the temporary sample project and "Use sample files" are on (SAMPLE_PROJECT is not "off") */
+  sampleEnabled: boolean;
 }

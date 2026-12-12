@@ -42,19 +42,6 @@ export function systemsInView(cuts: number[], top: number, bottom: number): [num
   return [systemAt(cuts, Math.max(top, cuts[0])), systemAt(cuts, Math.min(bottom, cuts[count] - 1e-6))];
 }
 
-/**
- * Where to scroll so that a system is in view while following playback.
- * `offset` keeps the reader's place inside a tall system (a fraction of the
- * system's height, null = its top). Short systems sit at the top with the
- * next one visible below, so the music ahead is always on screen.
- */
-export function followScrollTop(cuts: number[], k: number, offset: number | null, headroom = 0): number {
-  const top = cuts[k] ?? 0;
-  const height = (cuts[k + 1] ?? top) - top;
-  if (offset === null) return Math.max(0, top - headroom);
-  return Math.max(0, top + offset * height);
-}
-
 /** Contiguous runs of a sorted list of integers: [1,2,3,7,8] → [[1,3],[7,8]]. */
 export function runs(sorted: number[]): Array<[number, number]> {
   const out: Array<[number, number]> = [];

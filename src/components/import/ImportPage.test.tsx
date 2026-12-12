@@ -27,7 +27,6 @@ vi.mock("@/lib/api", async () => {
   api.subscribeJob.mockImplementation(registry.subscribeJob);
   return {
     api,
-    API_MOCK: false,
     onAuthRequired: () => () => {},
     errorMessage: (e: unknown, f: string) => (e instanceof Error ? e.message : f),
   };
@@ -36,6 +35,7 @@ vi.mock("@/lib/audio", () => ({ peaksFromInfoMap: () => [0.3, 0.3] }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/projects/p1/import" }));
 
 import { createJob, updateJob } from "@/lib/jobs/registry";
+import { useSession } from "@/lib/auth/session";
 import { useProject } from "@/lib/store/project";
 import { forgetAllJobs } from "./projectJobs";
 import { ImportPage, SCORE_TYPE_ERROR } from "./ImportPage";
@@ -101,6 +101,18 @@ beforeEach(() => {
 });
 
 describe("ImportPage", () => {
+  it("offers the sample files only when the server has them switched on", () => {
+    useSession.setState({ sampleEnabled: false });
+    const { unmount } = render(<ImportPage projectId="p1" />);
+    expect(screen.queryByRole("button", { name: "Use sample files" })).not.toBeInTheDocument();
+    unmount();
+
+    useSession.setState({ sampleEnabled: true });
+    render(<ImportPage projectId="p1" />);
+    expect(screen.getByRole("button", { name: "Use sample files" })).toBeInTheDocument();
+    useSession.setState({ sampleEnabled: false });
+  });
+
   it("uploads a score as a job, shows its progress, then the parsed facts", async () => {
     const job = createJob<ParseScoreResult>("upload-score");
     api.uploadScore.mockResolvedValue(job);

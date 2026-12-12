@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { strToU8 } from "fflate";
+import { strToU8, zipSync } from "fflate";
 import { MAX_PARTS } from "@/shared/info-map";
 import { parseMusicXml, soundingTranspose } from "@/shared/score";
+import { MAX_MXL_ENTRY_BYTES } from "@/shared/score/decode";
 import { mapDynamic } from "@/shared/score/parse";
 import { fixtureBytes, parseFixture, parseOk, part, timings } from "./helpers";
 
@@ -340,6 +341,23 @@ describe("parseMusicXml: file formats and bad input", () => {
     expect(fakeMxl).toEqual({ ok: false, error: "score.mxl is not a valid compressed MusicXML (.mxl) file: it is not a zip archive." });
     const brokenZip = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4, 5, 6, 7, 8]);
     expect(parseMusicXml({ bytes: brokenZip, filename: "broken.mxl" }).ok).toBe(false);
+  });
+
+  it("rejects a pathological tag quickly (the validator must stay linear in the input)", () => {
+    // 200 000 spaces inside a tag took minutes on fast-xml-parser <= 5.12.0 (GHSA-7cfw-w2rf-f3jc)
+    const started = performance.now();
+    const out = parseMusicXml({ bytes: strToU8(`<a${" ".repeat(200_000)}=></a>`), filename: "slow.musicxml" });
+    expect(out.ok).toBe(false);
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+
+  it("refuses an .mxl whose score would inflate past the plain-score limit, without inflating it", () => {
+    expect(MAX_MXL_ENTRY_BYTES).toBe(50 * 1024 * 1024);
+    const big = new Uint8Array(MAX_MXL_ENTRY_BYTES + 1).fill(0x20);
+    const mxl = zipSync({ "score.xml": [big, { level: 1 }] });
+    expect(mxl.length).toBeLessThan(1024 * 1024); // a small upload
+    const out = parseMusicXml({ bytes: mxl, filename: "bomb.mxl" });
+    expect(out).toEqual({ ok: false, error: "bomb.mxl: the score inside the archive is 51 MB; the limit is 50 MB." });
   });
 
   it("is deterministic: same bytes, identical output", () => {

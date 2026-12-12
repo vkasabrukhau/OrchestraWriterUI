@@ -53,7 +53,9 @@ npm run dev               # http://localhost:3000 (database migrations run on bo
    movement's score, the Hallé recording and a finished sync (no markers). It
    opens on Sync, where a new user gets the marker walkthrough (ADR 0042). It
    is the shared baseline for manual testing, created once per user the first time the library loads (deleting it does not bring
-   it back), from `fixtures/sample/`. Set `SAMPLE_PROJECT=off` to disable it.
+   it back), from `fixtures/sample/`. `SAMPLE_PROJECT=off` switches all of it
+   off: no sample project in new libraries, no card on Import, and the
+   `sample-files` route answers 404.
 3. For a project of your own, click **New project** and drop
    `fixtures/scores/orchestra-demo.musicxml`. To try the Sync step, also drop
    `fixtures/audio/orchestra-demo.mp3`. To start a fresh project from the
@@ -72,16 +74,14 @@ npm run dev               # http://localhost:3000 (database migrations run on bo
 > ship. To remove: the `fixtures/sample/` folder (and its `COPY` line in the `Dockerfile`),
 > `src/server/services/sample-project.ts`, the `ensureSampleProject` call and the
 > `/:id/sample-files` route in `src/server/routes/projects.ts`, `api.addSampleFiles`
-> (`src/lib/api/types.ts`, `http.ts`, `mock.ts`), the "Use the sample files" card in
-> `src/components/import/ImportPage.tsx`, `env.sampleProject` and `SAMPLE_PROJECT`,
+> (`src/lib/api/types.ts`, `http.ts`), the "Use the sample files" card in
+> `src/components/import/ImportPage.tsx`, `env.sampleProject`, `SAMPLE_PROJECT` and
+> `sampleEnabled` (`/api/config`, `src/lib/auth/session.ts`),
 > `tests/api/sample-project.test.ts`, and add a migration that drops
 > `app.sample_projects`.
 
 MP4 export uses WebCodecs, so use Chrome or Edge. Firefox exports video
 without audio, and we haven't tested Safari yet.
-
-To try the UI without Docker, run `NEXT_PUBLIC_API_MOCK=1 npm run dev`. The
-front end then uses an in-memory mock API.
 
 To develop against the team's shared AWS database and bucket instead of
 Docker, run `npm run aws:env` once (needs your own AWS credentials) and then
@@ -108,8 +108,10 @@ npm run test:e2e      # Playwright end-to-end tests in Chromium; starts the dev 
 npm run build         # production build
 ```
 
-On every pull request, CI (`.github/workflows/ci.yml`) runs lint, typecheck,
-and the unit, API and end-to-end tests on Node 24. On older Node versions the
+On every pull request, and before every deploy, CI
+(`.github/workflows/ci.yml`) runs lint, typecheck, and the unit, API and
+end-to-end tests on Node 24 (`.nvmrc`). Pull requests also build the Docker
+image, so a Dockerfile that no longer builds is caught before the merge. On older Node versions the
 jsdom component tests that read fixtures from disk fail to load.
 
 Alignment accuracy has its own scripts, run with `npx tsx`:
@@ -133,13 +135,14 @@ compares it with a reference table (needs `ffmpeg`).
 - `fixtures/`: the demo score and recording, parser quirk fixtures
   (`npm run fixtures` regenerates the generated ones), and `sample/` (the
   library's sample project).
-- `docs/`: the spec, design decisions (`decisions/`, ADRs 0001–0042), plans,
+- `docs/`: the spec, design decisions (`decisions/`, ADRs 0001–0046), plans,
   research and handoff notes.
 - `infra/`, `scripts/`: AWS resources and deploy scripts.
 
 ## Deploying
 
-When code is pushed to `main`, `.github/workflows/deploy.yml` builds the Docker
-image and deploys it to AWS App Runner (Aurora Postgres and S3 behind it). The
-workflow fails if App Runner rolls the deploy back. The one-time setup is
-`scripts/deploy-init.sh`; the resources are listed in `infra/README.md`.
+When code is pushed to `main`, `.github/workflows/deploy.yml` runs the CI
+workflow and, only when it passes, builds the Docker image and deploys it to
+AWS App Runner (Aurora Postgres and S3 behind it). The workflow fails if App
+Runner rolls the deploy back. The one-time setup is `scripts/deploy-init.sh`;
+the resources are listed in `infra/README.md`.

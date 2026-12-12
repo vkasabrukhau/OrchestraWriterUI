@@ -12,7 +12,7 @@ export interface RunOutput {
 }
 
 /**
- * The state a run writes (ADR 0018/0019), shared by the real API and the mock.
+ * The state a run writes (ADR 0018/0019).
  * Whole piece: everything from the run, every marker applied. Range: the
  * run's bars spliced in, `method` and `diagnostics` kept from the last
  * whole-piece run, and only the pending markers fully inside the range applied.

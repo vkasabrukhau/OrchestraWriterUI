@@ -4,13 +4,7 @@
 import type { UploadKind, UploadTarget } from "@/shared/api";
 import { TooLargeError, ValidationError } from "../errors";
 import { MAX_UPLOAD_BYTES } from "../storage/limits";
-import {
-  newImportKey,
-  newProjectObjectKey,
-  presignUpload,
-  URL_TTL_SECONDS,
-  type ProjectFolder,
-} from "../storage/keys";
+import { newProjectObjectKey, presignUpload, URL_TTL_SECONDS, type ProjectFolder } from "../storage/keys";
 import { assertProjectOwned } from "./projects";
 
 const SCORE_TYPES = new Set([
@@ -21,7 +15,6 @@ const SCORE_TYPES = new Set([
   "application/octet-stream",
 ]);
 const EXPORT_TYPES = new Set(["video/mp4", "application/zip", "application/octet-stream"]);
-const PROJECT_TYPES = new Set(["application/zip", "application/octet-stream"]);
 
 /** Is this Content-Type accepted for this kind? Parameters (";charset=...") are ignored. */
 export function contentTypeAllowed(kind: UploadKind, contentType: string): boolean {
@@ -33,12 +26,10 @@ export function contentTypeAllowed(kind: UploadKind, contentType: string): boole
       return /^audio\/[a-z0-9.+-]+$/.test(base);
     case "export":
       return EXPORT_TYPES.has(base);
-    case "project":
-      return PROJECT_TYPES.has(base);
   }
 }
 
-const FOLDER: Record<Exclude<UploadKind, "project">, ProjectFolder> = {
+const FOLDER: Record<UploadKind, ProjectFolder> = {
   score: "score",
   audio: "audio",
   export: "exports",
@@ -46,23 +37,18 @@ const FOLDER: Record<Exclude<UploadKind, "project">, ProjectFolder> = {
 
 export async function createUpload(
   userId: number,
-  input: { kind: UploadKind; filename: string; contentType: string; projectId: number | null; bytes?: number | null },
+  input: { kind: UploadKind; filename: string; contentType: string; projectId: number; bytes: number },
 ): Promise<UploadTarget> {
   if (!contentTypeAllowed(input.kind, input.contentType)) {
     throw new ValidationError(`Content type ${input.contentType} is not accepted for a ${input.kind} upload`);
   }
   const limit = MAX_UPLOAD_BYTES[input.kind];
-  if (input.bytes && input.bytes > limit) {
+  if (input.bytes > limit) {
     throw new TooLargeError(`A ${input.kind} file may be at most ${Math.round(limit / 1e6)} MB`);
   }
-  let key: string;
-  if (input.kind === "project") {
-    key = newImportKey(userId, input.filename);
-  } else {
-    if (input.projectId === null) throw new ValidationError(`projectId is required for a ${input.kind} upload`);
-    await assertProjectOwned(userId, input.projectId);
-    key = newProjectObjectKey(userId, input.projectId, FOLDER[input.kind], input.filename);
-  }
-  const uploadUrl = await presignUpload(key, input.contentType, input.bytes ?? undefined);
+  await assertProjectOwned(userId, input.projectId);
+  const key = newProjectObjectKey(userId, input.projectId, FOLDER[input.kind], input.filename);
+  // The size checked above is signed into the URL: S3 refuses a larger (or smaller) body.
+  const uploadUrl = await presignUpload(key, input.contentType, input.bytes);
   return { key, uploadUrl, expiresInSeconds: URL_TTL_SECONDS };
 }

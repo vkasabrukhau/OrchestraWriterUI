@@ -46,16 +46,14 @@ CLAUDE.local.md
 .claude/settings.local.json
 .claude/agent-memory-local/
 
-# --- project (extend as the stack is chosen) ---
+# --- project ---
 node_modules/
-.env
-.env.*
+# .env* is ignored above; the example file is the one exception
 !.env.example
 dist/
 build/
 .next/
 *.log
-.DS_Store
 
 # Playwright output
 /test-results/

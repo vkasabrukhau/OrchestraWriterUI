@@ -2,12 +2,12 @@
 # Postgres 17 (same major as Aurora) + S3Mock (local S3) + optionally the app image.
 #
 #   docker compose up -d                      Postgres + S3Mock only. Then `npm run dev` on your machine;
-#                                             migrations and seeds run on boot (src/instrumentation.ts).
+#                                             migrations run on boot (src/instrumentation.ts).
 #   docker compose --profile app up --build   ...plus the production image (Dockerfile: Next.js standalone),
 #                                             on http://localhost:3000, started the way App Runner starts it.
 #   docker compose --profile app down -v      stop everything and wipe local data.
 #
-# Guide: docs/backend/LOCAL_TESTING.md. API: docs/backend/API.md.
+# Guide: docs/backend/README.md. API: docs/backend/API.md.
 name: orchestrawriter
 
 x-app-env: &app-env
@@ -40,7 +40,9 @@ services:
       POSTGRES_PASSWORD: orchestra
       POSTGRES_DB: orchestra
     ports:
-      - "5433:5432"          # 5433 on your machine, so a locally installed Postgres on 5432 is not in the way
+      # 5433 on your machine, so a locally installed Postgres on 5432 is not in the way.
+      # Bound to localhost: the password is in this file, so keep it off the network.
+      - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -52,7 +54,9 @@ services:
   # Local S3 stand-in: Adobe S3Mock. Accepts presigned URLs, answers browser CORS
   # preflights out of the box, creates the bucket at start. Credentials are ignored.
   s3:
-    image: adobe/s3mock:latest
+    # Pinned by digest (multi-platform) so a new S3Mock release cannot change test
+    # results unnoticed. .github/workflows/ci.yml uses the same digest; update both.
+    image: adobe/s3mock@sha256:ab01a6946750f451ca215a47e91030695b260e4003b8a5a6201d25029b8fca92
     environment:
       COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: orchestra-audio
       COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
@@ -63,7 +67,7 @@ services:
     # Objects live inside the container (S3Mock runs as a non-root user and cannot
     # write to a mounted volume). They survive restarts, and `down` wipes them.
     ports:
-      - "9090:9090"          # S3 API, what presigned URLs point at
+      - "127.0.0.1:9090:9090"   # S3 API, what presigned URLs point at; localhost only (no credentials)
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:9090/ || exit 1"]
       interval: 3s
@@ -71,7 +75,7 @@ services:
       retries: 20
 
   # The production image, byte for byte what App Runner runs: Next.js standalone
-  # server.js; migrations and seeds run from instrumentation on start.
+  # server.js; migrations run from instrumentation on start.
   app:
     profiles: ["app"]
     build: .
@@ -80,7 +84,6 @@ services:
     environment:
       <<: *app-env
       NODE_ENV: production
-      HOSTNAME: 0.0.0.0
     depends_on:
       db:
         condition: service_healthy

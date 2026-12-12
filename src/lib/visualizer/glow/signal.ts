@@ -72,10 +72,6 @@ export function gaussianInterior(x: ArrayLike<number>, sigma: number, from: numb
   return y;
 }
 
-export function gaussianRadius(sigma: number): number {
-  return (gaussianKernel(sigma).length - 1) >> 1;
-}
-
 /** scipy.signal.find_peaks(x, height, prominence, distance). Returns peak indexes ascending. */
 export function findPeaks(x: ArrayLike<number>, opts: { height: number; prominence: number; distance: number }): number[] {
   const n = x.length;

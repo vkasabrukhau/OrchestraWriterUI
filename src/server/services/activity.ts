@@ -42,9 +42,6 @@ export async function logThrottled(userId: number, projectId: number, kind: Acti
   );
 }
 
-/** @deprecated use logThrottled(userId, projectId, "edit", text) */
-export const logEditThrottled = (userId: number, projectId: number, text: string) => logThrottled(userId, projectId, "edit", text);
-
 export async function listActivity(userId: number): Promise<ActivityDto[]> {
   const rows = await query<ActivityRow>(
     `SELECT id, user_id, project_id, kind, text, created_at

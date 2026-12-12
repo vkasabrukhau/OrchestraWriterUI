@@ -1,4 +1,4 @@
-// Database readiness: run migrations + seeds once per process, and gate API
+// Database readiness: run migrations once per process, and gate API
 // routes on the result.
 //
 // src/instrumentation.ts starts prepareDatabase() at boot without awaiting it,
@@ -12,7 +12,6 @@ import { env } from "../config/env";
 import { DatabaseUnreachableError } from "../errors";
 import { isConnectionError } from "./client";
 import { runMigrations, waitForDatabase } from "./migrate";
-import { runSeeds } from "./seed";
 import { recoverInterruptedJobs } from "./recovery";
 
 type DbState = {
@@ -36,7 +35,6 @@ async function attempt(): Promise<void> {
     // connection is final, so one try and a clear message.
     if (env.isProduction) await waitForDatabase(8);
     const { applied } = await runMigrations({ log: (line) => console.log(`[db] ${line}`) });
-    await runSeeds({ log: () => {} });
     const recovered = await recoverInterruptedJobs();
     if (recovered > 0) console.log(`[db] marked ${recovered} job(s) interrupted by a restart as failed`);
     s.status = "ready";
@@ -57,7 +55,7 @@ async function attempt(): Promise<void> {
   }
 }
 
-/** Run migrations and seeds once. Never throws; logs one line on failure. */
+/** Run migrations once. Never throws; logs one line on failure. */
 export function prepareDatabase(): Promise<void> {
   const s = state();
   if (s.status === "ready") return Promise.resolve();

@@ -5,7 +5,6 @@ import { NextResponse, type NextRequest } from "next/server";
  * checks that a Better Auth session cookie exists; every API route verifies
  * the session for real. Signed-out visitors to app pages go to /sign-in with
  * a `next` to return to; signed-in visitors to the auth pages go to /library.
- * With NEXT_PUBLIC_API_MOCK=1 there is no auth server, so nothing redirects.
  */
 const PROTECTED_PREFIXES = ["/library", "/programs", "/profile", "/settings", "/projects"];
 const AUTH_PAGES = ["/sign-in", "/sign-up"];
@@ -20,8 +19,6 @@ export function hasSessionCookie(request: NextRequest): boolean {
 }
 
 export function proxy(request: NextRequest) {
-  if (process.env.NEXT_PUBLIC_API_MOCK === "1") return NextResponse.next();
-
   const { pathname, search } = request.nextUrl;
   const signedIn = hasSessionCookie(request);
 

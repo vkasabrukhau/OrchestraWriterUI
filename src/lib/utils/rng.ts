@@ -1,4 +1,4 @@
-/** Deterministic PRNG (mulberry32) so mock data is stable across renders. */
+/** Deterministic PRNG (mulberry32) so generated demo data is stable across renders. */
 export function createRng(seed: number) {
   let a = seed >>> 0;
   const next = () => {

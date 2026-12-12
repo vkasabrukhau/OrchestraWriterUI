@@ -17,12 +17,10 @@ export {
 export {
   EXPORT_LOGICAL,
   RESOLUTIONS,
-  captionText,
   AUDIO_BITRATE,
   defaultVideoBitrate,
   estimateMp4Bytes,
   exportFrameCount,
-  safeFilename,
   type ExportFrameRate,
   type ExportResolution,
 } from "./frames";

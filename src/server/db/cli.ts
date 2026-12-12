@@ -1,12 +1,11 @@
-// Database CLI: `tsx src/server/db/cli.ts migrate|seed|ping`
-// (npm run db:migrate / db:seed / db:ping). The server does the same on boot
+// Database CLI: `tsx src/server/db/cli.ts migrate|ping`
+// (npm run db:migrate / db:ping). The server does the same on boot
 // through src/instrumentation.ts; these exist for CI and for running by hand.
 import "./load-env";
 import { env } from "../config/env";
 import { closePool, isConnectionError } from "./client";
 import { runMigrations, waitForDatabase } from "./migrate";
 import { ping } from "./ping";
-import { runSeeds } from "./seed";
 
 const command = process.argv[2];
 
@@ -18,16 +17,11 @@ async function main(): Promise<void> {
       console.log(applied.length === 0 ? "Schema already up to date." : `Applied ${applied.length} file(s).`);
       return;
     }
-    case "seed": {
-      const { ran } = await runSeeds();
-      console.log(ran.length === 0 ? "No seed files." : `Ran ${ran.length} seed file(s).`);
-      return;
-    }
     case "ping":
       await ping();
       return;
     default:
-      console.error("usage: tsx src/server/db/cli.ts migrate|seed|ping");
+      console.error("usage: tsx src/server/db/cli.ts migrate|ping");
       process.exitCode = 2;
   }
 }

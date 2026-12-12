@@ -90,13 +90,6 @@ export function childText(el: XEl | undefined, tag: string): string {
   return child(el, tag)?.text ?? "";
 }
 
-/** Path lookup: path(el, "pitch", "step"). */
-export function path(el: XEl | undefined, ...tags: string[]): XEl | undefined {
-  let cur = el;
-  for (const t of tags) cur = child(cur, t);
-  return cur;
-}
-
 export function num(text: string | undefined): number | null {
   if (text == null || text === "") return null;
   const v = Number(text);

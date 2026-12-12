@@ -35,11 +35,6 @@ export function polarToStage(radius: number, angle: number): PartPosition {
   return { x: clamp01(x), y: clamp01(y) };
 }
 
-/** Tangent angle of the arc at a given angle, for elongating glows along the arc. */
-export function arcTangent(angle: number): number {
-  return angle;
-}
-
 /** Fixed seats for the classic string layout; everyone else spreads along its arc. */
 const STRING_SEATS: Array<[RegExp, number, number]> = [
   [/^violin i$/i, -0.95, 0.3],

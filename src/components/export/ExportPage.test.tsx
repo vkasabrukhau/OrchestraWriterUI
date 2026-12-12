@@ -33,7 +33,6 @@ vi.mock("@/lib/api", async () => {
   api.subscribeJob.mockImplementation(registry.subscribeJob);
   return {
     api,
-    API_MOCK: false,
     onAuthRequired: () => () => {},
     errorMessage: (e: unknown, f: string) => (e instanceof Error ? e.message : f),
   };

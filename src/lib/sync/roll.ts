@@ -1,5 +1,4 @@
 import type { InfoMap } from "@/shared/info-map";
-import { sectionColorsOf } from "@/lib/visualizer/scene";
 import type { DisplaySettings } from "@/shared/project-file";
 import type { Section } from "@/shared/sections";
 import { scoreToRecordingTime, type MeasureAlignment } from "@/shared/sync";
@@ -45,11 +44,6 @@ export interface RollIndex {
 
 export function sectionOf(display: DisplaySettings | null, id: string, fallback: Section): Section {
   return display?.sections?.[id] ?? fallback;
-}
-
-/** Colors per section from the display settings, so the roll matches Customize. */
-export function sectionColorsFor(display: DisplaySettings | null): Record<string, string> {
-  return sectionColorsOf(display);
 }
 
 export function buildRollIndex(infoMap: InfoMap, aligned: MeasureAlignment[], display: DisplaySettings | null): RollIndex {

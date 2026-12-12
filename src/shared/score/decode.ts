@@ -46,8 +46,13 @@ export function decodeXmlText(bytes: Uint8Array): string {
   return new TextDecoder("utf-8").decode(bytes);
 }
 
-/** Largest uncompressed score entry we inflate (a 50 MB .mxl rarely expands past 10×). */
-export const MAX_MXL_ENTRY_BYTES = 400 * 1024 * 1024;
+/**
+ * Largest uncompressed score entry we inflate: the same 50 MB the server
+ * accepts for a plain .musicxml upload, so compressing a score is not a way
+ * around that limit (the parsed tree takes several times the text's size).
+ */
+const MB = 1024 * 1024;
+export const MAX_MXL_ENTRY_BYTES = 50 * MB;
 const MAX_CONTAINER_BYTES = 1024 * 1024;
 
 /**
@@ -84,7 +89,7 @@ function decodeMxl(bytes: Uint8Array, filename: string): DecodeOutcome {
   if (!rootPath) return { ok: false, error: `${filename} does not contain a MusicXML score.` };
   const declared = sizes.get(rootPath) ?? 0;
   if (declared > MAX_MXL_ENTRY_BYTES) {
-    return { ok: false, error: `${filename}: the score inside the archive is ${(declared / 1e6).toFixed(0)} MB; the limit is ${MAX_MXL_ENTRY_BYTES / 1e6} MB.` };
+    return { ok: false, error: `${filename}: the score inside the archive is ${Math.ceil(declared / MB)} MB; the limit is ${MAX_MXL_ENTRY_BYTES / MB} MB.` };
   }
   let entry: Uint8Array | undefined;
   try {
