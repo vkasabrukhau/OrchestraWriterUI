@@ -18,7 +18,6 @@ const { authClient, api, fetchConfig } = vi.hoisted(() => ({
 vi.mock("@/lib/auth/client", () => ({ authClient }));
 vi.mock("@/lib/api", () => ({
   api,
-  API_MOCK: false,
   onAuthRequired: () => () => {},
   errorMessage: (e: unknown, f: string) => (e instanceof Error ? e.message : f),
 }));

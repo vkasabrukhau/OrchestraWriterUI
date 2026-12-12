@@ -16,7 +16,7 @@ const authClient = vi.hoisted(() => ({
 vi.mock("@/lib/auth/client", () => ({ authClient }));
 vi.mock("@/lib/api/http", () => ({ fetchConfig: vi.fn(async () => ({ googleEnabled: false })) }));
 const api = vi.hoisted(() => ({ getProfile: vi.fn(), updateProfile: vi.fn() }));
-vi.mock("@/lib/api", () => ({ api, API_MOCK: false, onAuthRequired: () => () => {} }));
+vi.mock("@/lib/api", () => ({ api, onAuthRequired: () => () => {} }));
 
 import { useSession } from "@/lib/auth/session";
 import { SignInForm, SignUpForm } from "./AuthForm";

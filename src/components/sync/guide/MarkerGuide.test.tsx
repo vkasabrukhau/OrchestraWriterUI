@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SyncState } from "@/shared/sync";
 
 const { api } = vi.hoisted(() => ({ api: { updateProfile: vi.fn(async () => ({})) } }));
-vi.mock("@/lib/api", () => ({ api, API_MOCK: false, onAuthRequired: () => () => {}, errorMessage: (_e: unknown, f: string) => f }));
+vi.mock("@/lib/api", () => ({ api, onAuthRequired: () => () => {}, errorMessage: (_e: unknown, f: string) => f }));
 
 import { useProject } from "@/lib/store/project";
 import { usePlayback } from "@/lib/store/playback";

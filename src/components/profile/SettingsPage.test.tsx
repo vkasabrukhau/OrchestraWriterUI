@@ -8,7 +8,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => nav, usePathname: () => "/s
 vi.mock("@/lib/auth/client", () => ({ authClient: { signIn: {}, signUp: {}, signOut: vi.fn(), getSession: vi.fn() } }));
 vi.mock("@/lib/api/http", () => ({ fetchConfig: vi.fn(async () => ({ googleEnabled: false })) }));
 const api = vi.hoisted(() => ({ getUsage: vi.fn(), deleteAccount: vi.fn(), updateProfile: vi.fn(), getProfile: vi.fn() }));
-vi.mock("@/lib/api", () => ({ api, API_MOCK: false, onAuthRequired: () => () => {} }));
+vi.mock("@/lib/api", () => ({ api, onAuthRequired: () => () => {} }));
 
 import { useSession } from "@/lib/auth/session";
 import { SettingsPage } from "./SettingsPage";

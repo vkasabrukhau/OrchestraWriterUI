@@ -3,15 +3,14 @@
 import { create } from "zustand";
 import type { Director } from "@/shared/domain";
 import type { ProfileDto, ProfileUpdate } from "@/shared/api";
-import { api, API_MOCK, onAuthRequired } from "@/lib/api";
+import { api, onAuthRequired } from "@/lib/api";
 import { fetchConfig } from "@/lib/api/http";
 import { usePreferences } from "@/lib/store/preferences";
 import { authClient } from "./client";
 
 /**
  * Session store. Better Auth owns sign-in/up/out (cookie session); the app
- * profile (`ProfileDto` from GET /api/me) is what pages render. In mock mode
- * (NEXT_PUBLIC_API_MOCK=1) the demo director is always signed in.
+ * profile (`ProfileDto` from GET /api/me) is what pages render.
  */
 export type SessionStatus = "loading" | "signed-in" | "signed-out";
 
@@ -97,11 +96,6 @@ export const useSession = create<SessionState>((set, get) => {
     error: null,
 
     hydrate: async () => {
-      if (API_MOCK) {
-        const profile = await api.getProfile().catch(() => null);
-        applyProfile(profile, { googleEnabled: false, error: null });
-        return;
-      }
       const config = fetchConfig().catch(() => ({ googleEnabled: false }));
       try {
         const { data } = await authClient.getSession();
@@ -119,10 +113,6 @@ export const useSession = create<SessionState>((set, get) => {
 
     signIn: async (email, password) => {
       set({ error: null });
-      if (API_MOCK) {
-        await loadProfile();
-        return;
-      }
       const { error } = await authClient.signIn.email({ email, password });
       if (error) fail(error, "Could not sign in.");
       const profile = await loadProfile();
@@ -131,11 +121,6 @@ export const useSession = create<SessionState>((set, get) => {
 
     signUp: async ({ name, email, password, ensemble, role }) => {
       set({ error: null });
-      if (API_MOCK) {
-        await api.updateProfile({ name, ensemble, role });
-        await loadProfile();
-        return;
-      }
       if (password.length < MIN_PASSWORD) fail({ code: "PASSWORD_TOO_SHORT" }, "");
       const { error } = await authClient.signUp.email({ name, email, password });
       if (error) fail(error, "Could not create the account.");
@@ -153,10 +138,6 @@ export const useSession = create<SessionState>((set, get) => {
 
     signInWithGoogle: async () => {
       set({ error: null });
-      if (API_MOCK) {
-        await loadProfile();
-        return;
-      }
       const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
       const next = params?.get("next");
       const callbackURL = next && next.startsWith("/") ? next : "/library";
@@ -165,19 +146,17 @@ export const useSession = create<SessionState>((set, get) => {
     },
 
     signOut: async () => {
-      if (!API_MOCK) {
-        try {
-          await authClient.signOut();
-        } catch {
-          /* the cookie may already be gone; the UI signs out regardless */
-        }
+      try {
+        await authClient.signOut();
+      } catch {
+        /* the cookie may already be gone; the UI signs out regardless */
       }
       applyProfile(null, { error: null });
     },
 
     updateProfile: async (patch) => {
       const profile = await api.updateProfile(patch);
-      if (get().status === "signed-in" || API_MOCK) applyProfile(profile);
+      if (get().status === "signed-in") applyProfile(profile);
     },
   };
 });

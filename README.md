@@ -43,8 +43,6 @@ For a small project of your own: **New project** → drop
 `fixtures/scores/orchestra-demo.musicxml` and, if you want the Sync step,
 `fixtures/audio/orchestra-demo.mp3`.
 
-Design review without a backend: `NEXT_PUBLIC_API_MOCK=1 npm run dev`.
-
 | Route | Screen |
 |---|---|
 | `/sign-in`, `/sign-up` | accounts (email + password, Google when configured) |
