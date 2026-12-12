@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Check } from "lucide-react";
+import { Check } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useProject } from "@/lib/store/project";
 import { usePlayback } from "@/lib/store/playback";
@@ -45,14 +45,16 @@ export function ExportPage({ projectId }: { projectId: string }) {
   const uploadedSec = recordingSec ?? summary.durationSec;
 
   return (
-    <div className="space-y-6">
+    <div className="fade-up mx-auto max-w-[960px] space-y-5">
+      {/* the step rail names the page; the header line says which piece is being exported */}
       <PageHeader
+        quiet
         title="Export"
         meta={
           <>
-            <span>
+            <span className="display text-[1.375rem] text-ink">
               {summary.title}
-              {summary.subtitle && <em className="font-serif"> {summary.subtitle}</em>}
+              {summary.subtitle && <em> {summary.subtitle}</em>}
             </span>
             {summary.movement && (
               <>
@@ -64,11 +66,16 @@ export function ExportPage({ projectId }: { projectId: string }) {
             <span className="tnum">{summary.parts} parts</span>
           </>
         }
+        actions={
+          <Button variant="ghost" size="sm" href="/library" leading={<Check size={14} aria-hidden />}>
+            Done
+          </Button>
+        }
       />
       <PendingMarkersNotice projectId={projectId} />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <ProjectFileCard projectId={projectId} defaultName={slug} onExported={reloadHistory} />
+      {/* one sheet, two outputs: the video is the product, the project file is a save */}
+      <div className="card divide-y divide-line">
         <VideoCard
           projectId={projectId}
           defaultName={slug}
@@ -76,19 +83,10 @@ export function ExportPage({ projectId }: { projectId: string }) {
           durations={{ uploaded: uploadedSec, generated: generatedSec }}
           onExported={reloadHistory}
         />
+        <ProjectFileCard projectId={projectId} defaultName={slug} onExported={reloadHistory} />
       </div>
 
       <ExportHistory state={history} onRetry={reloadHistory} />
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
-        <Button variant="ghost" href={`/projects/${projectId}/preview`} leading={<ArrowLeft size={14} />}>
-          Back to Preview
-        </Button>
-        <Button variant="outline" href="/library" leading={<Check size={14} />}>
-          Done
-        </Button>
-      </div>
     </div>
   );
 }
-

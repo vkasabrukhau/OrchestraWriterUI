@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, CheckCircle2, Circle, CircleHelp } from "lucide-react";
+import { BookOpen, CheckCircle2, Circle, CircleHelp, X } from "lucide-react";
 import { appliedOf, pendingOf } from "@/shared/sync";
 import { useProject } from "@/lib/store/project";
 import { usePlayback } from "@/lib/store/playback";
@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/Button";
 import { Collapsible } from "@/components/ui/Collapsible";
 import { Dialog } from "@/components/ui/Dialog";
 import { Kbd } from "@/components/ui/Kbd";
+import type { TooltipSide } from "@/components/ui/Tooltip";
+import { ToolButton } from "../workspace/tools";
 import { GUIDE_INTRO, GUIDE_KEYS, GUIDE_STEPS, type GuideSnapshot } from "./content";
 import { useMarkerGuide } from "./useMarkerGuide";
 
@@ -34,12 +36,12 @@ export function useGuideSnapshot(): GuideSnapshot {
 }
 
 /** The help button in the Sync sidebar: opens the whole guide. */
-export function MarkerGuideButton() {
+export function MarkerGuideButton({ side }: { side?: TooltipSide }) {
   const openReference = useMarkerGuide((s) => s.openReference);
   return (
-    <button type="button" className="rounded p-1 text-ink-3 hover:bg-paper-3 hover:text-ink" aria-label="Marker guide" title="Marker guide: how to place markers" onClick={openReference}>
+    <ToolButton label="Marker guide" tip="Marker guide: how to place markers" size="md" side={side} onClick={openReference}>
       <CircleHelp size={15} />
-    </button>
+    </ToolButton>
   );
 }
 
@@ -97,23 +99,19 @@ export function MarkerGuideDialogs() {
         width="lg"
         title="Marker guide"
         description={GUIDE_INTRO.lead}
+        // the dialog's own close button closes it; the footer holds the one way forward
         footer={
-          <>
-            <Button variant="ghost" size="sm" onClick={() => useMarkerGuide.setState({ phase: "idle" })}>
-              Close
-            </Button>
-            <Button size="sm" leading={<BookOpen size={13} />} onClick={() => begin(now)}>
-              Start the walkthrough
-            </Button>
-          </>
+          <Button size="sm" leading={<BookOpen size={13} />} onClick={() => begin(now)}>
+            Start the walkthrough
+          </Button>
         }
       >
         <div className="scroll-thin max-h-[56vh] space-y-5 overflow-y-auto pr-2 text-[13.5px] leading-relaxed text-ink-2">
           <ol className="space-y-5">
             {GUIDE_STEPS.map((s, i) => (
               <li key={s.id}>
-                <h3 className="font-serif text-[1.05rem] text-ink">
-                  <span className="tnum text-ink-3">{i + 1}.</span> {s.title}
+                <h3 className="text-[14px] font-semibold text-ink">
+                  <span className="tnum font-normal text-ink-3">{i + 1}.</span> {s.title}
                 </h3>
                 {s.body.map((p) => (
                   <p key={p} className="mt-1.5">
@@ -132,7 +130,7 @@ export function MarkerGuideDialogs() {
             ))}
           </ol>
           <section aria-labelledby="guide-keys">
-            <h3 id="guide-keys" className="font-serif text-[1.05rem] text-ink">
+            <h3 id="guide-keys" className="text-[14px] font-semibold text-ink">
               Keys
             </h3>
             <dl className="mt-2 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 text-[13px]">
@@ -181,28 +179,29 @@ export function GuideCoach() {
   };
 
   return (
-    <section aria-label="Marker guide walkthrough" data-testid="marker-guide-coach" className="scroll-thin max-h-[46vh] overflow-y-auto rounded-md border border-accent bg-accent-soft p-2.5 text-[12.5px] leading-relaxed text-ink-2">
+    // the same blue wash as the part of the workspace the step outlines (globals.css, [data-guide-target])
+    <section aria-label="Marker guide walkthrough" data-testid="marker-guide-coach" className="fade-up scroll-thin max-h-[46vh] overflow-y-auto rounded-[var(--radius)] bg-mark-soft p-3 text-[12.5px] leading-relaxed text-ink-2">
       <div className="flex items-center gap-2">
-        <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-accent-3">
+        <p className="text-[11px] text-ink-3">
           Marker guide · <span className="tnum">step {index + 1} of {GUIDE_STEPS.length}</span>
         </p>
-        <button type="button" className="ml-auto text-[11px] text-ink-3 hover:text-ink hover:underline" onClick={later}>
-          Exit guide
-        </button>
+        <ToolButton label="Exit guide" className="-mr-1 -mt-1 ml-auto" onClick={later}>
+          <X size={13} />
+        </ToolButton>
       </div>
       <div className="mt-1.5 flex gap-1" aria-hidden>
         {GUIDE_STEPS.map((s, i) => (
-          <span key={s.id} className={cx("h-1 flex-1 rounded-full", i < index || completed.includes(s.id) ? "bg-accent" : i === index ? "bg-accent-3" : "bg-line-strong")} />
+          <span key={s.id} className={cx("h-1 flex-1 rounded-full transition-colors", i < index || completed.includes(s.id) ? "bg-mark" : i === index ? "bg-mark/45" : "bg-line-strong")} />
         ))}
       </div>
-      <h3 className="mt-2 font-serif text-[1.05rem] leading-snug text-ink">{step.title}</h3>
+      <h3 className="mt-2.5 text-[14px] font-semibold leading-snug text-ink">{step.title}</h3>
       {step.body.map((p) => (
         <p key={p} className="mt-1">
           {p}
         </p>
       ))}
-      <p className="mt-2 flex items-start gap-1.5 rounded bg-paper px-2 py-1.5 text-ink" role="status">
-        {done ? <CheckCircle2 size={14} className="mt-[3px] shrink-0 text-[var(--conf-high)]" aria-hidden /> : <Circle size={14} className="mt-[3px] shrink-0 text-accent-3" aria-hidden />}
+      <p className="mt-2.5 flex items-start gap-2 rounded-[var(--radius-sm)] bg-paper-2 px-2.5 py-2 text-ink" role="status">
+        {done ? <CheckCircle2 size={14} className="mt-[3px] shrink-0 text-ok" aria-hidden /> : <Circle size={14} className="mt-[3px] shrink-0 text-mark" aria-hidden />}
         <span>
           {done ? <span className="font-medium">Done. </span> : <span className="font-medium">Do this: </span>}
           {done ? step.doneText : step.action}
@@ -215,13 +214,15 @@ export function GuideCoach() {
           ))}
         </ul>
       </Collapsible>
-      <div className="mt-2 flex items-center gap-1.5">
+      {/* Continue stays the view's one primary action: the way on is a raised pill once the step is done, plain text while it is not */}
+      <div className="mt-1.5 flex items-center gap-1.5">
         <Button variant="ghost" size="sm" onClick={() => move(index - 1)} disabled={index === 0}>
           Back
         </Button>
         <span className="ml-auto" />
         {last ? (
           <Button
+            variant="outline"
             size="sm"
             onClick={() => {
               finish();
@@ -231,7 +232,7 @@ export function GuideCoach() {
             Finish
           </Button>
         ) : (
-          <Button size="sm" variant={done ? "primary" : "outline"} onClick={() => move(index + 1)}>
+          <Button size="sm" variant={done ? "outline" : "ghost"} onClick={() => move(index + 1)}>
             {done ? "Next" : "Skip this step"}
           </Button>
         )}

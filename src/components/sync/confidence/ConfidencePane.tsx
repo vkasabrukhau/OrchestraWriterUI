@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { InfoMap } from "@/shared/info-map";
 import { markerPosition } from "@/shared/sync";
 import { useProject } from "@/lib/store/project";
@@ -15,10 +15,12 @@ import { useSyncActions } from "../workspace/SyncActions";
 /**
  * The confidence map (owner: reuse the current component, plus markers and
  * the current location): one column per bar colored by the last sync's
- * confidence, bars with a pending marker hatched, marker pins above it.
+ * confidence, bars with a pending marker hatched, marker pins above it. The
+ * average confidence closes the legend row; `note` follows it.
  */
-export function ConfidencePane({ infoMap, current }: { infoMap: InfoMap; current: number }) {
+export function ConfidencePane({ infoMap, current, note }: { infoMap: InfoMap; current: number; note?: ReactNode }) {
   const auto = useProject((s) => s.sync?.auto);
+  const average = useProject((s) => s.sync?.averageConfidence);
   const selected = useSyncUi((s) => s.selected);
   const { list, bars } = useDisplayedMarkers();
   const { jumpTo } = useSyncActions();
@@ -50,7 +52,19 @@ export function ConfidencePane({ infoMap, current }: { infoMap: InfoMap; current
         onPick={(m) => jumpTo({ measure: m, position: 0 })}
         labelOf={(m) => barNumber(infoMap, m)}
         className="min-h-0 flex-1"
-        barClassName="h-[max(24px,calc(100%-44px))]"
+        trailing={
+          average !== undefined && (
+            <>
+              <span>{Math.round(average)}% average confidence</span>
+              {note && (
+                <>
+                  <span aria-hidden>·</span>
+                  {note}
+                </>
+              )}
+            </>
+          )
+        }
       />
     </div>
   );

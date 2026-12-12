@@ -1,13 +1,17 @@
 "use client";
 
-import { useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useMemo, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import type { MeasureAlignment } from "@/shared/sync";
 import { CONFIDENCE_BANDS, confidenceBand } from "@/shared/sync";
+import { cx } from "@/lib/utils/format";
+import { Tooltip } from "@/components/ui/Tooltip";
 
 /**
  * Whole-piece confidence overview: one thin column per bar, colored by band,
  * with the page's one confidence legend underneath. Click or drag to pick a
- * bar; arrow keys move the selection.
+ * bar; arrow keys move the selection. The strip takes the height its parent
+ * leaves; the legend names the three bands, and each entry's range or meaning
+ * is its tooltip (ADR 0048).
  */
 export function ConfidenceStrip({
   aligned,
@@ -18,13 +22,14 @@ export function ConfidenceStrip({
   labelOf = String,
   pending,
   className,
-  barClassName = "h-9",
+  trailing,
 }: {
   aligned: MeasureAlignment[];
   manual: Set<number>;
   /** bars holding a marker change that a recompute has not applied (hatched) */
   pending?: Set<number>;
-  barClassName?: string;
+  /** at the right end of the legend row (the average confidence) */
+  trailing?: ReactNode;
   current: number;
   selected: number | null;
   onPick: (measure: number) => void;
@@ -57,10 +62,10 @@ export function ConfidenceStrip({
   const focusConf = aligned[focus - 1]?.confidence;
 
   return (
-    <div className={className}>
+    <div className={cx("flex flex-col", className)}>
       <div
         ref={ref}
-        className={`focus-round relative ${barClassName} w-full cursor-crosshair overflow-hidden rounded-[var(--radius-sm)] border border-line bg-paper-3`}
+        className="relative min-h-4 w-full flex-1 cursor-crosshair overflow-hidden rounded-[var(--radius-xs)] bg-paper-3"
         onPointerDown={pick}
         onPointerMove={(e) => e.buttons === 1 && pick(e)}
         onKeyDown={onKeyDown}
@@ -76,8 +81,9 @@ export function ConfidenceStrip({
           {cols.map((c, i) => (
             <rect key={c.n} x={i} y={10 - Math.max(2, (c.c / 100) * 10)} width={1} height={Math.max(2, (c.c / 100) * 10)} fill={c.token} opacity={manual.has(c.n) ? 1 : 0.75} />
           ))}
+          {/* a bar with a marker: the markers' own blue, so it is not read as the position line (ink) */}
           {[...manual].map((m) => (
-            <rect key={m} x={m - 1} y={0} width={1} height={10} fill="var(--ink)" opacity={0.6} />
+            <rect key={m} x={m - 1} y={0} width={1} height={10} fill="var(--score-marker)" opacity={0.85} />
           ))}
         </svg>
         {pending &&
@@ -91,23 +97,34 @@ export function ConfidenceStrip({
             style={{ left: `${((selected - 1) / n) * 100}%`, width: `${Math.max(0.4, 100 / n)}%` }}
           />
         )}
-        {n > 0 && <div className="pointer-events-none absolute top-0 bottom-0 w-px bg-accent-2 shadow-[0_0_6px_var(--accent-glow)]" style={{ left: `${((current - 0.5) / n) * 100}%` }} />}
+        {n > 0 && <div className="pointer-events-none absolute top-0 bottom-0 w-[1.5px] -translate-x-1/2 bg-ink" style={{ left: `${((current - 0.5) / n) * 100}%` }} />}
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-3" aria-label="Confidence legend">
-        {CONFIDENCE_BANDS.map((b) => (
-          <span key={b.id} className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm" style={{ background: b.token }} aria-hidden />
-            {b.label} <span className="text-ink-4">{b.description}</span>
-          </span>
-        ))}
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-[2px] bg-ink" aria-hidden /> Marker
-        </span>
-        {pending && (
-          <span className="inline-flex items-center gap-1.5">
-            <span className="pending-hatch h-2.5 w-3 rounded-sm" aria-hidden /> Pending marker: recompute to apply
-          </span>
-        )}
+      <div className="mt-1.5 flex shrink-0 flex-wrap items-center justify-between gap-x-5 gap-y-0.5 text-[11px] leading-4 text-ink-3">
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-0.5" aria-label="Confidence legend">
+          {CONFIDENCE_BANDS.map((b) => (
+            <Tooltip key={b.id} label={`${b.label}: ${b.description}`}>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-[2px]" style={{ background: b.token }} aria-hidden />
+                {b.label}
+                <span className="sr-only"> {b.description}</span>
+              </span>
+            </Tooltip>
+          ))}
+          <Tooltip label="A bar that has a marker">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-[2px] bg-mark" aria-hidden /> Marker
+            </span>
+          </Tooltip>
+          {pending && (
+            <Tooltip label="Pending marker: recompute to apply">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="pending-hatch h-2.5 w-3 rounded-[2px]" aria-hidden /> Pending
+                <span className="sr-only"> marker: recompute to apply</span>
+              </span>
+            </Tooltip>
+          )}
+        </div>
+        {trailing && <div className="tnum flex flex-wrap items-center gap-x-1.5">{trailing}</div>}
       </div>
     </div>
   );

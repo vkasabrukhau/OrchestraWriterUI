@@ -56,7 +56,7 @@ function MotifRow({ infoMap, pxPerSec, shift }: { infoMap: InfoMap; pxPerSec: nu
   return (
     <div className="flex shrink-0 border-b border-line" style={{ height: MOTIF_ROW + 4 }}>
       <div className="flex w-[var(--tl-label)] shrink-0 items-center border-r border-line px-2">
-        <span className="min-w-0 truncate text-[11px] font-semibold text-ink-2" title={`Motif: ${active.name}`}>
+        <span className="min-w-0 truncate text-[12px] font-medium text-ink-2" title={`Motif: ${active.name}`}>
           {active.name}
         </span>
       </div>
@@ -69,7 +69,7 @@ function MotifRow({ infoMap, pxPerSec, shift }: { infoMap: InfoMap; pxPerSec: nu
             onClick={() => seekScoreTime(o.startTime)}
             title={`${names.get(o.partId)} · bar ${barNumber(infoMap, o.startMeasure)} · ${Math.round(o.similarity * 100)}% match`}
             aria-label={`${names.get(o.partId)}, bar ${barNumber(infoMap, o.startMeasure)}${o.status === "suggested" ? ", suggested" : ""}`}
-            className={cx("absolute top-[3px] rounded-[3px] border-[1.5px] border-ink hover:bg-paper-3", o.status === "suggested" && "border-dashed")}
+            className={cx("press absolute top-[3px] rounded-[var(--radius-xs)] border-[1.5px] border-ink hover:bg-paper-3", o.status === "suggested" && "border-dashed")}
             style={{ left: shift + o.startTime * pxPerSec, width: Math.max(3, (o.endTime - o.startTime) * pxPerSec), height: MOTIF_ROW - 2 }}
           />
         ))}

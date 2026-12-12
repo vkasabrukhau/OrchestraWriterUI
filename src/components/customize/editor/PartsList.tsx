@@ -13,9 +13,10 @@ import { PARTS_SEARCH_THRESHOLD, partsListModel } from "@/lib/editor/parts-list"
 import { cx } from "@/lib/utils/format";
 import { nextFreeName } from "@/lib/utils/names";
 import { Dyn } from "@/components/music/Dyn";
-import { FieldBox, bareInput } from "@/components/editor/parts";
+import { EditorButton, FieldBox, ToolButton, bareInput } from "@/components/editor/parts";
 import { toast } from "@/components/ui/toast";
 import { groupsOf } from "@/lib/visualizer/scene";
+import { TextButton, rowPress, tickBox } from "./fields";
 
 /**
  * Every part of the score, grouped by section (ADR 0029): the way to find a
@@ -74,7 +75,7 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       {searchable && (
         <FieldBox>
           <Search size={12} className="shrink-0 text-ink-3" aria-hidden />
@@ -93,123 +94,114 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
             className={cx(bareInput, "[&::-webkit-search-cancel-button]:hidden")}
           />
           {query && (
-            <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="shrink-0 text-ink-3 hover:text-ink">
+            <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="press -mr-1 grid h-5 w-5 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-paper-4 hover:text-ink">
               <X size={12} aria-hidden />
             </button>
           )}
         </FieldBox>
       )}
 
-      <div className="flex min-h-5 items-center gap-3 text-[12px] text-ink-2">
-        <span aria-live="polite" className="flex-1">
+      <div className="flex min-h-7 items-center gap-0.5 text-[12px]">
+        <span aria-live="polite" className="min-w-0 flex-1 truncate text-ink-3">
           {selecting ? `${checked.length} ticked` : hidden === 0 ? `All ${total} parts shown` : `${hidden} of ${total} hidden`}
         </span>
-        {!selecting && hidden > 0 && (
-          <button type="button" onClick={showAll} className="font-medium text-accent-3 hover:underline">
-            Show all
-          </button>
-        )}
-        <button
-          type="button"
+        {!selecting && hidden > 0 && <TextButton onClick={showAll}>Show all</TextButton>}
+        <TextButton
           onClick={() => {
             useCustomizeUi.getState().setChecked(selecting ? null : []);
             setNaming(null);
           }}
           aria-pressed={selecting}
-          className="font-medium text-accent-3 hover:underline"
+          title={selecting ? undefined : "Tick parts to make a color group"}
+          className={cx("-mr-1.5", selecting && "bg-accent-soft text-ink")}
         >
           {selecting ? "Done" : "Select"}
-        </button>
+        </TextButton>
       </div>
 
-      {selecting && (
-        <div className="space-y-1.5 rounded-[var(--radius-sm)] bg-paper-2 p-2">
-          {naming === null ? (
-            <button
-              type="button"
-              onClick={() => setNaming("")}
-              disabled={checked.length === 0}
-              className="h-7 w-full rounded-[var(--radius-sm)] bg-ink text-[12px] font-medium text-paper disabled:opacity-40"
-            >
-              {checked.length === 0 ? "Tick parts to make a color group" : `Make a color group of ${checked.length}`}
-            </button>
-          ) : (
-            <form
-              className="flex items-center gap-1.5"
-              onSubmit={(e) => {
-                e.preventDefault();
-                makeGroup();
-              }}
-            >
-              <FieldBox className="flex-1">
-                <input
-                  autoFocus
-                  value={naming}
-                  onChange={(e) => setNaming(e.target.value.slice(0, 80))}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") {
-                      e.stopPropagation();
-                      setNaming(null);
-                    }
-                  }}
-                  placeholder="Name, e.g. Melody"
-                  aria-label="New color group name"
-                  className={bareInput}
-                />
-              </FieldBox>
-              <button type="submit" className="h-7 rounded-[var(--radius-sm)] bg-ink px-2.5 text-[12px] font-medium text-paper">
-                Create
-              </button>
-            </form>
-          )}
-        </div>
-      )}
+      {selecting &&
+        (naming !== null ? (
+          <form
+            className="flex items-center gap-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              makeGroup();
+            }}
+          >
+            <FieldBox className="min-w-0 flex-1">
+              <input
+                autoFocus
+                value={naming}
+                onChange={(e) => setNaming(e.target.value.slice(0, 80))}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.stopPropagation();
+                    setNaming(null);
+                  }
+                }}
+                placeholder="Name, e.g. Melody"
+                aria-label="New color group name"
+                className={bareInput}
+              />
+            </FieldBox>
+            <EditorButton type="submit" variant="primary">
+              Create
+            </EditorButton>
+          </form>
+        ) : checked.length === 0 ? (
+          <p className="flex min-h-7 items-center text-[12px] text-ink-3">Tick parts to make a color group</p>
+        ) : (
+          <EditorButton variant="primary" className="w-full" onClick={() => setNaming("")}>
+            {`Make a color group of ${checked.length}`}
+          </EditorButton>
+        ))}
 
-      {groups.length === 0 && <p className="text-[12px] text-ink-2">No part matches “{query}”.</p>}
+      {groups.length === 0 && <p className="text-[12px] text-ink-3">No part matches “{query}”.</p>}
 
       <ul aria-label="Parts" className="-mx-1.5 space-y-1.5">
         {groups.map((g) => (
           <li key={g.section}>
-            <div className="flex h-7 items-center gap-1.5 px-1.5">
-              <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: sectionColor(display, g.section) }} />
-              <h4 className="min-w-0 flex-1 truncate text-[12px] font-semibold text-ink-2">{g.section}</h4>
-              {g.shown < g.total && <span className="tnum shrink-0 text-[11.5px] text-ink-2">{`${g.shown} of ${g.total} shown`}</span>}
-              {selecting ? (
+            <div className="group/part flex h-7 items-center gap-2 pl-1.5 pr-0.5">
+              {selecting && (
                 <input
                   type="checkbox"
                   aria-label={`Tick all ${g.section}`}
                   checked={g.parts.every((p) => checked.includes(p.id))}
                   onChange={(e) => tickMany(g.parts.map((p) => p.id), e.target.checked)}
-                  className="mr-1.5 h-3.5 w-3.5 accent-ink"
+                  className={tickBox}
                 />
-              ) : (
-                <EyeButton visible={g.shown > 0} label={`${g.shown > 0 ? "Hide" : "Show"} all ${g.section}`} onClick={() => setSectionVisible(g.section, g.shown === 0)} />
               )}
+              <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: sectionColor(display, g.section) }} />
+              <h4 className="min-w-0 flex-1 truncate text-[12px] font-medium text-ink-2">{g.section}</h4>
+              {g.shown < g.total && <span className="tnum shrink-0 text-[11px] text-ink-3">{`${g.shown} of ${g.total} shown`}</span>}
+              {!selecting && <EyeButton visible={g.shown > 0} label={`${g.shown > 0 ? "Hide" : "Show"} all ${g.section}`} onClick={() => setSectionVisible(g.section, g.shown === 0)} />}
             </div>
             <ul aria-label={g.section}>
               {g.parts.map((p) => {
                 const selected = selectedId === p.id;
                 return (
-                  <li key={p.id} className={cx("flex h-7 items-center gap-1 rounded-[var(--radius-sm)] pr-1.5", selected ? "bg-paper-3" : "hover:bg-paper-2")}>
+                  <li key={p.id} className={cx("group/part flex h-7 items-center gap-1 rounded-[var(--radius-sm)] pr-0.5 transition-colors duration-100", selected ? "bg-accent-soft" : "hover:bg-paper-3")}>
                     {selecting && (
                       <input
                         type="checkbox"
                         aria-label={`Tick ${p.name}`}
                         checked={checked.includes(p.id)}
                         onChange={(e) => tick(p.id, e.target.checked)}
-                        className="ml-1.5 h-3.5 w-3.5 shrink-0 accent-ink"
+                        className={cx(tickBox, "ml-1.5")}
                       />
                     )}
                     <button
                       type="button"
                       onClick={() => (selecting ? tick(p.id, !checked.includes(p.id)) : select(p.id))}
                       aria-current={selected || undefined}
-                      className={cx("focus-round flex h-full min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-sm)] text-left", selecting ? "pl-1" : "pl-5")}
+                      className={cx("group/row flex h-full min-w-0 flex-1 rounded-[var(--radius-sm)] text-left", selecting ? "pl-1" : "pl-5.5")}
                     >
-                      <span aria-hidden className={cx("h-2 w-2 shrink-0 rounded-full", !p.visible && "opacity-30")} style={{ background: partColor(infoMap, display, p.id) }} />
-                      <span className={cx("min-w-0 flex-1 truncate text-[12px]", p.visible ? "text-ink" : "text-ink-3 line-through decoration-ink-4")}>{p.name}</span>
-                      {p.visible && <LiveDynamic id={p.id} />}
-                      {!p.visible && <span className="sr-only">(hidden)</span>}
+                      <span className={cx("flex h-full min-w-0 flex-1 items-center gap-2", rowPress)}>
+                        <span aria-hidden className={cx("h-2 w-2 shrink-0 rounded-full", !p.visible && "opacity-30")} style={{ background: partColor(infoMap, display, p.id) }} />
+                        <span className={cx("min-w-0 flex-1 truncate text-[12px]", p.visible ? "text-ink" : "text-ink-3 line-through decoration-ink-4")}>{p.name}</span>
+                        {p.visible && <LiveDynamic id={p.id} />}
+                        {!p.visible && <span className="sr-only">(hidden)</span>}
+                      </span>
                     </button>
                     <EyeButton visible={p.visible} label={`${p.visible ? "Hide" : "Show"} ${p.name}`} onClick={() => setVisible(p.id, !p.visible)} />
                   </li>
@@ -229,16 +221,21 @@ function LiveDynamic({ id }: { id: string }) {
   return dyn ? <Dyn value={dyn} size="sm" className="shrink-0 text-ink-2" /> : null;
 }
 
+/**
+ * Show or hide a part (or a section). A shown part's eye stays out of sight
+ * until its row is under the pointer or the button has focus, so the column
+ * reads as a list of what is hidden; a hidden part's closed eye always shows.
+ */
 function EyeButton({ visible, label, onClick }: { visible: boolean; label: string; onClick: () => void }) {
   return (
-    <button
-      type="button"
+    <ToolButton
+      label={label}
+      size="sm"
+      tipSide="left"
       onClick={onClick}
-      aria-label={label}
-      title={label}
-      className="focus-round grid h-6 w-6 shrink-0 place-items-center rounded-[var(--radius-sm)] text-ink-2 hover:bg-paper-3 hover:text-ink"
+      className={cx(visible && "opacity-0 transition-opacity duration-100 focus-visible:opacity-100 group-hover/part:opacity-100 [@media(hover:none)]:opacity-100")}
     >
       {visible ? <Eye size={13} aria-hidden /> : <EyeOff size={13} aria-hidden className="text-ink-3" />}
-    </button>
+    </ToolButton>
   );
 }

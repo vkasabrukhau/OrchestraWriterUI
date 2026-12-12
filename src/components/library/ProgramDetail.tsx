@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useMemo, useState, type FormEvent, type ReactNode, type Ref } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp, Mic, MoreHorizontal, Play, Plus, Trash2, X } from "lucide-react";
@@ -12,7 +12,7 @@ import { errorMessage } from "@/lib/api/errors";
 import { cx, formatDuration, formatTime } from "@/lib/utils/format";
 import { PageHeader, Dot } from "@/components/shell/PageHeader";
 import { StageThumb } from "@/components/visualizer/StageThumb";
-import { Button } from "@/components/ui/Button";
+import { Button, type ButtonProps } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Textarea } from "@/components/ui/Field";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -32,7 +32,7 @@ export function ProgramDetail({ programId }: { programId: string }) {
 
   if (res.error && res.data === undefined) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-4">
         <BackLink />
         <LoadError error={res.error} message={res.errorText} onRetry={res.reload} />
       </div>
@@ -43,25 +43,25 @@ export function ProgramDetail({ programId }: { programId: string }) {
   return <ProgramView data={res.data} mutate={res.mutate} />;
 }
 
-function BackLink() {
+/** Back to the list: an arrow, named for where it goes. */
+function BackLink({ className }: { className?: string }) {
   return (
-    <Link href="/programs" className="inline-flex items-center gap-1 text-[13px] text-ink-3 hover:text-ink">
-      <ArrowLeft size={13} aria-hidden /> All programs
-    </Link>
+    <Tooltip label="All programs" side="bottom">
+      <Button href="/programs" variant="ghost" size="icon-sm" aria-label="All programs" className={cx("-ml-2", className)}>
+        <ArrowLeft size={16} aria-hidden />
+      </Button>
+    </Tooltip>
   );
 }
 
 function ProgramNotFound() {
   return (
-    <div className="space-y-6">
-      <BackLink />
-      <div className="card flex flex-col items-center gap-3 px-6 py-14 text-center">
-        <h1 className="display text-[2rem]">Program not found</h1>
-        <p className="max-w-md text-sm text-ink-3">It may have been deleted, or the link belongs to another account.</p>
-        <Button href="/programs" variant="outline" size="sm">
-          All programs
-        </Button>
-      </div>
+    <div className="fade-up flex flex-col items-center gap-3 px-6 py-20 text-center">
+      <h1 className="text-xl font-medium tracking-tight text-ink">Program not found</h1>
+      <p className="max-w-md text-sm text-ink-3">It may have been deleted, or the link belongs to another account.</p>
+      <Button href="/programs" variant="secondary" size="sm" className="mt-3">
+        All programs
+      </Button>
     </div>
   );
 }
@@ -70,11 +70,10 @@ function ProgramSkeleton() {
   return (
     <div className="space-y-8" aria-busy="true" aria-label="Loading program">
       <div>
-        <Skeleton className="mb-4 h-4 w-24" />
-        <Skeleton className="h-10 w-72 max-w-full" />
+        <Skeleton className="h-9 w-72 max-w-full" />
         <Skeleton className="mt-2.5 h-4 w-60 max-w-full" />
       </div>
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="card divide-y divide-line overflow-hidden">
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex items-center gap-4 px-5 py-3.5">
@@ -88,9 +87,9 @@ function ProgramSkeleton() {
             </div>
           ))}
         </div>
-        <div className="card p-5">
-          <Skeleton className="h-6 w-24" />
-          <Skeleton className="mt-3 h-36 w-full" />
+        <div>
+          <Skeleton className="h-4 w-12" />
+          <Skeleton className="mt-3 h-36 w-full rounded-[var(--radius)]" />
         </div>
       </div>
     </div>
@@ -173,114 +172,108 @@ function ProgramView({
     router.push("/programs");
   };
 
+  const hasPieces = projects.length > 0;
+
   return (
     <div className="space-y-8">
       <div className="fade-up">
-        <div className="mb-4">
-          <BackLink />
-        </div>
-        <PageHeader
-          title={
-            <span className="inline-flex items-center gap-3">
-              <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: SECTION_TOKEN[program.color] }} aria-hidden />
-              {program.name}
-            </span>
-          }
-          meta={
-            <>
-              <span>{formatProgramDate(program.date)}</span>
-              {program.venue && (
-                <>
-                  <Dot />
-                  <span>{program.venue}</span>
-                </>
-              )}
-              {program.season && (
-                <>
-                  <Dot />
-                  <span>{program.season}</span>
-                </>
-              )}
-              <Dot />
-              <span className="tnum">{plural(projects.length, "piece")}</span>
-              {projects.length > 0 && (
-                <>
-                  <Dot />
-                  <span className="tnum">{formatDuration(total)}</span>
-                </>
-              )}
-            </>
-          }
-          actions={
-            <>
-              <Button variant="outline" size="sm" leading={<Plus size={14} aria-hidden />} onClick={() => setAddOpen(true)}>
-                Add pieces
-              </Button>
-              {first ? (
-                <Button href={`/projects/${first.id}/preview`} variant="primary" size="sm" leading={<Play size={14} aria-hidden />}>
-                  Present
-                </Button>
-              ) : (
-                <Tooltip label={projects.length === 0 ? "Add a piece first" : "No piece is ready to present yet"}>
-                  <Button variant="primary" size="sm" leading={<Play size={14} aria-hidden />} disabled>
+        <div className="flex items-start gap-1.5">
+          <BackLink className="mt-0.5 md:mt-1.5" />
+          <PageHeader
+            className="min-w-0 flex-1"
+            title={
+              <span className="inline-flex items-center gap-3">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SECTION_TOKEN[program.color] }} aria-hidden />
+                {program.name}
+              </span>
+            }
+            meta={
+              <>
+                <span>{formatProgramDate(program.date)}</span>
+                {program.venue && (
+                  <>
+                    <Dot />
+                    <span>{program.venue}</span>
+                  </>
+                )}
+                {program.season && (
+                  <>
+                    <Dot />
+                    <span>{program.season}</span>
+                  </>
+                )}
+                <Dot />
+                <span className="tnum">{plural(projects.length, "piece")}</span>
+                {hasPieces && (
+                  <>
+                    <Dot />
+                    <span className="tnum">{formatDuration(total)}</span>
+                  </>
+                )}
+              </>
+            }
+            actions={
+              <>
+                {/* an empty program asks for pieces in the middle of the page instead; there is nothing to present yet */}
+                {hasPieces && (
+                  <Button variant="secondary" size="sm" leading={<Plus size={14} aria-hidden />} onClick={() => setAddOpen(true)}>
+                    Add pieces
+                  </Button>
+                )}
+                {first ? (
+                  <Button href={`/projects/${first.id}/preview`} variant="primary" size="sm" leading={<Play size={14} aria-hidden />}>
                     Present
                   </Button>
-                </Tooltip>
-              )}
-              <Menu
-                align="end"
-                trigger={
-                  <Button variant="ghost" size="icon-sm" aria-label="More program actions">
-                    <MoreHorizontal size={16} aria-hidden />
-                  </Button>
-                }
-              >
-                <MenuItem tone="danger" icon={<Trash2 size={15} />} onSelect={() => window.setTimeout(() => setDeleteOpen(true), 0)}>
-                  Delete program…
-                </MenuItem>
-              </Menu>
-            </>
-          }
-        />
-        {program.description && <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-ink-2">{program.description}</p>}
+                ) : hasPieces ? (
+                  <Tooltip label="No piece is ready to present yet">
+                    <Button variant="primary" size="sm" leading={<Play size={14} aria-hidden />} disabled>
+                      Present
+                    </Button>
+                  </Tooltip>
+                ) : null}
+                <Menu align="end" trigger={<MoreButton aria-label="More program actions" />}>
+                  <MenuItem tone="danger" icon={<Trash2 size={15} />} onSelect={() => window.setTimeout(() => setDeleteOpen(true), 0)}>
+                    Delete program…
+                  </MenuItem>
+                </Menu>
+              </>
+            }
+          />
+        </div>
+        {program.description && <p className="mt-4 max-w-2xl text-sm leading-relaxed text-ink-2">{program.description}</p>}
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <section className="min-w-0 fade-up fade-up-1" aria-labelledby="running-order">
-          <div className="mb-3 flex items-end justify-between">
-            <h2 id="running-order" className="display text-[1.5rem]">
-              Running order
-            </h2>
-            {projects.length > 0 && <span className="text-[13px] text-ink-3 tnum">{formatDuration(total)} of music</span>}
-          </div>
-
-          {projects.length === 0 ? (
+      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        {/* the list is the running order: its name is for assistive tech, and its length is in the header */}
+        <section className="min-w-0 fade-up fade-up-1" aria-label="Running order">
+          {!hasPieces ? (
             <EmptyState
               title={
                 <>
                   Nothing <em>programmed</em> yet
                 </>
               }
-              body="Add pieces from your library. They play here in running order."
               action={
-                <Button variant="primary" size="sm" leading={<Plus size={14} aria-hidden />} onClick={() => setAddOpen(true)}>
-                  Add pieces
-                </Button>
+                <Tooltip label="Add pieces from your library. They play here in running order." side="bottom">
+                  <Button variant="primary" size="sm" leading={<Plus size={14} aria-hidden />} onClick={() => setAddOpen(true)}>
+                    Add pieces
+                  </Button>
+                </Tooltip>
               }
             />
           ) : (
             <ol className="card divide-y divide-line overflow-hidden" aria-busy={saving || undefined}>
               {projects.map((p, i) => (
                 <li key={p.id} className="flex items-center gap-3 px-4 py-3.5 sm:gap-4 sm:px-5">
-                  <span className="w-6 shrink-0 font-serif text-lg text-ink-3 tnum" aria-hidden>
-                    {i + 1}.
+                  <span className="w-5 shrink-0 text-[13px] text-ink-3 tnum" aria-hidden>
+                    {i + 1}
                   </span>
                   <span className="hidden w-30 shrink-0 overflow-hidden rounded-[var(--radius-sm)] bg-stage sm:block">
                     <StageThumb project={p} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-xs text-ink-3">{p.composer}</span>
-                    <Link href={projectHref(p)} className="block font-serif text-[1.1rem] leading-snug text-ink hover:text-accent-3">
+                    <Link href={projectHref(p)} className="block font-serif text-[1.1rem] leading-snug text-ink underline-offset-4 hover:underline">
                       {p.title} {p.subtitle && <em className="text-ink-2">{p.subtitle}</em>}
                     </Link>
                     <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
@@ -294,9 +287,11 @@ function ProgramView({
                       {p.hasRecording && (
                         <>
                           <Dot />
-                          <span className="inline-flex items-center gap-1">
-                            <Mic size={11} aria-hidden /> recording
-                          </span>
+                          <Tooltip label="Has a recording">
+                            <span className="inline-flex" role="img" aria-label="Has a recording">
+                              <Mic size={11} aria-hidden />
+                            </span>
+                          </Tooltip>
                         </>
                       )}
                     </span>
@@ -324,14 +319,30 @@ function ProgramView({
           )}
         </section>
 
-        <aside className="min-w-0 space-y-6 fade-up fade-up-2 lg:sticky lg:top-24 lg:self-start">
-          <NotesCard key={program.id} program={program} onSaved={(saved) => mutate((d) => (d ? { ...d, program: saved } : d))} />
+        <aside className="min-w-0 fade-up fade-up-2 lg:sticky lg:top-24 lg:self-start">
+          <Notes key={program.id} program={program} onSaved={(saved) => mutate((d) => (d ? { ...d, program: saved } : d))} />
         </aside>
       </div>
 
       {addOpen && <AddPiecesDialog existing={program.projectIds} onClose={() => setAddOpen(false)} onAdd={add} />}
       <ConfirmDeleteProgram open={deleteOpen} name={program.name} onClose={() => setDeleteOpen(false)} onConfirm={deleteProgram} />
     </div>
+  );
+}
+
+/**
+ * The header's "more" button. The menu hands it its trigger props and ref,
+ * and the tooltip wraps the button itself: a tooltip around the whole menu
+ * would also open for events from inside the menu (they bubble through the
+ * portal).
+ */
+function MoreButton({ ref, ...props }: ButtonProps & { ref?: Ref<HTMLButtonElement> }) {
+  return (
+    <Tooltip label="More">
+      <Button ref={ref} variant="ghost" size="icon-sm" {...props}>
+        <MoreHorizontal size={16} aria-hidden />
+      </Button>
+    </Tooltip>
   );
 }
 
@@ -344,7 +355,7 @@ function OrderButton({ id, label, disabled, onClick, children }: { id?: string; 
         aria-label={label}
         disabled={disabled}
         onClick={onClick}
-        className="focus-round grid h-8 w-8 place-items-center rounded-full text-ink-3 transition-colors hover:bg-paper-3 hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
+        className="press focus-round grid h-8 w-8 place-items-center rounded-full text-ink-3 hover:bg-paper-3 hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
       >
         {children}
       </button>
@@ -356,7 +367,7 @@ function OrderButton({ id, label, disabled, onClick, children }: { id?: string; 
 /* Notes                                                               */
 /* ------------------------------------------------------------------ */
 
-function NotesCard({ program, onSaved }: { program: ProgramDto; onSaved: (p: ProgramDto) => void }) {
+function Notes({ program, onSaved }: { program: ProgramDto; onSaved: (p: ProgramDto) => void }) {
   const [notes, setNotes] = useState(program.notes);
   const [saved, setSaved] = useState(program.notes);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
@@ -381,8 +392,8 @@ function NotesCard({ program, onSaved }: { program: ProgramDto; onSaved: (p: Pro
     status === "saving" ? "Saving…" : status === "error" ? "Not saved. Click outside the box to try again." : notes !== saved ? "Saves when you leave the box." : status === "saved" ? "Saved" : "Only you see these.";
 
   return (
-    <section className="card p-5" aria-labelledby={`${fieldId}-label`}>
-      <label id={`${fieldId}-label`} htmlFor={fieldId} className="display mb-3 block text-[1.4rem]">
+    <section aria-labelledby={`${fieldId}-label`}>
+      <label id={`${fieldId}-label`} htmlFor={fieldId} className="mb-2 block text-[13px] font-medium text-ink-3">
         Notes
       </label>
       <Textarea
@@ -476,7 +487,7 @@ function AddPiecesDialog({ existing, onClose, onAdd }: { existing: string[]; onC
         <ul className="-mx-2 max-h-80 divide-y divide-line overflow-y-auto scroll-thin">
           {available.map((p) => (
             <li key={p.id}>
-              <label className="flex cursor-pointer items-center gap-3 rounded-[var(--radius-sm)] px-2 py-2.5 hover:bg-paper-3/60">
+              <label className="flex cursor-pointer items-center gap-3 rounded-[var(--radius-sm)] px-2 py-2.5 transition-colors hover:bg-paper-3/60 active:bg-paper-3">
                 <input type="checkbox" className="h-4 w-4 shrink-0 accent-ink" checked={selected.has(p.id)} onChange={(e) => toggle(p.id, e.target.checked)} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm text-ink">

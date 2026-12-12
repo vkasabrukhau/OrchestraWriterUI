@@ -4,9 +4,11 @@ The API that backs the app. It began as the separate OrchestraWriter repo
 (Hono + Better Auth + Postgres + S3 + a transcription pipeline) and now runs
 inside this Next.js app: `src/server/` is mounted at `/api` by
 `src/app/api/[[...route]]/route.ts` (ADR 0007). `API.md` lists every route.
-`architecture.drawio` / `.png` is the original AWS diagram: still accurate for
-the hosting, but the web tier is now the Next.js image and the transcription
-pipeline it shows was removed (ADR 0043).
+`architecture.drawio` / `.png` is the system architecture diagram (redrawn
+2026-12-12): the browser app, the App Runner service with the API inside it,
+Aurora, S3, the supporting AWS services and the deploy path. Its second page,
+"Database schema", is still the original backend schema and does not show the
+visualizer tables (`app.projects` and the rest).
 
 ## Layout
 

@@ -83,15 +83,16 @@ export function NoteMenu({ infoMap }: { infoMap: InfoMap }) {
       ref={ref}
       role="menu"
       aria-label={`Note menu: ${where}`}
-      className="card fixed z-50 min-w-[180px] p-1 text-[13px] shadow-lg"
-      style={{ left: Math.min(menu.x, window.innerWidth - 200), top: Math.min(menu.y, window.innerHeight - 80) }}
+      // the same surface as Menu (ui); it grows from the pointer
+      className="pop-in fixed z-50 min-w-[180px] rounded-lg bg-paper-2 p-1.5 text-[13px] shadow-lg ring-1 ring-line"
+      style={{ left: Math.min(menu.x, window.innerWidth - 200), top: Math.min(menu.y, window.innerHeight - 80), transformOrigin: "top left" }}
     >
       <p className="px-2.5 pb-1 pt-1.5 text-[11px] text-ink-3">{where}</p>
       <button
         ref={itemRef}
         type="button"
         role="menuitem"
-        className="w-full rounded-md px-2.5 py-1.5 text-left text-ink hover:bg-paper-3 focus:bg-paper-3 focus:outline-none disabled:opacity-50"
+        className="press w-full rounded-sm px-2.5 py-1.5 text-left text-ink hover:bg-paper-3 focus:bg-paper-3 focus:outline-none disabled:opacity-50"
         onClick={act}
         disabled={running && !existing}
         title={running && !existing ? RUN_LOCK_REASON : undefined}

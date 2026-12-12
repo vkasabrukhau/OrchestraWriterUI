@@ -15,6 +15,8 @@ import { useCustomizeUi } from "@/lib/store/customize-ui";
 import { useProjectTiming } from "@/lib/store/useProjectTiming";
 import { formatShortcut } from "@/lib/editor/commands";
 import { cx } from "@/lib/utils/format";
+import { Tooltip } from "@/components/ui/Tooltip";
+import { useThumb } from "@/components/ui/useThumb";
 import { Stage } from "@/components/visualizer/Stage";
 import { useWaveform } from "@/components/visualizer/useWaveform";
 import { useGlowSources } from "@/lib/visualizer/glow/useGlowSources";
@@ -131,24 +133,27 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
 
   return (
     <section className="flex min-h-0 flex-1 flex-col" aria-label="Viewer">
-      <div ref={frameRef} className="group/viewer relative flex min-h-0 flex-1 flex-col bg-paper-3 [&:fullscreen]:bg-stage">
+      {/* the stage is the page's own paper with a hairline (ADR 0048): nothing frames it here either */}
+      <div ref={frameRef} className="group/viewer relative flex min-h-0 flex-1 flex-col bg-paper [&:fullscreen]:bg-stage">
         {/* states that change what the stage does, always in sight (top right: the stage's legend is top left) */}
         <div className="absolute right-2 top-11 z-10 flex flex-col items-end gap-1.5">
           {locked && (
-            <button
-              type="button"
-              onClick={() => useEditor.getState().setLocked(false)}
-              title="Positions are locked: click a glow to select it; dragging is off. Click to unlock (L)."
-              className="flex h-7 items-center gap-1.5 rounded-[var(--radius-sm)] bg-paper-2/90 px-2 text-[12px] text-ink shadow-xs hover:bg-paper-3"
-            >
-              <Lock size={12} aria-hidden />
-              Locked · Unlock
-            </button>
+            <Tooltip label={`Positions are locked: click a glow to select it; dragging is off. Click to unlock (${formatShortcut({ key: "l" })}).`} side="left">
+              <button
+                type="button"
+                onClick={() => useEditor.getState().setLocked(false)}
+                aria-label="Locked · Unlock"
+                className="press stage-glass flex h-7 items-center gap-1.5 rounded-[var(--radius)] px-2.5 text-[12px] font-medium"
+              >
+                <Lock size={12} aria-hidden />
+                Locked
+              </button>
+            </Tooltip>
           )}
           {soloName && (
-            <span className="flex h-7 items-center gap-1.5 rounded-[var(--radius-sm)] bg-paper-2/90 px-2 text-[12px] text-ink shadow-xs">
+            <span className="stage-glass flex h-7 items-center gap-2 rounded-[var(--radius)] px-2.5 text-[12px]">
               Only {soloName} is shown
-              <button type="button" onClick={() => useProject.getState().soloPart(soloId!)} className="font-medium text-accent-3 hover:underline">
+              <button type="button" onClick={() => useProject.getState().soloPart(soloId!)} className="press font-medium underline decoration-line-strong underline-offset-2 hover:decoration-ink">
                 Show the others
               </button>
             </span>
@@ -157,29 +162,12 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
         {/* resolution and full screen: shown while the pointer is over the viewer or keyboard focus is in it, so they don't cover the right label column (always shown without hover, e.g. touch) */}
         <div
           className={cx(
-            "absolute right-2 top-2 z-10 flex items-center gap-1 rounded-[var(--radius-sm)] bg-paper-2/90 p-0.5 shadow-xs",
+            "stage-glass absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-[var(--radius)] p-0.5",
             "opacity-0 group-has-[:focus-visible]/viewer:opacity-100 group-hover/viewer:opacity-100 [@media(hover:none)]:opacity-100",
             !display.reducedMotion && "transition-opacity duration-150",
           )}
         >
-          <div role="radiogroup" aria-label="Editing resolution" title="Lower the editing resolution if playback stutters. Preview and the video always use full resolution." className="flex">
-            {RENDER_SCALES.map((s) => (
-              <button
-                key={s}
-                type="button"
-                role="radio"
-                aria-checked={renderScale === s}
-                aria-label={s === 1 ? "Full resolution" : `${SCALE_LABEL[s]} resolution`}
-                onClick={() => setRenderScale(s)}
-                className={cx(
-                  "tnum h-6 min-w-7 rounded-[var(--radius-xs)] px-1.5 text-[11px]",
-                  renderScale === s ? "bg-ink text-paper" : "text-ink-2 hover:bg-paper-3 hover:text-ink",
-                )}
-              >
-                {SCALE_LABEL[s]}
-              </button>
-            ))}
-          </div>
+          <ScaleSwitch value={renderScale} onChange={setRenderScale} />
           <ToolButton label="Full screen" shortcut={formatShortcut({ key: "f" })} onClick={requestFullscreen} size="sm">
             <Maximize2 size={13} aria-hidden />
           </ToolButton>
@@ -217,7 +205,6 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
               renderScale={renderScale}
               onShowAll={showAllParts}
               ariaLabel="Orchestra stage. Click a glow to select it and drag to move it. With the stage focused, [ and ] pick the previous or next part and the arrow keys move it."
-              className="shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             />
             {/* the pull's point (ADR 0030): drag it to move the point */}
             {pull && !picking && (
@@ -234,7 +221,7 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
                 }}
                 aria-label={`Pull point at ${Math.round(pull.x * 100)}% from left, ${Math.round(pull.y * 100)}% from back. Drag or use the arrow keys to move it.`}
                 title="Pull point: drag to move"
-                className="absolute z-10 grid h-7 w-7 -translate-x-1/2 -translate-y-1/2 cursor-move place-items-center rounded-full border border-white/70 bg-black/40 text-white shadow-md"
+                className="stage-glass absolute z-10 grid h-7 w-7 -translate-x-1/2 -translate-y-1/2 cursor-move place-items-center rounded-full shadow-sm transition-transform duration-150 ease-spring hover:scale-110 active:scale-125"
                 style={{ left: `${pull.x * 100}%`, top: `${pull.y * 100}%` }}
               >
                 <Crosshair size={15} aria-hidden />
@@ -246,15 +233,58 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
                 tabIndex={-1}
                 aria-label="Click to set the pull point"
                 onPointerDown={pick}
-                className="absolute inset-0 z-20 cursor-crosshair rounded-[inherit] ring-2 ring-accent ring-inset"
+                className="absolute inset-0 z-20 cursor-crosshair rounded-[var(--radius-lg)] ring-2 ring-mark ring-inset"
               >
-                <span className="absolute left-1/2 top-2 -translate-x-1/2 rounded-[var(--radius-sm)] bg-paper-2/95 px-2 py-1 text-[12px] text-ink shadow-xs">Click where the parts should be pulled toward · Esc to cancel</span>
+                <span className="stage-glass absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap rounded-[var(--radius)] px-2.5 py-1 text-[12px]">Click where the parts should be pulled toward · Esc to cancel</span>
               </div>
             )}
           </div>
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * The editing resolution: one of three, as a small sliding switch like
+ * `Segmented` (each option keeps its own accessible name, which `Segmented`
+ * takes from the visible label).
+ */
+function ScaleSwitch({ value, onChange }: { value: RenderScale; onChange: (s: RenderScale) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const thumb = useThumb(ref, '[aria-checked="true"]', value);
+  return (
+    <div
+      ref={ref}
+      role="radiogroup"
+      aria-label="Editing resolution"
+      title="Lower the editing resolution if playback stutters. Preview and the video always use full resolution."
+      className="relative flex"
+    >
+      {thumb && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 rounded-[var(--radius-sm)] bg-ink/10 transition-[left,width] duration-300 ease-spring"
+          style={{ left: thumb.left, width: thumb.width }}
+        />
+      )}
+      {RENDER_SCALES.map((s) => (
+        <button
+          key={s}
+          type="button"
+          role="radio"
+          aria-checked={value === s}
+          aria-label={s === 1 ? "Full resolution" : `${SCALE_LABEL[s]} resolution`}
+          onClick={() => onChange(s)}
+          className={cx(
+            "press tnum relative z-10 h-6 min-w-7 rounded-[var(--radius-sm)] px-2 text-[11px] font-medium",
+            value === s ? (thumb ? "text-stage-text" : "bg-ink/10 text-stage-text") : "text-stage-text-2 hover:text-stage-text",
+          )}
+        >
+          {SCALE_LABEL[s]}
+        </button>
+      ))}
+    </div>
   );
 }
 

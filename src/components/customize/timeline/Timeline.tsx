@@ -20,6 +20,8 @@ import { ToolButton } from "@/components/editor/parts";
 import { barNumber } from "@/components/music/bars";
 import { EffectsRows } from "./EffectsRows";
 
+/** px a transform needs to show how it combines ("Replace", "Add") after its name */
+const MODE_ROOM = 96;
 /** the track-name column, px */
 const LABEL = 132;
 /** one transform layer's row, px */
@@ -27,6 +29,12 @@ const ROW = 24;
 const MIN_SPAN = 2;
 /** px of pointer travel before a press on the ruler becomes a range */
 const RANGE_SLOP = 4;
+/** px a bar number needs on the ruler; one that would run into the number before it is left out */
+const RULER_LABEL = 30;
+/** px between the pitch map's bar lines; closer ones would merge into a grey band */
+const BAR_LINE_GAP = 8;
+/** what is selected on the Timeline (the whole piece or a layer) marks its row's name with an ink edge */
+const SELECTED_ROW = "shadow-[inset_2px_0_0_var(--accent)]";
 
 type View = { t0: number; t1: number };
 
@@ -252,11 +260,11 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
                   key={layer.id}
                   role="listitem"
                   aria-label={`${layer.name}${off ? " (off)" : ""}, ${ts.length} transform${ts.length === 1 ? "" : "s"}`}
-                  className={cx("relative flex border-b border-line/70", selected && "bg-accent-soft/40", reorder?.id === layer.id && "opacity-60")}
+                  className={cx("relative flex border-b border-line", selected && "bg-paper-3", reorder?.id === layer.id && "opacity-60")}
                   style={{ height: ROW }}
                 >
                   {reorder && reorder.id !== layer.id && dropRow === row && (
-                    <span aria-hidden className={cx("pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-accent", reorder.to > stack.findIndex((x) => x.layer.id === reorder.id) ? "top-0" : "bottom-0")} />
+                    <span aria-hidden className={cx("pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-mark", reorder.to > stack.findIndex((x) => x.layer.id === reorder.id) ? "top-0" : "bottom-0")} />
                   )}
                   <LayerHeader layer={layer} index={index} count={stack.length} selected={selected} onSelect={() => selectLayer(layer.id)} onReorder={setReorder} />
                   <div
@@ -305,15 +313,16 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
       )}
 
       {/* the whole piece: selecting it edits everything (Display) */}
-      <TrackRow label={<span className="truncate font-medium text-ink-2">Whole piece</span>} className="h-7">
+      <TrackRow label={<span className={cx("truncate text-[12px]", wholePiece ? "font-medium text-ink" : "text-ink-2")}>Whole piece</span>} selected={wholePiece} className="h-7">
         <div className="absolute inset-0 cursor-crosshair" onPointerDown={(e) => rangeDrag(e, selectWhole)} title="Click to edit the whole piece; drag across bars to mark a passage">
+          {/* the track's name is in its row; the bar says only how to start, while there is nothing on the Timeline yet */}
           <span
             className={cx(
-              "pointer-events-none absolute inset-x-0.5 inset-y-1 flex items-center rounded-[var(--radius-xs)] border px-2 text-[10.5px] font-medium",
-              wholePiece ? "border-accent bg-accent text-paper" : "border-line-strong bg-paper-2 text-ink-2",
+              "pointer-events-none absolute inset-x-0.5 inset-y-1 flex items-center rounded-[var(--radius-xs)] border px-2 text-[11px] transition-colors",
+              wholePiece ? "border-ink-3 bg-paper-2 text-ink-2" : "border-transparent bg-paper-3 text-ink-3",
             )}
           >
-            {transforms.length === 0 && !range ? "The whole piece. Drag across bars, or press T, to change a passage." : "The whole piece"}
+            {transforms.length === 0 && !range && <span className="min-w-0 truncate">Drag across bars, or press T, to change a passage</span>}
           </span>
         </div>
         {range && rangeRow < 0 && (
@@ -325,7 +334,7 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
 
       {/* pitch map */}
       <div className="flex min-h-[40px] flex-1 border-b border-line">
-        <div className="flex w-[var(--tl-label)] shrink-0 items-start border-r border-line px-2 py-1 text-ink-3">Pitch</div>
+        <div className="flex w-[var(--tl-label)] shrink-0 items-start border-r border-line px-2 py-1.5 text-[12px] text-ink-3">Pitch</div>
         <div ref={plotRef} className="relative min-w-0 flex-1 cursor-crosshair overflow-hidden" onPointerDown={(e) => rangeDrag(e)} title="Drag across bars to mark a passage for a transform">
           <PitchMap infoMap={infoMap} display={display} view={view} />
         </div>
@@ -333,8 +342,13 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
 
       {/* the marked passage and the playhead, across every row, over the plot column */}
       <div className="pointer-events-none absolute inset-y-0 right-0 overflow-hidden" style={{ left: LABEL + 1 }} aria-hidden>
-        {range && <div className="absolute inset-y-0 border-x border-accent/70 bg-accent-soft" style={{ left: xOf(range.start), width: Math.max(2, xOf(range.end) - xOf(range.start)) }} />}
-        <div ref={headRef} className="absolute inset-y-0 left-0 w-px bg-accent" style={{ opacity: 0 }} />
+        {/* a marked passage is the one functional blue (ADR 0048), like a range on the Sync score */}
+        {range && <div className="absolute inset-y-0 border-x border-mark/60 bg-mark-soft" style={{ left: xOf(range.start), width: Math.max(2, xOf(range.end) - xOf(range.start)) }} />}
+        <div
+          ref={headRef}
+          className="absolute inset-y-0 left-0 w-px bg-accent before:absolute before:-left-[3px] before:top-0 before:h-1.5 before:w-[7px] before:rounded-b-[2px] before:bg-accent"
+          style={{ opacity: 0 }}
+        />
       </div>
     </section>
   );
@@ -343,11 +357,17 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
 function AddRangeButtons({ onAdd, onClear }: { onAdd: () => void; onClear: () => void }) {
   return (
     <>
-      <button type="button" onClick={onAdd} className="flex h-[18px] items-center gap-1 rounded-full bg-ink px-2 text-[11px] font-medium text-paper shadow-xs">
+      <button type="button" onClick={onAdd} className="press flex h-[18px] items-center gap-1 rounded-full bg-accent px-2 text-[11px] font-medium text-paper hover:bg-accent-2">
         <Plus size={11} aria-hidden />
         Add transform
       </button>
-      <button type="button" onClick={onClear} aria-label="Clear the marked passage" className="grid h-[18px] w-[18px] place-items-center rounded-full text-ink-2 hover:bg-paper-3">
+      <button
+        type="button"
+        onClick={onClear}
+        aria-label="Clear the marked passage"
+        title="Clear the marked passage"
+        className="press grid h-[18px] w-[18px] place-items-center rounded-full bg-paper-2 text-ink-2 shadow-xs hover:text-ink"
+      >
         <X size={11} aria-hidden />
       </button>
     </>
@@ -360,10 +380,10 @@ function clampView(v: View, duration: number): View {
   return { t0, t1: t0 + span };
 }
 
-function TrackRow({ label, children, className, style }: { label: ReactNode; children: ReactNode; className?: string; style?: React.CSSProperties }) {
+function TrackRow({ label, children, selected, className, style }: { label: ReactNode; children: ReactNode; selected?: boolean; className?: string; style?: React.CSSProperties }) {
   return (
-    <div className={cx("flex shrink-0 border-b border-line", className)} style={style}>
-      <div className="flex w-[var(--tl-label)] shrink-0 items-center border-r border-line px-2 text-ink-3">{label}</div>
+    <div className={cx("flex shrink-0 border-b border-line", selected && "bg-paper-3", className)} style={style}>
+      <div className={cx("flex w-[var(--tl-label)] shrink-0 items-center border-r border-line px-2 text-ink-3", selected && SELECTED_ROW)}>{label}</div>
       <div className="relative min-w-0 flex-1 overflow-hidden">{children}</div>
     </div>
   );
@@ -375,6 +395,15 @@ function Ruler({ infoMap, view, width, onPointerDown }: { infoMap: InfoMap; view
   // a round step (1, 2, 5, 10, 20, …) that leaves room for the numbers
   const need = Math.max(1, Math.ceil(32 / Math.max(1, pxPerBar)));
   const every = [1, 2, 5, 10, 20, 50, 100, 200, 500].find((s) => s >= need) ?? need;
+  // the step fits the average bar; where the tempo makes bars shorter, a number that has no room is left out
+  const ticks: Array<{ measure: InfoMap["measures"][number]; x: number }> = [];
+  for (let i = 0; i < infoMap.measures.length; i += every) {
+    const measure = infoMap.measures[i];
+    if (measure.startTime < view.t0 || measure.startTime > view.t1) continue;
+    const x = ((measure.startTime - view.t0) / span) * width;
+    const last = ticks[ticks.length - 1];
+    if (!last || x - last.x >= RULER_LABEL) ticks.push({ measure, x });
+  }
   return (
     <div
       className="absolute inset-0 cursor-pointer"
@@ -382,15 +411,11 @@ function Ruler({ infoMap, view, width, onPointerDown }: { infoMap: InfoMap; view
       title="Click to go there; drag across bars to mark a passage"
       role="presentation"
     >
-      {infoMap.measures.map((m, i) => {
-        if (m.startTime < view.t0 || m.startTime > view.t1 || i % every !== 0) return null;
-        const x = ((m.startTime - view.t0) / span) * width;
-        return (
-          <span key={m.number} title={`Bar ${barNumber(infoMap, m.number)}`} className="tnum absolute top-0 h-full border-l border-line pl-1 leading-6 text-ink-3" style={{ left: x }}>
-            {m.label ?? m.number}
-          </span>
-        );
-      })}
+      {ticks.map(({ measure: m, x }) => (
+        <span key={m.number} title={`Bar ${barNumber(infoMap, m.number)}`} className="tnum absolute top-0 h-full border-l border-line-strong pl-1 leading-6 text-ink-3" style={{ left: x }}>
+          {m.label ?? m.number}
+        </span>
+      ))}
     </div>
   );
 }
@@ -436,9 +461,12 @@ function PitchMap({ infoMap, display, view }: { infoMap: InfoMap; display: Displ
     const hi = index.maxPitch + 1;
     const yOf = (p: number) => ((hi - p) / Math.max(1, hi - lo)) * size.h;
     ctx.strokeStyle = line;
+    let lastLine = -Infinity;
     for (const m of infoMap.measures) {
       if (m.startTime < view.t0 || m.startTime > view.t1) continue;
       const x = Math.round(xOf(m.startTime)) + 0.5;
+      if (x - lastLine < BAR_LINE_GAP) continue;
+      lastLine = x;
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x, size.h);
@@ -546,7 +574,7 @@ function LayerHeader({
   };
 
   return (
-    <div className="flex w-[var(--tl-label)] shrink-0 items-center gap-0.5 border-r border-line pl-0.5 pr-1 text-ink-2">
+    <div className={cx("flex w-[var(--tl-label)] shrink-0 items-center gap-0.5 border-r border-line pl-0.5 pr-1 text-ink-2", selected && SELECTED_ROW)}>
       <button
         type="button"
         onPointerDown={grip}
@@ -558,7 +586,7 @@ function LayerHeader({
         }}
         aria-label={`Move ${clip.name} up or down the stack (layer ${count - index} of ${count} from the top). Drag, or use the up and down arrow keys.`}
         title="Drag to change the order: higher layers apply on top"
-        className="grid h-5 w-3.5 shrink-0 cursor-grab place-items-center rounded-[var(--radius-xs)] text-ink-3 hover:text-ink active:cursor-grabbing"
+        className="grid h-5 w-3.5 shrink-0 cursor-grab place-items-center rounded-[var(--radius-xs)] text-ink-4 transition-colors hover:text-ink active:cursor-grabbing"
       >
         <GripVertical size={12} aria-hidden />
       </button>
@@ -568,7 +596,7 @@ function LayerHeader({
         aria-pressed={on}
         aria-label={on ? `Turn ${clip.name} off` : `Turn ${clip.name} on`}
         title={on ? "On: click to turn this layer off" : "Off: click to turn it on"}
-        className="grid h-5 w-5 shrink-0 place-items-center rounded-[var(--radius-xs)] hover:bg-paper-3"
+        className="press grid h-5 w-5 shrink-0 place-items-center rounded-[var(--radius-xs)] hover:bg-paper-4"
       >
         {on ? <Eye size={12} aria-hidden /> : <EyeOff size={12} aria-hidden className="text-ink-3" />}
       </button>
@@ -578,7 +606,7 @@ function LayerHeader({
           onClick={onSelect}
           onDoubleClick={() => setDraft(clip.name)}
           title="Double-click to rename"
-          className={cx("min-w-0 flex-1 truncate text-left text-[11px]", selected ? "font-semibold text-ink" : "", !on && "text-ink-3 line-through decoration-ink-3/60")}
+          className={cx("min-w-0 flex-1 truncate text-left text-[12px] transition-colors hover:text-ink", selected && "font-medium text-ink", !on && "text-ink-3 line-through decoration-ink-3/60")}
         >
           {clip.name}
         </button>
@@ -600,10 +628,10 @@ function LayerHeader({
               setDraft(null);
             }
           }}
-          className="min-w-0 flex-1 rounded-[var(--radius-xs)] border border-line bg-paper px-1 text-[11px] text-ink"
+          className="min-w-0 flex-1 rounded-[var(--radius-xs)] border border-line-strong bg-paper-2 px-1 text-[12px] text-ink"
         />
       )}
-      {opacity < 1 && <span className="tnum shrink-0 text-[9.5px] text-ink-3" title="Layer opacity">{Math.round(opacity * 100)}%</span>}
+      {opacity < 1 && <span className="tnum shrink-0 text-[10.5px] text-ink-3" title="Layer opacity">{Math.round(opacity * 100)}%</span>}
     </div>
   );
 }
@@ -737,6 +765,7 @@ function TransformBlock({
   const fadeOut = Math.min(width / 2, clip.fadeOut * pxPerSec);
   // fade handles: drag along the clip to set how long it takes to come in or go out
   // (at most half the clip each, like the panel's fields)
+  const mode = `${clip.invert ? "Inverted · " : ""}${clip.combine === "add" ? "Add" : "Replace"}`;
   const fadeInDrag = gestureDrag((dt) => update({ fadeIn: Math.max(0, Math.min(len / 2, clip.fadeIn + dt)) }));
   const fadeOutDrag = gestureDrag((dt) => update({ fadeOut: Math.max(0, Math.min(len / 2, clip.fadeOut - dt)) }));
 
@@ -767,23 +796,23 @@ function TransformBlock({
         }}
         aria-pressed={selected}
         aria-label={`${clip.name}${off ? " (off)" : ""}${clip.invert ? ", inverted" : ""}, ${clip.combine === "add" ? "adds to" : "replaces"} what's below. Arrow keys move it by a bar; Shift+arrows change its length; Alt+up or down moves it to another layer; Delete removes it.`}
+        title={`${clip.name} · ${mode}`}
+        // a clip is a slip of paper on its layer; the selected one is ink, so it can't be missed
         className={cx(
-          "absolute inset-0 flex cursor-grab items-center gap-1 overflow-hidden rounded-[var(--radius-xs)] border px-1.5 text-[10.5px] font-medium active:cursor-grabbing",
+          "absolute inset-0 flex cursor-grab items-center gap-1 overflow-hidden rounded-[var(--radius-xs)] border px-1.5 text-[11px] font-medium transition-colors active:cursor-grabbing",
           off && "border-dashed",
-          selected ? "border-accent bg-accent text-paper" : "border-accent/60 bg-accent-soft text-ink hover:border-accent",
+          selected ? "border-accent bg-accent text-paper" : "border-line-strong bg-paper-2 text-ink-2 shadow-xs hover:border-ink-3 hover:text-ink",
         )}
       >
         {/* fades as ramps at the ends */}
-        {fadeIn > 1 && <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 bg-gradient-to-r from-paper/70 to-transparent" style={{ width: fadeIn }} />}
-        {fadeOut > 1 && <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 bg-gradient-to-l from-paper/70 to-transparent" style={{ width: fadeOut }} />}
-        {swatch && <span aria-hidden className="relative h-2 w-2 shrink-0 rounded-full border border-black/20" style={{ background: swatch }} />}
-        {!swatch && changesColor && <span aria-hidden className="relative h-2 w-2 shrink-0 rounded-full bg-gradient-to-r from-[#e8705e] to-[#5cba9a]" />}
+        {fadeIn > 1 && <span aria-hidden className={cx("pointer-events-none absolute inset-y-0 left-0 bg-gradient-to-r to-transparent", selected ? "from-paper/70" : "from-paper-4")} style={{ width: fadeIn }} />}
+        {fadeOut > 1 && <span aria-hidden className={cx("pointer-events-none absolute inset-y-0 right-0 bg-gradient-to-l to-transparent", selected ? "from-paper/70" : "from-paper-4")} style={{ width: fadeOut }} />}
+        {swatch && <span aria-hidden className={cx("relative h-2 w-2 shrink-0 rounded-full border", selected ? "border-paper/60" : "border-line-strong")} style={{ background: swatch }} />}
+        {!swatch && changesColor && <span aria-hidden className="relative h-2 w-2 shrink-0 rounded-full bg-gradient-to-r from-sec-brass to-sec-woodwinds" />}
         {pulls && <Crosshair size={10} aria-hidden className="relative shrink-0" />}
         <span className="relative truncate">{clip.name}</span>
-        <span className="relative ml-auto shrink-0 text-[9.5px] uppercase opacity-70">
-          {clip.invert ? "Inv · " : ""}
-          {clip.combine === "add" ? "Add" : "Repl"}
-        </span>
+        {/* how it combines, where there is room; the tooltip and the accessible name always say it */}
+        {width >= MODE_ROOM && <span className="relative ml-auto shrink-0 pl-1 text-[10px] font-normal opacity-70">{mode}</span>}
       </button>
       {/* fade handles, shown on hover or when selected */}
       {width > 24 && (
@@ -796,7 +825,7 @@ function TransformBlock({
             }}
             title="Drag to fade in"
             aria-hidden
-            className={cx("absolute -top-px z-10 h-2 w-2 -translate-x-1/2 cursor-ew-resize rounded-full border border-accent-3 bg-paper", selected ? "" : "hidden group-hover/clip:block")}
+            className={cx("absolute -top-px z-10 h-2 w-2 -translate-x-1/2 cursor-ew-resize rounded-full border border-accent bg-paper-2 transition-transform hover:scale-125", selected ? "" : "hidden group-hover/clip:block")}
             style={{ left: Math.max(4, fadeIn) }}
           />
           <span
@@ -807,7 +836,7 @@ function TransformBlock({
             }}
             title="Drag to fade out"
             aria-hidden
-            className={cx("absolute -top-px z-10 h-2 w-2 translate-x-1/2 cursor-ew-resize rounded-full border border-accent-3 bg-paper", selected ? "" : "hidden group-hover/clip:block")}
+            className={cx("absolute -top-px z-10 h-2 w-2 translate-x-1/2 cursor-ew-resize rounded-full border border-accent bg-paper-2 transition-transform hover:scale-125", selected ? "" : "hidden group-hover/clip:block")}
             style={{ right: Math.max(4, fadeOut) }}
           />
         </>

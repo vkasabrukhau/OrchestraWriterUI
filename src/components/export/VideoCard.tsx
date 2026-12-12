@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Film, Info } from "lucide-react";
 import { api, type ExportMp4Options } from "@/lib/api";
 import { cancelJob } from "@/lib/jobs/registry";
@@ -13,8 +13,9 @@ import { usePreferences } from "@/lib/store/preferences";
 import { formatBytes, formatTime } from "@/lib/utils/format";
 import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/ui/Segmented";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { useProjectJob } from "@/components/import/projectJobs";
-import { FailureRow, FilenameField, isActive, JobLine, ResultRow, slugify, useElapsed } from "./shared";
+import { FailureRow, FilenameField, InfoTip, isActive, JobLine, ResultRow, slugify, useElapsed } from "./shared";
 
 type Resolution = ExportMp4Options["resolution"];
 type FrameRate = "30" | "60";
@@ -75,96 +76,100 @@ export function VideoCard({
     }
   };
 
+  const blocked = Boolean(unsupported) || (tooLarge && !job);
+  const idle = !blocked && !job && !startError;
+
   return (
-    <section className="card flex flex-col p-6" aria-labelledby="video-title">
-      <h2 id="video-title" className="font-serif text-xl text-ink">
-        Video (MP4)
-      </h2>
-      <p className="mt-2 text-sm leading-relaxed text-ink-2">The visualization with audio, rendered with the same stage as Preview.</p>
+    <section className="p-5 md:p-6" aria-labelledby="video-title">
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-3">
+        <h2 id="video-title" className="text-[15px] font-medium text-ink">
+          Video (MP4)
+        </h2>
+        <InfoTip about="About the video" text="The visualization with audio, rendered with the same stage as Preview." />
 
-      <div className="mt-5 space-y-3">
-        <SettingRow label="Resolution">
-          <Segmented<Resolution>
-            ariaLabel="Resolution"
-            size="sm"
-            value={resolution}
-            onChange={setResolution}
-            options={(["720p", "1080p", "4k"] as const).map((r) => ({ value: r, label: RESOLUTION_LABEL[r], disabled: running }))}
-          />
-        </SettingRow>
-        <SettingRow label="Frame rate">
-          <Segmented<FrameRate>
-            ariaLabel="Frame rate"
-            size="sm"
-            value={frameRate}
-            onChange={setFrameRate}
-            options={[
-              { value: "30", label: "30 fps", disabled: running },
-              { value: "60", label: "60 fps", disabled: running },
-            ]}
-          />
-        </SettingRow>
-        <SettingRow label="Audio">
-          <Segmented<Audio>
-            ariaLabel="Audio"
-            size="sm"
-            value={source}
-            onChange={setAudio}
-            options={[
-              { value: "uploaded", label: "Uploaded recording", disabled: !hasRecording || running },
-              { value: "generated", label: "Generated from score", disabled: running },
-            ]}
-          />
-        </SettingRow>
+        {/* the options name themselves (1080p, 60 fps, the audio source); the group names are tooltips and accessible names */}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Tooltip label="Resolution">
+            <Segmented<Resolution>
+              ariaLabel="Resolution"
+              size="sm"
+              value={resolution}
+              onChange={setResolution}
+              options={(["720p", "1080p", "4k"] as const).map((r) => ({ value: r, label: RESOLUTION_LABEL[r], disabled: running }))}
+            />
+          </Tooltip>
+          <Tooltip label="Frame rate">
+            <Segmented<FrameRate>
+              ariaLabel="Frame rate"
+              size="sm"
+              value={frameRate}
+              onChange={setFrameRate}
+              options={[
+                { value: "30", label: "30 fps", disabled: running },
+                { value: "60", label: "60 fps", disabled: running },
+              ]}
+            />
+          </Tooltip>
+          <Tooltip label="Audio">
+            <Segmented<Audio>
+              ariaLabel="Audio"
+              size="sm"
+              value={source}
+              onChange={setAudio}
+              options={[
+                { value: "uploaded", label: "Uploaded recording", disabled: !hasRecording || running },
+                { value: "generated", label: "Generated from score", disabled: running },
+              ]}
+            />
+          </Tooltip>
+        </div>
       </div>
 
-      <div className="mt-5 flex-1">
-        <FilenameField id="video-filename" value={filename} onChange={setCustomName} suffix=".mp4" disabled={running} />
-        <p className="tnum mt-2 text-xs text-ink-3">
-          About {formatBytes(estimate)}–{formatBytes(estimateHigh)} · {formatTime(durationSec)} at {RESOLUTION_LABEL[resolution]}, {fps} fps
-        </p>
-      </div>
-
-      <div className="mt-6 space-y-3">
-        {unsupported || (tooLarge && !job) ? (
-          <p className="flex items-start gap-2 rounded-[var(--radius)] bg-paper-3 p-3 text-[13px] leading-relaxed text-ink-2" role="note">
-            <Info size={14} className="mt-0.5 shrink-0 text-ink-3" aria-hidden />
-            {unsupported ??
-              `This export could reach ${formatBytes(estimateHigh)}, more than the ${formatBytes(MAX_IN_MEMORY_MP4_BYTES)} a browser tab can hold while muxing. Choose a lower resolution or frame rate.`}
+      <div className="mt-3 flex flex-wrap items-start gap-3">
+        <div className="min-w-[220px] flex-1">
+          <FilenameField id="video-filename" value={filename} onChange={setCustomName} suffix=".mp4" disabled={running} />
+          {/* resolution and frame rate are the selected options above; the length follows the audio source */}
+          <p className="tnum mt-2 px-1 text-xs text-ink-3">
+            About {formatBytes(estimate)}–{formatBytes(estimateHigh)} · {formatTime(durationSec)}
           </p>
-        ) : (
-          <>
-            {!job && !startError && (
-              <Button variant="primary" leading={<Film size={15} />} onClick={run} disabled={!filename.trim()}>
-                Render MP4
-              </Button>
-            )}
-            {startError && <FailureRow error={startError} onRetry={run} />}
-            {job && running && (
-              <div className="space-y-2">
-                <JobLine job={job} trailing={<> · {formatTime(elapsed)} elapsed</>} />
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs text-ink-3">Rendering runs in this tab. Keep it open until the video is ready.</p>
-                  <Button variant="ghost" size="sm" onClick={() => cancelJob(job.id)}>
-                    Cancel
-                  </Button>
-                </div>
-              </div>
-            )}
-            {job?.status === "succeeded" && job.result && <ResultRow icon={<Film size={15} />} result={job.result} onAgain={clear} againLabel="Render another" />}
-            {job?.status === "failed" && <FailureRow error={job.error ?? "The render did not finish."} onRetry={run} />}
-          </>
+        </div>
+        {idle && (
+          <Button variant="primary" className="h-11!" leading={<Film size={15} aria-hidden />} onClick={run} disabled={!filename.trim()}>
+            Render MP4
+          </Button>
         )}
       </div>
-    </section>
-  );
-}
 
-function SettingRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <span className="text-[13px] font-medium text-ink-2">{label}</span>
-      {children}
-    </div>
+      {!idle && (
+        <div className="mt-4">
+          {blocked ? (
+            <p className="flex items-start gap-2 rounded-[var(--radius)] bg-paper-3 p-3 text-[13px] leading-relaxed text-ink-2" role="note">
+              <Info size={14} className="mt-0.5 shrink-0 text-ink-3" aria-hidden />
+              {unsupported ??
+                `This export could reach ${formatBytes(estimateHigh)}, more than the ${formatBytes(MAX_IN_MEMORY_MP4_BYTES)} a browser tab can hold while muxing. Choose a lower resolution or frame rate.`}
+            </p>
+          ) : (
+            <>
+              {startError && <FailureRow error={startError} onRetry={run} />}
+              {job && running && (
+                <div className="space-y-2">
+                  <JobLine job={job} trailing={<> · {formatTime(elapsed)} elapsed</>} />
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-xs text-ink-3">Rendering runs in this tab. Keep it open until the video is ready.</p>
+                    <Button variant="ghost" size="sm" onClick={() => cancelJob(job.id)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {job?.status === "succeeded" && job.result && (
+                <ResultRow icon={<Film size={15} />} result={job.result} onAgain={clear} againLabel="Render another" primary />
+              )}
+              {job?.status === "failed" && <FailureRow error={job.error ?? "The render did not finish."} onRetry={run} />}
+            </>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

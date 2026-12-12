@@ -70,13 +70,9 @@ export function JointPlaybackPane({ projectId, infoMap }: { projectId: string; i
     setUi({ hiddenSections: next });
   };
 
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line py-1 pl-2 pr-7">
-        <span className="text-[11px] text-ink-3" id="roll-sections">
-          Sections
-        </span>
-        <div role="group" aria-labelledby="roll-sections" className="flex flex-wrap gap-1">
+  const toolsStart = (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <div role="group" aria-label="Sections" className="flex flex-wrap gap-1">
           {sectionsPresent.map((s) => {
             const on = !hiddenSections.has(s);
             return (
@@ -85,7 +81,7 @@ export function JointPlaybackPane({ projectId, infoMap }: { projectId: string; i
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggleSection(s)}
-                className={cx("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px]", on ? "border-line text-ink-2" : "border-dashed border-line text-ink-4 line-through")}
+                className={cx("press focus-round inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-[11px]", on ? "text-ink-2 hover:bg-paper-3" : "text-ink-4 line-through hover:bg-paper-3")}
                 data-section-chip={s}
               >
                 <span className="h-2 w-2 rounded-full" style={{ background: colors[s] }} aria-hidden />
@@ -99,14 +95,20 @@ export function JointPlaybackPane({ projectId, infoMap }: { projectId: string; i
           <Toggle size="sm" ariaLabel="Only parts shown in Customize" checked={onlyVisible} onChange={(v) => setUi({ onlyVisible: v })} />
           Only parts shown in Customize
         </label>
-        <div className="ml-auto flex items-center gap-2">
+      </div>
+  );
+  const toolsEnd = (
+        <div className="flex items-center gap-2">
           <label className="inline-flex items-center gap-1.5 text-[11px] text-ink-3">
             <Toggle size="sm" ariaLabel="Follow playback in the roll" checked={follow} onChange={(v) => setUi({ follow: v })} />
             Follow
           </label>
           <RollKey />
         </div>
-      </div>
+  );
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1">
         <PianoRoll
           infoMap={infoMap}
@@ -117,6 +119,8 @@ export function JointPlaybackPane({ projectId, infoMap }: { projectId: string; i
           peaks={storePeaks}
           hiddenSections={hiddenSections}
           hiddenParts={effectiveHiddenParts}
+          toolsStart={toolsStart}
+          toolsEnd={toolsEnd}
         />
       </div>
       {waveError && <p className="px-2 text-[11px] text-ink-3">Zoomed waveform unavailable; showing the overview.</p>}
@@ -140,7 +144,7 @@ function PartsFilter({ infoMap }: { infoMap: InfoMap }) {
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className="card z-50 w-64 p-2 text-[12px]" sideOffset={6} align="start">
+        <Popover.Content className="pop-in z-50 w-64 rounded-lg bg-paper-2 p-2 text-[12px] shadow-lg ring-1 ring-line" sideOffset={6} align="start">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a part" className="mb-1.5 h-7 w-full rounded border border-line bg-paper px-2" aria-label="Find a part" />
           <div className="mb-1 flex gap-2">
             <button type="button" className="text-accent-3 hover:underline" onClick={() => setUi({ hiddenParts: new Set() })}>
@@ -185,7 +189,7 @@ function RollKey() {
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className="card z-50 w-72 space-y-1.5 p-3 text-[12px] text-ink-2" sideOffset={6} align="end">
+        <Popover.Content className="pop-in z-50 w-72 space-y-1.5 rounded-lg bg-paper-2 p-3 text-[12px] text-ink-2 shadow-lg ring-1 ring-line" sideOffset={6} align="end">
           <p>Notes sit at their sounding pitch (note names on the left) and are colored by section.</p>
           <p className="flex items-center gap-2">
             <span className="h-3 w-0 border-l border-dashed border-ink" aria-hidden /> Dotted line: where the selected note plays now.

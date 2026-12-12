@@ -3,7 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Calendar, MapPin, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { ProjectSummary } from "@/shared/domain";
 import type { ProgramDto } from "@/shared/api";
 import { SECTION_TOKEN } from "@/shared/sections";
@@ -14,9 +14,11 @@ import { PageHeader, Dot } from "@/components/shell/PageHeader";
 import { FormError, FormField } from "@/components/shell/FormField";
 import { StageThumb } from "@/components/visualizer/StageThumb";
 import { Button } from "@/components/ui/Button";
+import { Collapsible } from "@/components/ui/Collapsible";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Field";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { toast } from "@/components/ui/toast";
 import { formatProgramDate, piecesFor, plural } from "./format";
 import { LoadError, Skeleton } from "./states";
@@ -32,9 +34,11 @@ export function ProgramsPage() {
   const totalPieces = list?.reduce((n, p) => n + p.projectIds.length, 0) ?? 0;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      {/* the Programs tab names this page (ADR 0048); an empty list carries its own "New program" */}
       <PageHeader
-        className="fade-up"
+        className="fade-up min-h-10 items-center!"
+        quiet
         title="Programs"
         meta={
           list ? (
@@ -48,9 +52,11 @@ export function ProgramsPage() {
           )
         }
         actions={
-          <Button variant="primary" leading={<Plus size={15} aria-hidden />} onClick={() => setOpen(true)}>
-            New program
-          </Button>
+          list && list.length > 0 ? (
+            <Button variant="primary" leading={<Plus size={15} aria-hidden />} onClick={() => setOpen(true)}>
+              New program
+            </Button>
+          ) : undefined
         }
       />
 
@@ -66,11 +72,12 @@ export function ProgramsPage() {
                 Plan a <em>concert</em>
               </>
             }
-            body="A program is the running order of one concert. Add pieces from your library and present them one after another."
             action={
-              <Button variant="primary" leading={<Plus size={15} aria-hidden />} onClick={() => setOpen(true)}>
-                New program
-              </Button>
+              <Tooltip label="A program is the running order of one concert. Add pieces from your library and present them one after another." side="bottom">
+                <Button variant="primary" leading={<Plus size={15} aria-hidden />} onClick={() => setOpen(true)}>
+                  New program
+                </Button>
+              </Tooltip>
             }
           />
         ) : (
@@ -93,23 +100,17 @@ function ProgramCard({ program, pieces, piecesLoading }: { program: ProgramDto; 
   const total = pieces.reduce((n, p) => n + p.durationSec, 0);
   const count = program.projectIds.length;
   return (
-    <Link href={`/programs/${program.id}`} className="group card flex h-full flex-col p-5 transition-shadow hover:shadow-md">
-      <h2 className="display flex items-center gap-2.5 text-[1.6rem] text-ink transition-colors group-hover:text-accent-3">
-        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SECTION_TOKEN[program.color] }} aria-hidden />
-        <span className="min-w-0 truncate">{program.name}</span>
+    <Link href={`/programs/${program.id}`} className="card lift flex h-full flex-col p-5">
+      <h2 className="display flex items-center gap-2.5 text-[1.4rem] text-ink">
+        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: SECTION_TOKEN[program.color] }} aria-hidden />
+        <span className="min-w-0 truncate py-0.5">{program.name}</span>
       </h2>
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-ink-3">
-        <span className="inline-flex items-center gap-1.5">
-          <Calendar size={13} aria-hidden />
-          {formatProgramDate(program.date)}
-        </span>
+      <p className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-ink-3">
+        <span>{formatProgramDate(program.date)}</span>
         {program.venue && (
           <>
             <Dot />
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              <MapPin size={13} className="shrink-0" aria-hidden />
-              <span className="truncate">{program.venue}</span>
-            </span>
+            <span className="min-w-0 truncate">{program.venue}</span>
           </>
         )}
         {program.season && (
@@ -118,15 +119,15 @@ function ProgramCard({ program, pieces, piecesLoading }: { program: ProgramDto; 
             <span>{program.season}</span>
           </>
         )}
-      </div>
-      <p className="mt-2 text-[13px] text-ink-3 tnum">
+      </p>
+      <p className="mt-1 text-[13px] text-ink-3 tnum">
         {plural(count, "piece")}
         {count > 0 && !piecesLoading && ` · ${formatDuration(total)}`}
       </p>
 
       <div className="mt-4 grid grid-cols-3 gap-2">
         {count === 0 ? (
-          <span className="col-span-3 grid h-16 place-items-center rounded-[var(--radius-sm)] border border-dashed border-line-strong text-xs text-ink-3">No pieces yet</span>
+          <span className="col-span-3 grid h-16 place-items-center rounded-[var(--radius-sm)] bg-paper-3 text-xs text-ink-3">No pieces yet</span>
         ) : piecesLoading ? (
           program.projectIds.slice(0, 3).map((id) => <Skeleton key={id} className="aspect-[16/10] w-full rounded-[var(--radius-sm)]" />)
         ) : (
@@ -146,9 +147,9 @@ function ProgramsSkeleton() {
     <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-label="Loading programs">
       {[0, 1, 2].map((i) => (
         <div key={i} className="card p-5">
-          <Skeleton className="h-7 w-2/3" />
+          <Skeleton className="h-6 w-2/3" />
           <Skeleton className="mt-3 h-3.5 w-1/2" />
-          <Skeleton className="mt-2.5 h-3.5 w-1/4" />
+          <Skeleton className="mt-2 h-3.5 w-1/4" />
           <div className="mt-4 grid grid-cols-3 gap-2">
             {[0, 1, 2].map((j) => (
               <Skeleton key={j} className="aspect-[16/10] w-full rounded-[var(--radius-sm)]" />
@@ -168,11 +169,14 @@ function NewProgramDialog({ open, onClose }: { open: boolean; onClose: () => voi
   const [nameError, setNameError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // a program needs only a name; the date, venue and season stay folded away until wanted
+  const [details, setDetails] = useState(false);
   const set = (k: keyof typeof EMPTY_FORM, v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   const close = () => {
     if (busy) return;
     setForm(EMPTY_FORM);
+    setDetails(false);
     setNameError(null);
     setError(null);
     onClose();
@@ -234,17 +238,26 @@ function NewProgramDialog({ open, onClose }: { open: boolean; onClose: () => voi
             />
           )}
         </FormField>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Date" hint="Optional">
-            {(p) => <Input {...p} type="date" value={form.date} onChange={(e) => set("date", e.target.value)} />}
+        <Collapsible
+          open={details}
+          onOpenChange={setDetails}
+          trigger={
+            <>
+              Date, venue and season <span className="font-normal text-ink-3">optional</span>
+            </>
+          }
+          contentClassName="space-y-4 pt-3"
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField label="Date">{(p) => <Input {...p} type="date" value={form.date} onChange={(e) => set("date", e.target.value)} />}</FormField>
+            <FormField label="Venue">
+              {(p) => <Input {...p} value={form.venue} onChange={(e) => set("venue", e.target.value)} placeholder="Concert hall" maxLength={200} />}
+            </FormField>
+          </div>
+          <FormField label="Season">
+            {(p) => <Input {...p} value={form.season} onChange={(e) => set("season", e.target.value)} placeholder="2026–27" maxLength={100} />}
           </FormField>
-          <FormField label="Venue" hint="Optional">
-            {(p) => <Input {...p} value={form.venue} onChange={(e) => set("venue", e.target.value)} placeholder="Concert hall" maxLength={200} />}
-          </FormField>
-        </div>
-        <FormField label="Season" hint="Optional">
-          {(p) => <Input {...p} value={form.season} onChange={(e) => set("season", e.target.value)} placeholder="2026–27" maxLength={100} />}
-        </FormField>
+        </Collapsible>
         <FormError>{error}</FormError>
       </form>
     </Dialog>

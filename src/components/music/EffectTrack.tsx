@@ -235,7 +235,8 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
               width: w,
               height: ROW_H,
               zIndex: i + 1,
-              backgroundImage: c.enabled ? undefined : "repeating-linear-gradient(135deg, transparent 0 4px, rgba(255,255,255,0.12) 4px 6px)",
+              // a muted clip is hatched, in the stage's ink so it shows on paper
+              backgroundImage: c.enabled ? undefined : "repeating-linear-gradient(135deg, transparent 0 4px, var(--stage-text-3) 4px 5px)",
             }}
           >
             <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: hue }} aria-hidden />

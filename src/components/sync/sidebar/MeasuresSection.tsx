@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useMemo, useRef, useState } from "react";
-import { SkipForward } from "lucide-react";
+import { ListFilter, SkipForward } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import { CONFIDENCE_BANDS, UNCERTAIN_THRESHOLD, confidenceBand, markerPosition, type MeasureAlignment } from "@/shared/sync";
 import { useProject } from "@/lib/store/project";
@@ -9,11 +9,13 @@ import { useSyncUi, type BandFilter, type MeasureSort } from "@/lib/store/sync-u
 import { cx } from "@/lib/utils/format";
 import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/ui/Segmented";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { barNumber } from "@/components/music/bars";
 import { MarkerIcon } from "../markers/MarkerIcon";
 import { markerAccessibleName } from "../markers/markerName";
 import { useDisplayedMarkers, type DisplayedMarker } from "../markers/useDisplayedMarkers";
 import { useSyncActions } from "../workspace/SyncActions";
+import { textButton } from "../workspace/tools";
 import { SidebarSection } from "./SidebarSection";
 
 /** Bars sorted and filtered for the Measures list (confidence and order, owner). */
@@ -36,9 +38,10 @@ export function nextUncertain(auto: MeasureAlignment[], marked: Set<number>, fro
 
 /**
  * Measures: every bar with its confidence (from the last sync) and markers.
- * Sort by order or confidence, filter by confidence band and bar range;
- * click a bar to jump there. A grid: ↑/↓ rows, ←/→ cells, Home/End,
- * Enter on a bar jumps, Enter on a marker opens it.
+ * Sort by order or confidence; the filters (confidence band, bar range) sit
+ * behind "Filter" and open by themselves when one is set. Click a bar to jump
+ * there. A grid: ↑/↓ rows, ←/→ cells, Home/End, Enter on a bar jumps, Enter
+ * on a marker opens it.
  */
 export function MeasuresSection({ infoMap, current }: { infoMap: InfoMap; current: number }) {
   const auto = useProject((s) => s.sync?.auto ?? EMPTY);
@@ -63,6 +66,8 @@ export function MeasuresSection({ infoMap, current }: { infoMap: InfoMap; curren
   const [active, setActive] = useState<{ row: number; cell: 0 | 1 }>({ row: 0, cell: 0 });
   const gridRef = useRef<HTMLDivElement>(null);
   const toCheck = auto.filter((a) => a.confidence < UNCERTAIN_THRESHOLD && !marked.has(a.n)).length;
+  const filters = bands.size + (barFrom != null || barTo != null ? 1 : 0);
+  const [filtersOpen, setFiltersOpen] = useState(filters > 0);
 
   const goNext = () => {
     const n = nextUncertain(auto, marked, current);
@@ -76,8 +81,16 @@ export function MeasuresSection({ infoMap, current }: { infoMap: InfoMap; curren
   };
 
   return (
-    <SidebarSection id="measures" title="Measures" summary={`${toCheck} to check`}>
-      <div className="mb-2 flex flex-wrap items-center gap-1.5">
+    <SidebarSection
+      id="measures"
+      title="Measures"
+      summary={
+        <>
+          <span className="tnum">{infoMap.measures.length} bars</span> · <span className="tnum">{toCheck} to check</span>
+        </>
+      }
+    >
+      <div className="mb-1 flex flex-wrap items-center gap-1.5">
         <Segmented<MeasureSort>
           size="sm"
           ariaLabel="Sort measures"
@@ -88,54 +101,67 @@ export function MeasuresSection({ infoMap, current }: { infoMap: InfoMap; curren
             { value: "confidence", label: "Confidence" },
           ]}
         />
-        <Button variant="secondary" size="sm" leading={<SkipForward size={12} />} onClick={goNext} disabled={toCheck === 0} title="Next uncertain bar without a marker (N)">
-          Next uncertain
-        </Button>
+        <Tooltip label="Next uncertain bar without a marker (N)">
+          <Button variant="secondary" size="sm" leading={<SkipForward size={12} />} onClick={goNext} disabled={toCheck === 0}>
+            Next uncertain
+          </Button>
+        </Tooltip>
       </div>
-      <div className="mb-2 flex flex-wrap items-center gap-1" role="group" aria-label="Filter by confidence">
-        {CONFIDENCE_BANDS.map((b) => {
-          const on = bands.has(b.id);
-          return (
-            <button
-              key={b.id}
-              type="button"
-              aria-pressed={on}
-              className={cx("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]", on ? "border-ink-3 bg-paper-3 text-ink" : "border-line text-ink-3")}
-              onClick={() => {
-                const next = new Set(bands);
-                if (on) next.delete(b.id);
-                else next.add(b.id);
-                setUi({ bands: next });
-              }}
-            >
-              <span className="h-2 w-2 rounded-sm" style={{ background: b.token }} aria-hidden />
-              {b.label}
-            </button>
-          );
-        })}
-        <label className="ml-1 inline-flex items-center gap-1 text-[11px] text-ink-3">
-          Bars
-          <input
-            className="h-6 w-12 rounded border border-line bg-paper px-1 tnum"
-            inputMode="numeric"
-            aria-label="From bar"
-            value={barFrom ?? ""}
-            onChange={(e) => setUi({ barFrom: e.target.value ? Number(e.target.value) || null : null })}
-          />
-          –
-          <input
-            className="h-6 w-12 rounded border border-line bg-paper px-1 tnum"
-            inputMode="numeric"
-            aria-label="To bar"
-            value={barTo ?? ""}
-            onChange={(e) => setUi({ barTo: e.target.value ? Number(e.target.value) || null : null })}
-          />
-        </label>
-      </div>
+      <button
+        type="button"
+        className="press -ml-1.5 mb-1 inline-flex h-6 items-center gap-1.5 rounded-full px-1.5 text-[12px] text-ink-3 hover:bg-paper-3 hover:text-ink"
+        aria-expanded={filtersOpen}
+        aria-controls="measure-filters"
+        onClick={() => setFiltersOpen((v) => !v)}
+      >
+        <ListFilter size={12} aria-hidden />
+        Filter
+        {filters > 0 && <span className="tnum text-ink">· {filters} on</span>}
+      </button>
+      {filtersOpen && (
+        <div id="measure-filters" className="fade-in mb-2 flex flex-wrap items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by confidence">
+            {CONFIDENCE_BANDS.map((b) => {
+              const on = bands.has(b.id);
+              return (
+                <Tooltip key={b.id} label={b.description}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    className={cx("press focus-round inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-[11px]", on ? "bg-paper-4 text-ink" : "text-ink-3 hover:bg-paper-3 hover:text-ink")}
+                    onClick={() => {
+                      const next = new Set(bands);
+                      if (on) next.delete(b.id);
+                      else next.add(b.id);
+                      setUi({ bands: next });
+                    }}
+                  >
+                    <span className="h-2 w-2 rounded-[2px]" style={{ background: b.token }} aria-hidden />
+                    {b.label}
+                  </button>
+                </Tooltip>
+              );
+            })}
+          </div>
+          <label className="inline-flex items-center gap-1.5 text-[11px] text-ink-3">
+            Bars
+            <input className={rangeField} inputMode="numeric" aria-label="From bar" placeholder="1" value={barFrom ?? ""} onChange={(e) => setUi({ barFrom: e.target.value ? Number(e.target.value) || null : null })} />
+            –
+            <input
+              className={rangeField}
+              inputMode="numeric"
+              aria-label="To bar"
+              placeholder={String(infoMap.measures.length)}
+              value={barTo ?? ""}
+              onChange={(e) => setUi({ barTo: e.target.value ? Number(e.target.value) || null : null })}
+            />
+          </label>
+        </div>
+      )}
       {rowCount === 0 ? (
         <p className="text-[12px] text-ink-3">
           No measures match.{" "}
-          <button type="button" className="text-accent-3 underline" onClick={() => setUi({ bands: new Set(), barFrom: null, barTo: null })}>
+          <button type="button" className={textButton} onClick={() => setUi({ bands: new Set(), barFrom: null, barTo: null })}>
             Clear filters
           </button>
         </p>
@@ -148,7 +174,7 @@ export function MeasuresSection({ infoMap, current }: { infoMap: InfoMap; curren
           tabIndex={0}
           aria-activedescendant={rows[activeRow] ? `measure-row-${rows[activeRow].n}-${active.cell}` : undefined}
           data-local-keys="ArrowUp ArrowDown ArrowLeft ArrowRight Enter Home End"
-          className="scroll-thin max-h-72 overflow-y-auto rounded border border-line outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="group/grid scroll-thin max-h-72 overflow-y-auto rounded-[var(--radius-xs)]"
           onKeyDown={(e) => {
             let handled = true;
             if (e.key === "ArrowDown") activate(Math.min(rowCount - 1, activeRow + 1), active.cell);
@@ -194,6 +220,10 @@ export function MeasuresSection({ infoMap, current }: { infoMap: InfoMap; curren
 
 const EMPTY: MeasureAlignment[] = [];
 
+const rangeField = "tnum h-6 w-11 rounded-[var(--radius-xs)] border border-line bg-paper-2 px-1.5 text-ink placeholder:text-ink-4 transition-colors hover:border-line-strong focus:border-ink focus:outline-none";
+/** the grid's active cell: outlined only while the grid has keyboard focus */
+const activeCell = "group-focus-visible/grid:outline group-focus-visible/grid:outline-2 group-focus-visible/grid:-outline-offset-2 group-focus-visible/grid:outline-ink/60";
+
 const MeasureRow = memo(function MeasureRow({
   infoMap,
   a,
@@ -217,24 +247,26 @@ const MeasureRow = memo(function MeasureRow({
 }) {
   const band = confidenceBand(a.confidence);
   return (
-    <div role="row" aria-rowindex={index + 1} className={cx("flex items-center border-b border-line/50 last:border-b-0", current && "bg-accent-soft")}>
+    <div role="row" aria-rowindex={index + 1} className={cx("flex items-center rounded-[var(--radius-xs)]", current ? "bg-accent-soft" : "hover:bg-paper-3")}>
       <div
         role="gridcell"
         id={`measure-row-${a.n}-0`}
         aria-selected={active === 0}
-        className={cx("flex-1 cursor-pointer px-2 py-1 text-[12px]", active === 0 && "outline outline-2 -outline-offset-2 outline-accent/60")}
+        className={cx("flex flex-1 cursor-pointer items-center gap-2 rounded-[var(--radius-xs)] px-2 py-1 text-[12px]", active === 0 && activeCell)}
         onClick={onJump}
         data-confidence={a.confidence}
         data-pending={pending ? "true" : undefined}
       >
-        <span className="tnum text-ink">Bar {barNumber(infoMap, a.n)}</span>
-        <span className="tnum ml-2 inline-flex items-center gap-1 text-ink-3">
-          <span className="h-2 w-2 rounded-full" style={{ background: band.token }} aria-hidden />
-          {a.confidence}% {band.label}
+        <span className="tnum min-w-[4.25rem] text-ink">Bar {barNumber(infoMap, a.n)}</span>
+        {/* the band's word is in the legend under the confidence map; here its color and the number say it */}
+        <span className="tnum inline-flex items-center gap-1.5 text-ink-3">
+          <span className="h-2 w-2 rounded-[2px]" style={{ background: band.token }} aria-hidden />
+          <span className="min-w-[2.25rem]">{a.confidence}%</span>
+          <span className="sr-only">{band.label}</span>
         </span>
-        {pending && <span className="ml-2 text-[11px] text-accent-3">pending</span>}
+        {pending && <span className="text-[11px] text-ink-3">pending</span>}
       </div>
-      <div role="gridcell" id={`measure-row-${a.n}-1`} aria-selected={active === 1} className={cx("flex w-12 items-center justify-end gap-0.5 px-1.5", active === 1 && "outline outline-2 -outline-offset-2 outline-accent/60")}>
+      <div role="gridcell" id={`measure-row-${a.n}-1`} aria-selected={active === 1} className={cx("flex w-12 items-center justify-end gap-0.5 self-stretch rounded-[var(--radius-xs)] px-1.5", active === 1 && activeCell)}>
         {markers?.map((d) => (
           <MarkerIcon
             key={`${d.marker.id}:${d.state}`}

@@ -7,7 +7,8 @@
  *
  * To hide it: set REDLINE_EXPERIMENT to false (auto-start comes back).
  * To remove it: delete this folder and the REDLINE_EXPERIMENT lines in
- * SyncPage.tsx (and its mock in SyncPage.test.tsx); optionally drop the
+ * SyncPage.tsx (the choice in the sidebar, the source beside the confidence
+ * legend, and its mock in SyncPage.test.tsx); optionally drop the
  * "redline" entries in src/lib/align/methods.ts, select.ts, src/shared/jobs.ts
  * and src/lib/align/redline/.
  */
@@ -32,11 +33,11 @@ export function chosenAlignerStyle(): AlignerStyle {
   return useAlignerChoice.getState().style;
 }
 
-export function AlignerChoice({ currentMethod }: { currentMethod?: string }) {
+export function AlignerChoice() {
   const style = useAlignerChoice((s) => s.style);
   const set = useAlignerChoice((s) => s.set);
   return (
-    <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-3" data-testid="aligner-choice">
+    <div className="flex items-center gap-2 text-[12px] text-ink-3" data-testid="aligner-choice">
       <span>Aligner</span>
       <Segmented<AlignerStyle>
         size="sm"
@@ -48,7 +49,11 @@ export function AlignerChoice({ currentMethod }: { currentMethod?: string }) {
           { value: "redline", label: "Redline" },
         ]}
       />
-      {currentMethod && <span>Timing now from: {methodLabel(currentMethod)}</span>}
     </div>
   );
+}
+
+/** Which aligner the timing on screen came from; shown with the average confidence it produced. */
+export function AlignerSource({ method }: { method: string }) {
+  return <span>Timing now from: {methodLabel(method)}</span>;
 }

@@ -29,7 +29,7 @@ type Tab = "account" | "appearance" | "export";
 
 const TABS: TabItem<Tab>[] = [
   { value: "account", label: "Account", hint: "Profile, storage, sign out" },
-  { value: "appearance", label: "Appearance", hint: "Theme, motion, labels" },
+  { value: "appearance", label: "Appearance", hint: "Motion, labels" },
   { value: "export", label: "Export defaults", shortLabel: "Export", hint: "Resolution, frame rate" },
 ];
 
