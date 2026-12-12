@@ -66,8 +66,6 @@ Status values: not started · in progress · in review · done · blocked
   4× CPU throttle it runs about 10 fps (Customize 18). Needs a perf pass.
 - Marker details in the Sync sidebar are 300 px wide in a narrower column and
   are clipped on the right (seen at 1440 px).
-- `next dev` on Next.js 16.4.3 prints a security advisory notice and can exit
-  once before starting on a second run. The upgrade has not been evaluated.
 - Sample projects created before `feat/marker-guide` stay at Customize; new
   ones open on Sync.
 - Better Auth's production rate limit trusts a client-supplied
