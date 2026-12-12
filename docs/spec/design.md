@@ -28,6 +28,10 @@ set up the display, preview, export a project file or MP4.
 3. **Clear when busy.** Lots of bright parts still read as separate sections.
 
 ## Visual direction (undecided)
+Decided since: one light language, "Paper and ink" (ADR 0048, 2026-12-12),
+which replaces both directions below; the stage is paper and the written
+dynamic shows as depth of color. The text below is the original spec.
+
 - **A. Concert program** – paper background, ink text, brass accent, big serif
   titles. Dark stage sits in a frame; dense settings stay on light surfaces.
 - **B. One material** – everything dark with an amber accent and floating

@@ -1,7 +1,7 @@
 # 0005. Visual direction A ("Concert program") as default; B ("One material") as a theme token set
 
 Date: 2026-10-26
-Status: accepted
+Status: superseded by 0048 (one light design language, "Paper and ink")
 
 ## Context
 The design spec left direction A (paper, ink, brass accent, serif titles, dark

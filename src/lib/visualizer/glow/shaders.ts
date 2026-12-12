@@ -57,7 +57,7 @@ float rim=exp(-pow((x-.95)/.075,2.))*(.10+.65*sustain);
 vec3 light=color*(1.+.42*attack+.04*exp(-x*x*3.));
 vec3 col=light*(disk*interior+rim)*opacity*1.32;
 // the seat: a hairline ring at any level, so a resting part keeps its place
-col+=color*exp(-pow((x-1.)/.05,2.))*.2;
+float seat=(x-1.)*20.;col+=color*exp(-seat*seat)*.2;
 vec2 hp=pixel-halo_center;float hd=length(hp);float h=hd/halo_radius;float ha=atan(hp.y,hp.x);
 float flow=1.+.085*sustain*sin(ha*3.+time*.83+seed)*smoothstep(.25,1.2,h);
 col+=glow*color*exp(-h*h*1.65*flow)*(.10*rest_value+.47*volume);
