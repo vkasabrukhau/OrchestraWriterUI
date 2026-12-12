@@ -3,8 +3,9 @@
 # What App Runner runs, and what `docker compose --profile app up --build` runs locally.
 # On start, src/instrumentation.ts applies migrations from src/server/db/sql.
 #
-# Only the files the build needs are copied (no .dockerignore required): never the
-# host's node_modules (wrong platform), .next, or .env files (secrets stay out of layers).
+# Only the files the build needs are copied: never the host's node_modules (wrong
+# platform), .next, or .env files (secrets stay out of layers). .dockerignore repeats
+# that as a safety net, so a broader COPY added later cannot pull them in.
 
 # ---- deps: Linux node_modules from the lockfile
 FROM node:24-alpine AS deps
@@ -33,8 +34,7 @@ FROM node:24-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
-    PORT=3000 \
-    HOSTNAME=0.0.0.0
+    PORT=3000
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
@@ -47,6 +47,7 @@ EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s \
   CMD wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1
 # server.js listens on $HOSTNAME. App Runner sets HOSTNAME to the instance's
-# name at run time, overriding the ENV above, so the server would bind to that
-# one address and App Runner's health check would never connect. Set it here.
+# name at run time, overriding any ENV, so the server would bind to that one
+# address and App Runner's health check would never connect. Set it here, the
+# only place that always wins.
 CMD ["sh", "-c", "HOSTNAME=0.0.0.0 exec node server.js"]

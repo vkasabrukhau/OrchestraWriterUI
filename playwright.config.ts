@@ -14,6 +14,10 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: process.env.CI ? 1 : 0,
+  // In CI a broken build should fail fast and still leave time to upload the
+  // report: stop after a few failed tests, and before the job's own timeout.
+  maxFailures: process.env.CI ? 5 : 0,
+  globalTimeout: process.env.CI ? 25 * 60_000 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : [["list"]],
   use: {
     baseURL,

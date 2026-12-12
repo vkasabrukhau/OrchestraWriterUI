@@ -76,8 +76,9 @@ edit a file that has already been applied. Test it from scratch with
 
 ## Deploying
 
-Push to `main`. `.github/workflows/deploy.yml` builds the Next.js standalone
-image, pushes it to ECR and waits for App Runner. One-time setup by the AWS account
+Push to `main`. `.github/workflows/deploy.yml` runs the CI workflow (`ci.yml`:
+lint, typecheck, unit, API and e2e tests) and, only when it passes, builds the
+Next.js standalone image, pushes it to ECR and waits for App Runner. One-time setup by the AWS account
 owner: `scripts/deploy-init.sh` (creates ECR, roles, secrets and the App
 Runner service; health check path `/api/health`). Database network notes and
 known gaps are in `../../infra/README.md`.

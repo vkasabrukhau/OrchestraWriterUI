@@ -50,21 +50,22 @@ export async function runMigrations(options: { log?: (line: string) => void } = 
   const pool = getPool();
   const root = sqlRoot();
 
-  // Always schema-qualified: the default search_path starts with app since the
-  // schema split, and an unqualified name would silently create app.schema_migrations.
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS public.schema_migrations (
-      filename   TEXT        PRIMARY KEY,
-      applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    )
-  `);
-
   // Serialize concurrent runners (two dev servers, a test run next to `next dev`):
   // the second waits for the first, then finds nothing left to apply.
   const lock = await pool.connect();
   const applied: string[] = [];
   try {
     await lock.query("SELECT pg_advisory_lock(hashtext('orchestra.migrations'))");
+    // Created under the lock: two runners racing CREATE TABLE IF NOT EXISTS on an
+    // empty database can both pass the existence check, and one then fails.
+    // Always schema-qualified: the default search_path starts with app since the
+    // schema split, and an unqualified name would silently create app.schema_migrations.
+    await lock.query(`
+      CREATE TABLE IF NOT EXISTS public.schema_migrations (
+        filename   TEXT        PRIMARY KEY,
+        applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+      )
+    `);
     const done = new Set(
       (await lock.query<{ filename: string }>("SELECT filename FROM public.schema_migrations")).rows.map(
         (r) => r.filename,
