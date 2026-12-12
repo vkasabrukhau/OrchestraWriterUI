@@ -302,6 +302,16 @@ export function PianoRoll({
     }
   }, [size, view, index, pins, selected, display, pyramid, peaks, durationSec, hiddenSections, hiddenParts, aligned, pitchLo, pitchHi, rollH, waveTop, plotW, xOf, tOf, landingOf, dragTick, rollTop, gain, WAVE]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the walkthrough (ADR 0048) asks for the playhead to be in view: move it into what the roll shows
+  useEffect(() => {
+    const onReveal = () => {
+      const t = usePlayback.getState().time;
+      if (t < view.t0 || t > view.t1) usePlayback.getState().seek(view.t0 + (view.t1 - view.t0) * 0.15);
+    };
+    window.addEventListener("ov:playhead-into-view", onReveal);
+    return () => window.removeEventListener("ov:playhead-into-view", onReveal);
+  }, [view]);
+
   // playhead (by ref) and following
   useEffect(() => {
     let raf = 0;
@@ -588,7 +598,7 @@ export function PianoRoll({
             setWaveH(Math.max(24, Math.min(size.h - HANDLES - 40, WAVE + (e.key === "ArrowUp" ? 12 : -12))));
           }}
         />
-        <div ref={headRef} className="score-playhead pointer-events-none absolute left-0 top-0 h-full w-[2px] rounded-full opacity-0" aria-hidden />
+        <div ref={headRef} data-tour="roll-playhead" className="score-playhead pointer-events-none absolute left-0 top-0 h-full w-[2px] rounded-full opacity-0" aria-hidden />
         <ul className="sr-only">
           {pins.map((p) => (
             <li key={`${p.id}:${p.state}`}>{markerAccessibleName(infoMap, p.marker, p.state)}</li>

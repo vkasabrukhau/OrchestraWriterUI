@@ -9,12 +9,14 @@ import { cx } from "@/lib/utils/format";
 import { Button } from "@/components/ui/Button";
 import { Kbd } from "@/components/ui/Kbd";
 import type { TourStep } from "./steps";
+import { MarkerGlyph } from "@/components/sync/markers/MarkerIcon";
 
 /**
  * The spotlight walkthrough (ADR 0048): the page dims, one feature stays lit
  * in a cut-out, and a small box beside it names it in a sentence or two.
- * Back / Next / Skip, or ← → Enter Esc. The page underneath can't be used
- * while it runs. It starts by itself on a user's first visit to the page
+ * Back / Next / Skip, or ← → Enter Esc. The lit feature can be used while it
+ * runs; the rest of the page can't be clicked. Spots appear in place (a short
+ * fade), never sliding from the last one. It starts by itself on a user's first visit to the page
  * (remembered on the profile, `preferences.toursDone`) and again from the
  * ? button in the corner.
  */
@@ -120,7 +122,11 @@ export function Tour({ page, steps, ready = true, onStart, onEnd }: { page: Tour
 function TourOverlay({ page, steps, onStart, onEnd }: { page: TourPage; steps: TourStep[]; onStart?: () => void; onEnd?: () => void }) {
   const [index, setIndex] = useState(0);
   const dir = useRef<1 | -1>(1);
-  const [rect, setRect] = useState<Rect | null>(null);
+  // the lit area, and the step it was found for (the box shows only once its own step is found)
+  const [found, setFound] = useState<{ index: number; rect: Rect } | null>(null);
+  const rect = found?.rect ?? null;
+  const ready = found?.index === index;
+  const [callouts, setCallouts] = useState<Array<{ x: number; y: number; label: string; kind: "label" | "marker" }>>([]);
   const cardRef = useRef<HTMLDivElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const [card, setCard] = useState({ w: CARD_W, h: 160 });
@@ -141,7 +147,7 @@ function TourOverlay({ page, steps, onStart, onEnd }: { page: TourPage; steps: T
     if (to >= steps.length) return finish();
     if (to < 0) return;
     dir.current = to >= index ? 1 : -1;
-    setRect(null);
+    setCallouts([]);
     setIndex(to);
   };
 
@@ -159,8 +165,17 @@ function TourOverlay({ page, steps, onStart, onEnd }: { page: TourPage; steps: T
         first.scrollIntoView({ block: "nearest", inline: "nearest" });
       }
       const r = measure(step.target);
-      if (r) setRect((prev) => (same(prev, r) ? prev : r));
-      else if (++frames > 30) {
+      if (r) {
+        setFound((prev) => (prev && prev.index === index && same(prev.rect, r) ? prev : { index, rect: r }));
+        const next = (step.callouts ?? []).flatMap((c) => {
+          const el = document.querySelector<HTMLElement>(c.target);
+          if (!el || getComputedStyle(el).opacity === "0") return [];
+          const b = el.getBoundingClientRect();
+          if (b.width === 0 && b.height === 0) return [];
+          return [{ x: b.left + b.width / 2, y: b.top, label: c.label, kind: c.kind ?? "label" }];
+        });
+        setCallouts((prev) => (prev.length === next.length && prev.every((p, i) => Math.abs(p.x - next[i]!.x) < 0.5 && Math.abs(p.y - next[i]!.y) < 0.5) ? prev : next));
+      } else if (++frames > 30) {
         const to = index + dir.current;
         if (to >= steps.length) return finish();
         if (to < 0) return go(index + 1);
@@ -182,32 +197,24 @@ function TourOverlay({ page, steps, onStart, onEnd }: { page: TourPage; steps: T
   }, [index, rect]);
 
   useEffect(() => {
-    if (rect) nextRef.current?.focus({ preventScroll: true });
-  }, [index, rect]);
+    if (ready) nextRef.current?.focus({ preventScroll: true });
+  }, [index, ready]);
 
-  // its keys, and no others: the page's shortcuts (Space, T, E, Esc…) wait until it ends
+  // its keys (← → Enter Esc) act unless you're working in the lit area or typing; everything else goes to the page
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const inCard = cardRef.current?.contains(e.target as Node);
-      if (e.key === "Escape") {
-        e.preventDefault();
-        finish();
-      } else if (e.key === "ArrowRight" || (e.key === "Enter" && !inCard)) {
-        e.preventDefault();
-        go(index + 1);
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        go(index - 1);
-      } else if (e.key === "Tab") {
-        // keep focus in the box
-        const items = Array.from(cardRef.current?.querySelectorAll<HTMLElement>("button") ?? []);
-        if (items.length === 0) return;
-        const i = items.indexOf(document.activeElement as HTMLElement);
-        e.preventDefault();
-        items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length]!.focus();
-      } else if (!inCard || (e.key !== "Enter" && e.key !== " ")) {
-        e.preventDefault();
+      const t = e.target as HTMLElement | null;
+      if (cardRef.current?.contains(t)) {
+        if (e.key === "Enter" || e.key === " ") return;
+      } else {
+        if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+        if (t && t !== document.body && step && Array.from(document.querySelectorAll(step.target)).some((el) => el.contains(t))) return;
       }
+      if (e.key === "Escape") finish();
+      else if (e.key === "ArrowRight" || e.key === "Enter") go(index + 1);
+      else if (e.key === "ArrowLeft") go(index - 1);
+      else return;
+      e.preventDefault();
       e.stopPropagation();
     };
     window.addEventListener("keydown", onKey, true);
@@ -215,30 +222,58 @@ function TourOverlay({ page, steps, onStart, onEnd }: { page: TourPage; steps: T
   });
 
   if (!step) return null;
-  const pos = rect ? place(rect, card) : null;
-  const motion = reduced ? "" : "motion-safe:transition-[left,top,width,height] motion-safe:duration-300 motion-safe:ease-out";
+  const pos = rect && ready ? place(rect, card) : null;
+  // each spot appears where it is, no sliding: the ring, box and tags fade in
+  const appear = reduced ? "" : "motion-safe:animate-[fade-in_180ms_ease-out_both]";
+  const vw = typeof window === "undefined" ? 0 : window.innerWidth;
+  const vh = typeof window === "undefined" ? 0 : window.innerHeight;
   const last = index === steps.length - 1;
 
   return createPortal(
-    <div className="fixed inset-0 z-[80]" data-tour-overlay>
-      {/* blocks the page; the dimming is the cut-out's shadow */}
-      <div className="absolute inset-0" onPointerDown={(e) => e.preventDefault()} />
+    <div className="pointer-events-none fixed inset-0 z-[80]" data-tour-overlay>
+      {/* the page outside the lit area can't be clicked; inside it works as usual. The dimming is the cut-out's shadow. */}
       {rect ? (
-        <div
-          aria-hidden
-          className={cx("pointer-events-none absolute rounded-[10px] ring-2 ring-brass", motion)}
-          style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h, boxShadow: "0 0 0 200vmax rgba(10, 12, 16, 0.62)" }}
-        />
+        <>
+          {[
+            { left: 0, top: 0, width: vw, height: Math.max(0, rect.y) },
+            { left: 0, top: rect.y + rect.h, width: vw, height: Math.max(0, vh - rect.y - rect.h) },
+            { left: 0, top: rect.y, width: Math.max(0, rect.x), height: rect.h },
+            { left: rect.x + rect.w, top: rect.y, width: Math.max(0, vw - rect.x - rect.w), height: rect.h },
+          ].map((b, i) => (
+            <div key={i} className="pointer-events-auto absolute" style={b} onPointerDown={(e) => e.preventDefault()} />
+          ))}
+          <div aria-hidden className="pointer-events-none absolute rounded-[10px]" style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h, boxShadow: "0 0 0 200vmax rgba(10, 12, 16, 0.62)" }} />
+          {ready && <div key={`ring-${index}`} aria-hidden className={cx("pointer-events-none absolute rounded-[10px] ring-2 ring-brass", appear)} style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }} />}
+        </>
       ) : (
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[rgba(10,12,16,0.62)]" />
+        <div aria-hidden className="pointer-events-auto absolute inset-0 bg-[rgba(10,12,16,0.62)]" onPointerDown={(e) => e.preventDefault()} />
       )}
+      {ready &&
+        callouts.map((c) =>
+          c.kind === "marker" ? (
+            <div key={`${index}-${c.label}`} aria-hidden className={cx("pointer-events-none absolute flex items-start gap-1.5", appear)} style={{ left: c.x - 8, top: c.y + 2 }}>
+              <MarkerGlyph state="pending" size={16} />
+              <span className="mt-0.5 rounded-full bg-brass px-2 py-0.5 text-[11px] font-semibold text-paper shadow">{c.label}</span>
+            </div>
+          ) : (
+            <span
+              key={`${index}-${c.label}`}
+              aria-hidden
+              className={cx("pointer-events-none absolute rounded-full bg-brass px-2 py-0.5 text-[11px] font-semibold text-paper shadow", appear)}
+              style={{ left: c.x + 6, top: c.y + 8 }}
+            >
+              ← {c.label}
+            </span>
+          ),
+        )}
       <div
         ref={cardRef}
         role="dialog"
-        aria-modal="true"
+        aria-modal="false"
         aria-labelledby="tour-title"
         aria-describedby="tour-text"
-        className={cx("card absolute w-[300px] p-4 shadow-xl", motion, !pos && "invisible")}
+        key={`card-${index}`}
+        className={cx("card pointer-events-auto absolute w-[300px] p-4 shadow-xl", appear, !pos && "invisible")}
         style={pos ? { left: pos.x, top: pos.y } : { left: 0, top: 0 }}
       >
         {pos && pos.side !== "inside" && (

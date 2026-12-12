@@ -21,6 +21,11 @@ export interface TourStep {
   keys?: string[];
   /** bring the feature into view first (open a panel or section) */
   prepare?: () => void;
+  /**
+   * Tags on the page itself: a label beside an element ("Playhead"), or an
+   * example marker pin drawn on it. Drawings only; nothing on the page changes.
+   */
+  callouts?: Array<{ target: string; label: string; kind?: "label" | "marker" }>;
 }
 
 /** the last box on every page: where to see the walkthrough again */
@@ -33,6 +38,12 @@ const showSyncPane = (id: "confidence" | "score" | "joint") => () => {
   const l = useSyncLayout.getState();
   if (l.collapsed.includes(id)) l.update({ collapsed: l.collapsed.filter((x) => x !== id) });
 };
+/** the roll, with its playhead where you can see it */
+const showRollPlayhead = () => {
+  showSyncPane("joint")();
+  window.dispatchEvent(new Event("ov:playhead-into-view"));
+};
+const PLAYHEAD = '[data-tour="roll-playhead"]';
 
 export const SYNC_TOUR: TourStep[] = [
   { id: "score", target: "#pane-score", title: "The score", text: "It follows the recording as it plays. Double-click a note to play from there.", prepare: showSyncPane("score") },
@@ -42,16 +53,21 @@ export const SYNC_TOUR: TourStep[] = [
     target: "#pane-joint",
     title: "Watch and listen",
     text: "Notes should reach the playhead when you hear them. If they’re early or late, that bar needs a marker.",
-    prepare: showSyncPane("joint"),
+    prepare: showRollPlayhead,
+    callouts: [{ target: PLAYHEAD, label: "Playhead" }],
   },
   { id: "play", target: '[data-tour="sync-transport"]', title: "Play", text: "Play, pause and skip.", keys: ["Space"], prepare: showSyncPane("joint") },
   {
     id: "marker",
-    target: "#pane-score",
+    target: "#pane-score, #pane-joint",
     title: "Add a marker",
     text: "Right-click a note you can hear clearly, then drag the marker to where you hear it.",
     keys: ["A"],
-    prepare: showSyncPane("score"),
+    prepare: () => {
+      showSyncPane("score")();
+      showRollPlayhead();
+    },
+    callouts: [{ target: PLAYHEAD, label: "Example marker", kind: "marker" }],
   },
   {
     id: "recompute",

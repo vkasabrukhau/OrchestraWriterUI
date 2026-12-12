@@ -17,8 +17,13 @@ with the owner.
 - One overlay, `src/components/tour/Tour.tsx`: the page dims; the step's
   feature is lit in a rounded cut-out with a brass ring; a small box beside it
   (count, short title, one or two sentences, key chips) with Back, Next/Done
-  and Skip walkthrough; ← → Enter Esc. The page underneath can't be used while
-  it runs, and its shortcuts wait.
+  and Skip walkthrough; ← → Enter Esc. The lit feature can be used while it
+  runs (its keys go to the page while you work in it); the rest of the page
+  can't be clicked. Each spot appears in place with a short fade, never
+  sliding from the last one (owner: "less distracting movement").
+- A box can tag things on the page: the roll's playhead ("Playhead"), and an
+  example marker pin drawn on it. Drawings only. Boxes about the roll first
+  move the playhead into the roll's view.
 - Steps live in `src/components/tour/steps.ts`: Sync 8, Customize 11. A step
   opens what it needs first (a pane, a minimized panel, an Editor section,
   restored afterwards) and is skipped when its feature isn't on the page.

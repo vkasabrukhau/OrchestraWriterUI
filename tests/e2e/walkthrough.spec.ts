@@ -15,9 +15,10 @@ test("the Sync and Customize walkthroughs: first visit, step through, saved, rep
   const dialog = page.getByRole("dialog", { name: /./ }).filter({ has: page.locator("#tour-title") });
   const toursDone = async () => (await page.request.get("/api/me").then((r) => r.json())).profile.preferences.toursDone as string[];
 
-  const walk = async (name: string, titles: string[]) => {
+  const walk = async (name: string, titles: string[], during?: (title: string) => Promise<void>) => {
     for (const [i, title] of titles.entries()) {
       await expect(dialog.locator("#tour-title")).toHaveText(title);
+      await during?.(title);
       await expect(dialog).toContainText(`${i + 1} of ${titles.length}`);
       if (shots) {
         await page.waitForTimeout(450);
@@ -32,12 +33,24 @@ test("the Sync and Customize walkthroughs: first visit, step through, saved, rep
     const project = await buildProject(page.request, { recording: true });
     await open(page, `/projects/${project.id}/sync`);
     await expect(dialog).toBeVisible({ timeout: 90_000 });
-    // the page's own shortcuts wait while it runs: N (next uncertain bar) does nothing
+    // outside the lit area the page can't be clicked
     const url = page.url();
-    await page.keyboard.press("n");
-    await expect(dialog.locator("#tour-title")).toHaveText("The score");
+    await page.getByRole("button", { name: "Continue to Customize" }).click({ force: true });
     expect(page.url()).toBe(url);
-    await walk("sync", ["The score", "How sure the sync is", "Watch and listen", "Play", "Add a marker", "Apply your markers", "When it sounds right", "See this again"]);
+    await walk("sync", ["The score", "How sure the sync is", "Watch and listen", "Play", "Add a marker", "Apply your markers", "When it sounds right", "See this again"], async (title) => {
+      // the lit feature works during the walkthrough: Play plays
+      if (title === "Watch and listen") await expect(page.locator("[data-tour-overlay]").getByText("← Playhead")).toBeVisible();
+      if (title === "Play") {
+        const transport = page.locator('[data-tour="sync-transport"]');
+        const play = transport.getByRole("button", { name: "Play", exact: true });
+        await expect(play).not.toHaveAttribute("aria-busy", "true", { timeout: 60_000 });
+        await expect(play).toBeEnabled({ timeout: 60_000 });
+        await play.click();
+        await expect(transport.getByRole("button", { name: "Pause" })).toBeVisible();
+        await transport.getByRole("button", { name: "Pause" }).click();
+      }
+      if (title === "Add a marker") await expect(page.locator("[data-tour-overlay]").getByText("Example marker")).toBeVisible();
+    });
     await expect.poll(toursDone).toEqual(["sync"]);
     await reload(page);
     await expect(page.getByRole("region", { name: "Score" })).toBeVisible({ timeout: 90_000 });
