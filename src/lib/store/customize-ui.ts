@@ -22,8 +22,15 @@ export type EditorContext =
   | { kind: "layer"; id: string }
   | { kind: "effect"; id: string };
 
-/** the Editor panel's sections (ADR 0029, 0030); "effects" and "motifs" since ADR 0039 */
-export type EditorSectionId = "parts" | "colors" | "palettes" | "stage" | "movement" | "effects" | "motifs" | "t-color" | "t-movement" | "t-size" | "t-label";
+/**
+ * The Editor panel's sections, top-down (ADR 0047): Parts & positions, Colors
+ * (with Palettes inside), Look, Effects (with Motifs inside), Text on screen;
+ * and the transform view's sections.
+ */
+export type EditorSectionId = "parts" | "colors" | "palettes" | "look" | "effects" | "motifs" | "text" | "t-color" | "t-movement" | "t-size" | "t-label";
+
+/** a subsection opens with the section it sits in */
+const PARENT: Partial<Record<EditorSectionId, EditorSectionId>> = { palettes: "colors", motifs: "effects" };
 
 /** the stage is waiting for a click to set a pull's point */
 export type PickTarget = { kind: "movement" } | { kind: "transform"; id: string };
@@ -58,14 +65,14 @@ interface CustomizeUiState {
   openSection: (id: EditorSectionId) => void;
 }
 
-const ALL_SECTIONS: EditorSectionId[] = ["parts", "colors", "palettes", "stage", "movement", "effects", "motifs", "t-color", "t-movement", "t-size", "t-label"];
+const ALL_SECTIONS: EditorSectionId[] = ["parts", "colors", "palettes", "look", "effects", "motifs", "text", "t-color", "t-movement", "t-size", "t-label"];
 
 const initial = {
   phase: "loading" as CustomizePhase,
   latchedFor: null as object | null,
   arrangementFrom: "style" as const,
   context: { kind: "global" } as EditorContext,
-  openSections: ["parts", "colors", "stage", "t-color", "t-movement", "t-size", "t-label"] as EditorSectionId[],
+  openSections: ["parts", "colors", "look", "t-color", "t-movement", "t-size", "t-label"] as EditorSectionId[],
   picking: null as PickTarget | null,
   checked: null as string[] | null,
   range: null as { start: number; end: number; layer?: string } | null,
@@ -97,7 +104,7 @@ export const useCustomizeUi = create<CustomizeUiState>((set, get) => ({
     set((s) => ({
       context: { kind: "global" },
       picking: null,
-      openSections: s.openSections.includes(id) ? s.openSections : ALL_SECTIONS.filter((x) => x === id || s.openSections.includes(x)),
+      openSections: ALL_SECTIONS.filter((x) => x === id || x === PARENT[id] || s.openSections.includes(x)),
     })),
 }));
 

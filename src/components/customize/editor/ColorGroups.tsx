@@ -12,7 +12,7 @@ import { useEditor } from "@/lib/store/editor";
 import { useCustomizeUi } from "@/lib/store/customize-ui";
 import { cx } from "@/lib/utils/format";
 import { FieldBox, bareInput } from "@/components/editor/parts";
-import { Group, LinkButton, PartChecklist, RuleRows, RuleStrip } from "./rules";
+import { Group, LinkButton, RuleRows, RuleStrip } from "./rules";
 
 /** What a rule does, in a few words (the group rows and the legend use it). */
 export function ruleSummary(rule: ColorRule): string {
@@ -92,59 +92,19 @@ export function ColorGroups({ infoMap, display }: { infoMap: InfoMap; display: D
 export function GroupContext({ infoMap, display, group }: { infoMap: InfoMap; display: DisplaySettings; group: ColorGroup }) {
   const { groups, groupOf } = groupsOf(infoMap, display);
   const members = infoMap.instruments.filter((i) => groupOf[i.id] === group.id);
-  const [adding, setAdding] = useState(false);
-  const [showAll, setShowAll] = useState(false);
   const p = useProject.getState();
   const others = groups.filter((g) => g.id !== group.id).map((g) => g.rule.hue.base);
-  const shown = showAll ? members : members.slice(0, 8);
 
   return (
     <section aria-label="Color group" className="space-y-4 px-3 py-2.5">
       <GroupName key={group.id} group={group} onCommit={(name) => p.renameGroup(group.id, name)} />
 
       <Group title={`Parts (${members.length})`}>
-        {members.length === 0 ? (
-          <p className="text-[12px] text-ink-2">No parts yet. Add some, or tick them in Parts → Select.</p>
-        ) : (
-          <div className="flex flex-wrap gap-1">
-            {shown.map((m) => (
-              <span key={m.id} className="flex h-6 items-center gap-1 rounded-full border border-line-strong pl-2 pr-1 text-[11.5px] text-ink">
-                {m.name}
-                {!group.section || (display.sections[m.id] ?? m.section) !== group.section ? (
-                  <button
-                    type="button"
-                    // back to its section's group (recreated if it was deleted)
-                    onClick={() => p.ungroupParts([m.id])}
-                    aria-label={`Remove ${m.name} from ${group.name}`}
-                    className="grid h-4 w-4 place-items-center rounded-full text-ink-3 hover:bg-paper-3 hover:text-ink"
-                  >
-                    ×
-                  </button>
-                ) : null}
-              </span>
-            ))}
-            {members.length > 8 && (
-              <button type="button" onClick={() => setShowAll((v) => !v)} className="h-6 rounded-full px-2 text-[11.5px] text-brass-3 hover:underline">
-                {showAll ? "Fewer" : `+${members.length - 8}`}
-              </button>
-            )}
-          </div>
-        )}
-        <LinkButton onClick={() => setAdding((v) => !v)}>{adding ? "Done adding" : "Add parts…"}</LinkButton>
-        {adding && (
-          <PartChecklist
-            infoMap={infoMap}
-            display={display}
-            selected={members.map((m) => m.id)}
-            onChange={(ids) => {
-              const added = ids.filter((id) => groupOf[id] !== group.id);
-              if (added.length) p.moveToGroup(added, group.id);
-              // unticked parts go back to their section's group, in one step
-              const removed = members.filter((m) => !ids.includes(m.id)).map((m) => m.id);
-              if (removed.length) p.ungroupParts(removed);
-            }}
-          />
-        )}
+        <p className="text-[12px] leading-snug text-ink-2">
+          {members.length === 0 ? "No parts yet." : members.slice(0, 6).map((m) => m.name).join(", ") + (members.length > 6 ? ` and ${members.length - 6} more` : "")}
+        </p>
+        {/* membership is edited in one place: the Parts list (ADR 0047) */}
+        <LinkButton onClick={() => useCustomizeUi.getState().openSection("parts")}>Change which parts, in Parts &amp; positions</LinkButton>
       </Group>
 
       <Group title="Color rule" region="Color rule">

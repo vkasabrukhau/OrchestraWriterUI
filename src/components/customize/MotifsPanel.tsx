@@ -410,16 +410,16 @@ const REACH_OPTIONS: Array<{ value: MotifReach; label: string }> = [
   { value: "broad", label: "Broad" },
 ];
 
-/** Settings for every motif on the stage: show or hide, how far particles fly, and motion. */
+/** How every motif's particles behave. Showing effects and reduced motion live once each, in Effects and Look (ADR 0047). */
 function StageEffects() {
   const display = useProject((s) => s.display);
   if (!display) return null;
   const effects: MotifEffects = display.motifEffects ?? DEFAULT_MOTIF_EFFECTS;
-  const { setShowMotifs, setMotifEffects, setReducedMotion } = useProject.getState();
+  const { setMotifEffects } = useProject.getState();
   const on = display.showMotifs !== false;
   return (
-    <PropSection title="Motifs on the stage" labelledBy="motif-stage-title">
-      <Toggle size="sm" label="Show motifs" description="A ring fills note by note around each part playing a kept motif, with particles on each note." checked={on} onChange={setShowMotifs} />
+    <PropSection title="How motifs look" labelledBy="motif-stage-title">
+      <p className="text-[10.5px] leading-relaxed text-ink-3">A ring fills note by note around each part playing a kept motif, with particles on each note.</p>
       {display.motifMode === "clips" && (
         <p className="rounded-[var(--radius-sm)] bg-paper-3 px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-2">
           The stage is showing effect clips, so the settings below apply only when you switch back to kept motifs. Each clip has its own look in the{" "}
@@ -447,13 +447,6 @@ function StageEffects() {
           description="When 3 or more parts play the same passage, the last hits fly to one point between them and burst there."
           checked={effects.meetOnDoublings}
           onChange={(meetOnDoublings) => setMotifEffects((e) => ({ ...e, meetOnDoublings }))}
-        />
-        <Toggle
-          size="sm"
-          label="Reduced motion"
-          description="No particles, beam or pulses; segments light on each note. Also makes glow fades instant."
-          checked={display.reducedMotion}
-          onChange={setReducedMotion}
         />
       </div>
     </PropSection>

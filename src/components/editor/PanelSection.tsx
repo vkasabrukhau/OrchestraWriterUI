@@ -16,6 +16,7 @@ export function PanelSection({
   summary,
   open,
   onToggle,
+  nested,
   children,
 }: {
   id: string;
@@ -24,15 +25,22 @@ export function PanelSection({
   open: boolean;
   /** `solo`: open only this one */
   onToggle: (solo: boolean) => void;
+  /** a subsection inside another section's body: a lighter header, no outer padding */
+  nested?: boolean;
   children: ReactNode;
 }) {
+  const Heading = nested ? "h3" : "h2";
   return (
-    <section className="border-b border-line" aria-labelledby={`side-${id}`}>
-      <h2 className="m-0">
+    <section id={id} className={nested ? "-mx-3 border-t border-line" : "border-b border-line"} aria-labelledby={`side-${id}`}>
+      <Heading className="m-0">
         <button
           id={`side-${id}`}
           type="button"
-          className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[12px] font-semibold uppercase tracking-wide text-ink-2 hover:text-ink"
+          className={
+            nested
+              ? "flex w-full items-center gap-1.5 px-3 py-2 text-left text-[12px] font-semibold text-ink hover:text-ink-2"
+              : "flex w-full items-center gap-1.5 px-3 py-2 text-left text-[12px] font-semibold uppercase tracking-wide text-ink-2 hover:text-ink"
+          }
           aria-expanded={open}
           aria-controls={`side-${id}-body`}
           title="Alt-click to open only this section"
@@ -49,7 +57,7 @@ export function PanelSection({
           {title}
           {summary && <span className="ml-auto text-[11px] font-normal normal-case tracking-normal text-ink-3">{summary}</span>}
         </button>
-      </h2>
+      </Heading>
       <div id={`side-${id}-body`} hidden={!open} className="px-3 pb-3">
         {open && children}
       </div>

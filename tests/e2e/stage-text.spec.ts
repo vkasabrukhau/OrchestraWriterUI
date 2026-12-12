@@ -17,7 +17,7 @@ test("stage text: reword the caption, drop the bar number and the notes; Preview
   await expect(caption).toContainText("bar 1 of");
 
   const panel = page.locator("#panel-editor");
-  const section = panel.locator("#side-editor-stage");
+  const section = panel.locator("#side-editor-text");
   if ((await section.getAttribute("aria-expanded")) === "false") await section.click();
   const title = panel.getByRole("textbox", { name: "Caption title" });
   await title.fill("Live at the Hall");

@@ -154,9 +154,7 @@ export function PalettePopover({ value, onPick, onCustom, label }: { value: stri
 
 /** Display → Palettes, opened (and scrolled to) from any picker. */
 export function openPalettes() {
-  const ui = useCustomizeUi.getState();
-  ui.setContext({ kind: "global" });
-  if (!ui.openSections.includes("palettes")) ui.toggleSection("palettes");
+  useCustomizeUi.getState().openSection("palettes");
   requestAnimationFrame(() => document.getElementById("editor-palettes")?.scrollIntoView({ block: "nearest" }));
 }
 
