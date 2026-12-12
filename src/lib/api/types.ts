@@ -27,6 +27,8 @@ export interface ExportMp4Options {
   audio: "uploaded" | "generated";
   /** draw the notes that explain a transform or color rule (default true) */
   transformNotes?: boolean;
+  /** draw the key for motifs and effects (pitch trails, doubling bands), top-left (default true) */
+  effectsKey?: boolean;
 }
 
 /**

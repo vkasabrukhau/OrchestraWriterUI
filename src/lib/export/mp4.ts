@@ -88,6 +88,8 @@ export interface RenderMp4Options {
   legend?: boolean;
   /** draw the notes that explain what a transform or color rule changes, top-left (default true) */
   notes?: boolean;
+  /** draw the key for motifs and effects (pitch trails, doubling bands), top-left (default true); the effects themselves still draw */
+  effectsKey?: boolean;
   /** kept motifs draw rings, particles and a key (ADR 0035), unless display.showMotifs is off */
   motifs?: MotifMap | null;
 }
@@ -236,7 +238,7 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
     // the motif key sits under the legend and its notes; sized with every statement counted, so it never grows mid-video
     const motifKeyAt0 = { x: 16, y: Math.max(16, avoidBottom > 0 ? avoidBottom + 8 : 16) };
     const motifKeyBox =
-      showMotifs && options.legend !== false
+      showMotifs && options.legend !== false && options.effectsKey !== false
         ? motifKeyBounds(ctx, { ...motifKeyAt0, items: [...(motifFx ? motifKeyAt(motifFx.index, Infinity) : []), ...trailKeyItems(effectLayers, null, trailColor), ...bandKeyItems(effectLayers.bands, null)], style })
         : null;
     const keyRight = motifKeyBox && motifKeyBox.width > 0 ? motifKeyBox.x + motifKeyBox.width : 0;

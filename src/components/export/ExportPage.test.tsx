@@ -130,9 +130,12 @@ describe("ExportPage", () => {
     const notes = screen.getByRole("switch", { name: "Show transform notes in the video" });
     expect(notes).toBeChecked();
     await user.click(notes);
+    const key = screen.getByRole("switch", { name: "Show the effects key in the video" });
+    expect(key).toBeChecked();
+    await user.click(key);
     await user.click(screen.getByRole("button", { name: "Render MP4" }));
     await waitFor(() =>
-      expect(api.exportMp4).toHaveBeenCalledWith({ projectId: "p1", filename: "orchestra-demo-720p", resolution: "720p", frameRate: 30, audio: "generated", transformNotes: false }),
+      expect(api.exportMp4).toHaveBeenCalledWith({ projectId: "p1", filename: "orchestra-demo-720p", resolution: "720p", frameRate: 30, audio: "generated", transformNotes: false, effectsKey: false }),
     );
 
     act(() => {

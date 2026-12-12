@@ -440,6 +440,7 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
           title: project.title,
           motifs: project.motifs,
           notes: options.transformNotes !== false,
+          effectsKey: options.effectsKey !== false,
           onProgress: scaled(ctx.report, options.audio === "uploaded" ? 0.05 : 0.2, 0.85),
           signal: ctx.signal,
         });
