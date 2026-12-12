@@ -13,6 +13,7 @@ import { usePreferences } from "@/lib/store/preferences";
 import { formatBytes, formatTime } from "@/lib/utils/format";
 import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/ui/Segmented";
+import { Toggle } from "@/components/ui/Toggle";
 import { useProjectJob } from "@/components/import/projectJobs";
 import { FailureRow, FilenameField, isActive, JobLine, ResultRow, slugify, useElapsed } from "./shared";
 
@@ -43,6 +44,7 @@ export function VideoCard({
   const [resolution, setResolution] = useState<Resolution>(prefResolution);
   const [frameRate, setFrameRate] = useState<FrameRate>(String(prefFrameRate) as FrameRate);
   const [audio, setAudio] = useState<Audio>(hasRecording ? "uploaded" : "generated");
+  const [transformNotes, setTransformNotes] = useState(true);
   // follows the resolution until the user types a name
   const [customName, setCustomName] = useState<string | null>(null);
   const filename = customName ?? `${defaultName}-${resolution}`;
@@ -69,7 +71,7 @@ export function VideoCard({
     try {
       // the render reads display settings and markers from the server copy
       await useProject.getState().saveNow();
-      await start(() => api.exportMp4({ projectId, filename: name, resolution, frameRate: fps, audio: source }));
+      await start(() => api.exportMp4({ projectId, filename: name, resolution, frameRate: fps, audio: source, transformNotes }));
     } catch (err) {
       setStartError(err instanceof Error ? err.message : "The render could not start.");
     }
@@ -116,6 +118,10 @@ export function VideoCard({
             ]}
           />
         </SettingRow>
+        <SettingRow label="Transform notes">
+          <Toggle size="sm" checked={transformNotes} onChange={setTransformNotes} disabled={running} ariaLabel="Show transform notes in the video" />
+        </SettingRow>
+        <p className="text-xs leading-relaxed text-ink-3">The top-left notes that say what a transform changes, such as brightness no longer following the written dynamic.</p>
       </div>
 
       <div className="mt-5 flex-1">

@@ -86,6 +86,8 @@ export interface RenderMp4Options {
   caption?: boolean;
   /** draw a section color key top-left when labels are off (default true) */
   legend?: boolean;
+  /** draw the notes that explain what a transform or color rule changes, top-left (default true) */
+  notes?: boolean;
   /** kept motifs draw rings, particles and a key (ADR 0035), unless display.showMotifs is off */
   motifs?: MotifMap | null;
 }
@@ -227,7 +229,8 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
     const legend = legendOptions ? legendBounds(ctx, legendOptions) : null;
     // rule and transform lines go under the legend; labels keep clear of the most there can be, so they don't jump
     const notesY = legend && legend.height > 0 ? legend.y + legend.height + 8 : 16;
-    const allNotes = drawLegendNotes(ctx, 16, notesY, legendNotes(infoMap, display, 0, true), style, false);
+    const showNotes = options.notes !== false;
+    const allNotes = drawLegendNotes(ctx, 16, notesY, showNotes ? legendNotes(infoMap, display, 0, true) : [], style, false);
     const avoidRight = Math.max(legend ? legend.x + legend.width : 0, allNotes.width > 0 ? allNotes.x + allNotes.width : 0);
     const avoidBottom = Math.max(legend ? legend.y + legend.height : 0, allNotes.height > 0 ? allNotes.y + allNotes.height : 0);
     // the motif key sits under the legend and its notes; sized with every statement counted, so it never grows mid-video
@@ -266,7 +269,7 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
       const layout = mode ? retargetLeaders(placeLabels(computeLabels(infoMap, display, composed.activity, mode, false, composed.remapped, composed.colors), lw, lh, placeOptions), rendered, lw, lh) : [];
       drawLabels(ctx, layout, { width: lw, height: lh, style });
       if (legendOptions) drawLegend(ctx, legendOptions);
-      drawLegendNotes(ctx, 16, notesY, legendNotes(infoMap, display, tScore), style);
+      if (showNotes) drawLegendNotes(ctx, 16, notesY, legendNotes(infoMap, display, tScore), style);
       if (motifKeyBox) drawMotifKey(ctx, { ...motifKeyAt0, items: [...(motifFx ? motifKeyAt(motifFx.index, tScore) : []), ...trailKeyItems(effectLayers, tScore, trailColor), ...bandKeyItems(effectLayers.bands, tScore)], style });
       if (showCaption) drawCaption(ctx, { title: options.title, detail: captionDetail(measureAtScoreTime(infoMap, tScore), totalMeasures) }, { width: lw, height: lh, style });
 

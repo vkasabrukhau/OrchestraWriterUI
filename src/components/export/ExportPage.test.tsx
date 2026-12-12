@@ -126,9 +126,13 @@ describe("ExportPage", () => {
 
     await user.click(screen.getByRole("radio", { name: "720p" }));
     await user.click(screen.getByRole("radio", { name: "30 fps" }));
+    // transform notes are on by default; turning them off leaves them out of the video
+    const notes = screen.getByRole("switch", { name: "Show transform notes in the video" });
+    expect(notes).toBeChecked();
+    await user.click(notes);
     await user.click(screen.getByRole("button", { name: "Render MP4" }));
     await waitFor(() =>
-      expect(api.exportMp4).toHaveBeenCalledWith({ projectId: "p1", filename: "orchestra-demo-720p", resolution: "720p", frameRate: 30, audio: "generated" }),
+      expect(api.exportMp4).toHaveBeenCalledWith({ projectId: "p1", filename: "orchestra-demo-720p", resolution: "720p", frameRate: 30, audio: "generated", transformNotes: false }),
     );
 
     act(() => {

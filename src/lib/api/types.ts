@@ -25,6 +25,8 @@ export interface ExportMp4Options {
   resolution: "720p" | "1080p" | "4k";
   frameRate: 30 | 60;
   audio: "uploaded" | "generated";
+  /** draw the notes that explain a transform or color rule (default true) */
+  transformNotes?: boolean;
 }
 
 /**
