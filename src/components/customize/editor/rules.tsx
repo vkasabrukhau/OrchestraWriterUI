@@ -15,6 +15,7 @@ import { Slider } from "@/components/ui/Slider";
 import { Segmented } from "@/components/ui/Segmented";
 import { FieldBox, bareInput } from "@/components/editor/parts";
 import { PaletteColor } from "./palette";
+import { Toggle } from "@/components/ui/Toggle";
 
 /* Pieces shared by the color groups, the whole-piece movement and transforms (ADR 0030). */
 
@@ -204,10 +205,7 @@ export function RuleRows({
   };
   const toggleRow = <K extends keyof ColorRule>(key: K) =>
     optional ? (
-      <label className="flex items-center gap-1.5 text-[11.5px] text-ink-2">
-        <input type="checkbox" checked={rule[key] !== undefined} onChange={(e) => set(key, e.target.checked ? fallback[key] : undefined)} className="h-3.5 w-3.5 accent-brass" />
-        Change
-      </label>
+      <Toggle size="sm" checked={rule[key] !== undefined} onChange={(on) => set(key, on ? fallback[key] : undefined)} ariaLabel={`Change ${String(key)}`} />
     ) : null;
 
   const hue: HueRow | undefined = rule.hue;
@@ -252,9 +250,7 @@ export function RuleRows({
               </p>
             )}
           </>
-        ) : (
-          <p className="text-[11.5px] text-ink-2">As is</p>
-        )}
+        ) : null}
       </div>
 
       <div className="space-y-1.5">
@@ -276,9 +272,7 @@ export function RuleRows({
               </>
             )}
           </>
-        ) : (
-          <p className="text-[11.5px] text-ink-2">As is</p>
-        )}
+        ) : null}
       </div>
 
       <div className="space-y-1.5">
@@ -327,9 +321,7 @@ export function RuleRows({
               <p className="text-[11.5px] leading-snug text-ink-2">Not the written dynamic: the legend says so, and these parts’ labels drop the dynamic. Silent parts stay dark.</p>
             )}
           </>
-        ) : (
-          <p className="text-[11.5px] text-ink-2">As is</p>
-        )}
+        ) : null}
       </div>
     </div>
   );

@@ -107,7 +107,7 @@ export function TransformContext({ infoMap, display, clip }: { infoMap: InfoMap;
   };
 
   const section = (id: EditorSectionId, title: string, on: boolean, setOn: (v: boolean) => void, children: ReactNode) => (
-    <PanelSection id={`editor-${id}`} title={title} summary={on ? "Changes" : "As is"} open={open.includes(id)} onToggle={(solo) => toggle(id, solo)}>
+    <PanelSection id={`editor-${id}`} title={title} open={open.includes(id)} onToggle={(solo) => toggle(id, solo)}>
       <div className="space-y-2.5">
         <div className="flex min-h-7 items-center gap-2">
           <span className="flex-1 text-[12px] text-ink">Change {title.toLowerCase()}</span>
