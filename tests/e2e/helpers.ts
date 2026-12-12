@@ -26,6 +26,8 @@ export const ORIGIN = new URL(process.env.E2E_BASE_URL ?? "http://localhost:3000
 const ROOT = path.resolve(__dirname, "../..");
 export const SCORE_FILE = path.join(ROOT, "fixtures/scores/orchestra-demo.musicxml");
 export const AUDIO_FILE = path.join(ROOT, "fixtures/audio/orchestra-demo.mp3");
+/** An 8 s, two-part score with dynamics (a parser quirk fixture): short enough to render to MP4 on CI's software GL. */
+export const SHORT_SCORE_FILE = path.join(ROOT, "fixtures/scores/quirks/dynamics.musicxml");
 const AUDIO_META = path.join(ROOT, "fixtures/audio/orchestra-demo.json");
 
 /** What the demo score parses to (fixtures/scores/orchestra-demo.musicxml). */
@@ -228,9 +230,9 @@ export function api(request: APIRequestContext) {
     putDisplay: async (id: string, display: DisplaySettings) => (await send<{ project: ProjectDto }>("PUT", `/api/projects/${id}/display`, display)).project,
 
     /** presign → PUT → register → wait for the parse job */
-    async uploadScore(projectId: string): Promise<ProjectDto> {
-      const filename = path.basename(SCORE_FILE);
-      const key = await upload("score", projectId, SCORE_FILE, "application/vnd.recordare.musicxml+xml");
+    async uploadScore(projectId: string, file = SCORE_FILE): Promise<ProjectDto> {
+      const filename = path.basename(file);
+      const key = await upload("score", projectId, file, "application/vnd.recordare.musicxml+xml");
       const { job } = await send<{ job: { id: string } }>("POST", `/api/projects/${projectId}/score`, { key, filename });
       let parse: { status: string; error?: string } = { status: "queued" };
       await expect
@@ -280,11 +282,11 @@ export function fixtureSync(manual: Array<{ measure: number; startSec: number }>
  */
 export async function buildProject(
   request: APIRequestContext,
-  options: { title?: string; recording?: boolean; markers?: Array<{ measure: number; startSec: number }>; stringsColor?: string; stage?: ProjectDto["stage"] } = {},
+  options: { title?: string; score?: string; recording?: boolean; markers?: Array<{ measure: number; startSec: number }>; stringsColor?: string; stage?: ProjectDto["stage"] } = {},
 ): Promise<ProjectDto> {
   const client = api(request);
   const created = await client.createProject();
-  let project = await client.uploadScore(created.id);
+  let project = await client.uploadScore(created.id, options.score);
   if (options.recording) project = await client.uploadAudio(project.id);
   if (options.recording && options.markers) project = await client.putSync(project.id, fixtureSync(options.markers));
   // a project built past Customize has been through its setup (ADR 0027)

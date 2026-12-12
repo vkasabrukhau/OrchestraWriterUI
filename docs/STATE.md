@@ -3,7 +3,7 @@
 Edited only on `main` (or in the PR that merges). Everything Claude needs to
 know about *where we are* lives here; *what we're building* lives in `docs/spec/`.
 
-Last updated: 2026-12-12 (`chore/repo-audit-cleanup`: repository audit and cleanup, ADRs 0043–0046, not deployed until it merges; before that PR #14, the effects stack, merged on 2026-12-11, and PR #12, the marker guide)
+Last updated: 2026-12-12 (`chore/repo-audit-cleanup`: repository audit and cleanup, ADRs 0043–0046, not deployed until it merges; before that PR #17, Next.js 16.5.1, PR #18, a shorter MP4 export in CI, PR #14, the effects stack, and PR #12, the marker guide)
 
 ## Status by requirement
 
@@ -50,7 +50,7 @@ Status values: not started · in progress · in review · done · blocked
 12. **Marker guide strictness** – the walkthrough opens by itself on a user's first Sync visit and returns until finished or dismissed, but does not block "Continue to Customize" (ADR 0042). Should it?
 13. ~~Open work outside `main`~~ – PR #5 (audio-to-score transcription, experimental) was closed without merging on 2026-12-12; its branch `sulaiman/audio-to-score` builds on files ADR 0043 removed (`src/server/pipeline/`). Motif detection and the effects stack merged with PR #14.
 9. **Storage quotas** – uploads are capped per file (50 MB score, 500 MB recording, 2 GB export; enforced by a signed size since ADR 0046) but there is no per-user quota, no limit on the number of projects, and no lifecycle rule for abandoned uploads yet.
-14. **Security follow-ups** – from the 2026-12-11 review, listed in ADR 0046: the score parse still runs on the server's one thread (a worker with a memory limit and a timeout is the fix); no rate limit outside `/api/auth/*`; no email verification; the Next.js upgrade (16.5.1 fixes the advisories against 16.4.3; open as PR #17); no script Content-Security-Policy.
+14. **Security follow-ups** – from the 2026-12-11 review, listed in ADR 0046: the score parse still runs on the server's one thread (a worker with a memory limit and a timeout is the fix); no rate limit outside `/api/auth/*`; no email verification; no script Content-Security-Policy. (The Next.js upgrade to 16.5.1 merged with PR #17.)
 15. **Repository settings** – `main` is not protected, the `production` environment has no branch rule, and secret scanning and Dependabot alerts are off (ADR 0045). Needs a repository admin.
 16. **Test-only code in the effects stack** – `sectionTints`, `segmentAt`, `stackRows`, `visibleMotifs` and the `PALETTES` re-export are used only by tests. Wire them up or remove them with their tests.
 
@@ -67,12 +67,18 @@ Status values: not started · in progress · in review · done · blocked
   follow-up.
 - While playing, Preview re-renders React work every frame: with 64 parts at
   4× CPU throttle it runs about 10 fps (Customize 18). Needs a perf pass.
+- The WebGL stage is slow without a GPU (CI, some VMs). Measured with Chrome
+  on software GL (SwiftShader), 1280×720, 14 parts, a 41 ms frame: rendering
+  is 36 ms, of which the orb pass is about 68% (24 ms), the background pass
+  14%, the half-float clear 9% and the finish pass 8%; copying the frame into
+  the 2D canvas is only 2 ms. A CI runner is about 7× slower than that, so a full MP4 of the 129 s demo
+  recording takes ~18 min there. E2E renders a short piece to the end
+  (`export-mp4.spec.ts`) and the recording workflow only starts and cancels an
+  export on CI (`E2E_FULL_MP4=1` runs it in full). Speeding up the orb shader
+  (per-pixel `atan`, `exp` and `pow` over quads 5.4 halo radii wide, uniform-only
+  `sin` terms computed per pixel) would help real low-end machines too.
 - Marker details in the Sync sidebar are 300 px wide in a narrower column and
   are clipped on the right (seen at 1440 px).
-- `next dev` on Next.js 16.4.3 prints a security advisory notice and can exit
-  once before starting on a second run; `next build` did the same twice on
-  2026-12-12 (exit 1 on the first attempt, then a clean build on retry). The upgrade has not been
-  evaluated.
 - `next build` logs a `BetterAuthError: Invalid base URL` when
   `BETTER_AUTH_URL` is not set at build time; the build still succeeds.
 - Sample projects created before `feat/marker-guide` stay at Customize; new
