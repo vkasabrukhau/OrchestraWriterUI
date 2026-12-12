@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DisplayShapeError, flatRule, parseDisplay, resolveGroups, sanitizeDisplayExtras, sectionGroupId, type Transform } from "@/shared/display";
+import { DisplayShapeError, flatRule, parseDisplay, resolveGroups, sanitizeDisplayExtras, sectionGroupId, stageTextOn, type Transform } from "@/shared/display";
 import type { DisplaySettings } from "@/shared/project-file";
 import { DEFAULT_SECTION_COLORS } from "@/shared/sections";
 
@@ -158,5 +158,24 @@ describe("base colors", () => {
     expect(partColor(infoMap, d, "P1")).toBe("#336699");
     expect(partColor(infoMap, d, "P3")).toBe("#aa0000");
     expect(sectionColor(d, "Brass")).toBe("#aa0000");
+  });
+});
+
+describe("stageText (ADR 0045)", () => {
+  it("round-trips switches and wording, and drops unknown keys", () => {
+    const stageText = { colorKey: false, notes: false, effectsKey: true, effectsKeyTitle: "", caption: true, captionTitle: "Live", barNumber: false };
+    const out = parseDisplay({ ...base(), stageText: { ...stageText, junk: 1 } });
+    expect(out.stageText).toEqual(stageText);
+  });
+
+  it("refuses a wrong type, and a project file drops a bad one instead of failing", () => {
+    expect(() => parseDisplay({ ...base(), stageText: { caption: "yes" } })).toThrow(/stageText.caption/);
+    expect(() => parseDisplay({ ...base(), stageText: { captionTitle: "x".repeat(500) } })).toThrow(DisplayShapeError);
+    expect("stageText" in sanitizeDisplayExtras({ ...base(), stageText: { caption: "yes" } })).toBe(false);
+  });
+
+  it("absent means shown", () => {
+    expect(stageTextOn(base(), "caption")).toBe(true);
+    expect(stageTextOn({ ...base(), stageText: { caption: false } }, "caption")).toBe(false);
   });
 });

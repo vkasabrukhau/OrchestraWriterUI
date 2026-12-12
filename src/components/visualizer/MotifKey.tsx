@@ -82,11 +82,12 @@ export function BandGlyph({ kind, color, size = 14 }: { kind: "unison" | "octave
  * The key for motif colors on the stage: each kept motif's particle shape,
  * color and name, lit while it plays, with how many times it has started.
  */
-export function MotifKey({ items, reducedMotion, className }: { items: MotifKeyItem[]; reducedMotion?: boolean; className?: string }) {
+export function MotifKey({ items, title, reducedMotion, className }: { items: MotifKeyItem[]; title?: string; reducedMotion?: boolean; className?: string }) {
   if (items.length === 0) return null;
+  const heading = (title ?? motifKeyTitle(items)).trim();
   return (
-    <div className={cx("stage-glass pointer-events-none rounded-xl px-3 py-2", className)} aria-label={`${motifKeyTitle(items)} key`} role="group">
-      <p className="mb-1 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-stage-text-3">{motifKeyTitle(items)}</p>
+    <div className={cx("stage-glass pointer-events-none rounded-xl px-3 py-2", className)} aria-label={`${heading || motifKeyTitle(items)} key`} role="group">
+      {heading && <p className="mb-1 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-stage-text-3">{heading}</p>}
       <ul className="space-y-1">
         {items.map((m) => (
           <li

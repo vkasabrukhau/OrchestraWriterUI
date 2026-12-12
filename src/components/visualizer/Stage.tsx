@@ -29,7 +29,9 @@ import {
   type StageLabel,
   type StagePalette,
 } from "@/lib/visualizer";
-import { resolveLabelStyle, type LabelStyle } from "@/lib/visualizer/labels";
+import { resolveLabelStyle, visibleSections, type LabelStyle } from "@/lib/visualizer/labels";
+import { colorKey, sectionColorsOf } from "@/lib/visualizer/scene";
+import { stageTextOn } from "@/shared/display";
 import { drawTransformLabels, transformLabelsAt } from "@/lib/visualizer/transform-labels";
 import {
   composeFrame,
@@ -57,6 +59,8 @@ export type { StageLabel } from "@/lib/visualizer";
 export interface StageProps {
   infoMap: InfoMap;
   display: DisplaySettings;
+  /** the project title: when given, the stage shows the video's caption and color key too, as display.stageText says (ADR 0045) */
+  title?: string;
   /** score-time clock (bar counter, captions); default: the transport time */
   clock?: () => number;
   /**
@@ -107,6 +111,7 @@ const MAX_DPR = 2;
 export function Stage({
   infoMap,
   display,
+  title,
   clock,
   sources,
   className,
@@ -144,6 +149,8 @@ export function Stage({
   const [labels, setLabels] = useState<{ list: StageLabel[]; rendered: ReadonlyMap<string, RenderedPart> }>({ list: [], rendered: new Map() });
   // legend lines for rules and transforms that change what color or brightness means (ADR 0030)
   const [notes, setNotes] = useState<string[]>([]);
+  // the bar the caption names, refreshed with the labels
+  const [captionBar, setCaptionBar] = useState(1);
   const [size, setSize] = useState({ w: 0, h: 0 });
   // the on-stage legend's corner box, so the left label column starts below it (as in export)
   const legendRef = useRef<HTMLDivElement>(null);
@@ -157,10 +164,10 @@ export function Stage({
   // parts a pull moves this frame: drawn base = a·seat + b (ADR 0030), so a drag can place the seat under the pointer
   const pullsRef = useRef<Map<string, PartPull>>(new Map());
   const mode = labelMode ?? (display.showLabels ? display.labelMode : "none");
-  const propsRef = useRef({ clock, interactive, selectedId, previewAll, showSeating, onMeasure, onFrame, mode });
+  const propsRef = useRef({ clock, interactive, selectedId, previewAll, showSeating, onMeasure, onFrame, mode, title });
   useEffect(() => {
     displayRef.current = display;
-    propsRef.current = { clock, interactive, selectedId, previewAll, showSeating, onMeasure, onFrame, mode };
+    propsRef.current = { clock, interactive, selectedId, previewAll, showSeating, onMeasure, onFrame, mode, title };
   });
 
   // score-only fallback (no project sources): events on the score clock, neutral recording intensity
@@ -360,10 +367,11 @@ export function Stage({
       if (now - labelAt > 1000 / LABEL_HZ) {
         labelAt = now;
         if (p.mode !== "none") setLabels({ list: computeLabels(infoMap, d, composed.activity, p.mode, p.previewAll, composed.remapped, composed.colors), rendered: renderedRef.current });
-        const lines = legendNotes(infoMap, d, scoreTime);
+        if (p.title !== undefined) setCaptionBar(Math.max(1, Math.round(measure)));
+        const lines = stageTextOn(d, "notes") ? legendNotes(infoMap, d, scoreTime) : [];
         setNotes((prev) => (prev.length === lines.length && prev.every((l, i) => l === lines[i]) ? prev : lines));
         const fx = motifFxRef.current;
-        const shown = d.showMotifs !== false && hasEffects(src);
+        const shown = d.showMotifs !== false && stageTextOn(d, "effectsKey") && hasEffects(src);
         const key = shown ? [...(fx ? motifKeyAt(fx.index, scoreTime) : []), ...trailKeyItems(effectLayersRef.current, scoreTime, (id) => partColor(infoMap, d, id)), ...bandKeyItems(effectLayersRef.current.bands, scoreTime)] : [];
         setMotifKey((prev) => (sameKey(prev, key) ? prev : key));
         p.onFrame?.(composed.activity);
@@ -396,7 +404,17 @@ export function Stage({
     return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
   };
 
-  const legendShown = draw && (notes.length > 0 || motifKey.length > 0);
+  // the video's color key and caption (ADR 0045), on stages that stand for the video
+  const keyEntries = useMemo(() => {
+    if (title === undefined || display.showLabels || !stageTextOn(display, "colorKey")) return [];
+    if (display.groups) return colorKey(infoMap, display);
+    const colors = sectionColorsOf(display);
+    return visibleSections(infoMap, display).map((s) => ({ name: s as string, color: colors[s] }));
+  }, [title, infoMap, display]);
+  const captionTitle = title === undefined || !stageTextOn(display, "caption") ? null : (display.stageText?.captionTitle ?? title).trim();
+  const captionDetail = title !== undefined && stageTextOn(display, "caption") && stageTextOn(display, "barNumber") ? `bar ${captionBar} of ${infoMap.measures.length}` : "";
+  const captionShown = draw && captionTitle !== null && (captionTitle !== "" || captionDetail !== "");
+  const legendShown = draw && (notes.length > 0 || motifKey.length > 0 || keyEntries.length > 0);
   useEffect(() => {
     const el = legendRef.current;
     if (!legendShown || !el) {
@@ -411,9 +429,9 @@ export function Stage({
   }, [legendShown]);
 
   const layout = useMemo(() => {
-    const placed = placeLabels(labels.list, size.w, size.h, { avoidTopLeft: legendBox ?? undefined });
+    const placed = placeLabels(labels.list, size.w, size.h, { avoidTopLeft: legendBox ?? undefined, bottomInset: captionShown ? 22 : 0 });
     return retargetLeaders(placed, labels.rendered, size.w, size.h);
-  }, [labels, size, legendBox]);
+  }, [labels, size, legendBox, captionShown]);
 
   const endDrag = () => {
     const drag = dragRef.current;
@@ -594,6 +612,16 @@ export function Stage({
 
       {legendShown && (
         <div ref={legendRef} className="pointer-events-none absolute left-4 top-4">
+          {keyEntries.length > 0 && (
+            <ul aria-label="Color key" className="stage-glass mb-2 w-fit space-y-0.5 rounded-xl px-3 py-2">
+              {keyEntries.map((e) => (
+                <li key={e.name} className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-stage-text-2">
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: e.color }} aria-hidden />
+                  {e.name}
+                </li>
+              ))}
+            </ul>
+          )}
           {notes.length > 0 && (
             <ul aria-label="What color and brightness show here" className="max-w-[22rem] space-y-0.5 rounded-[10px] border border-white/10 bg-black/45 px-2.5 py-1.5 text-[11.5px] leading-snug text-stage-text backdrop-blur-sm">
               {notes.map((n) => (
@@ -601,8 +629,14 @@ export function Stage({
               ))}
             </ul>
           )}
-          {motifKey.length > 0 && <MotifKey items={motifKey} reducedMotion={display.reducedMotion} className={notes.length > 0 ? "mt-2" : undefined} />}
+          {motifKey.length > 0 && <MotifKey items={motifKey} title={display.stageText?.effectsKeyTitle} reducedMotion={display.reducedMotion} className={notes.length > 0 ? "mt-2" : undefined} />}
         </div>
+      )}
+      {captionShown && (
+        <p aria-label="Caption" className="pointer-events-none absolute bottom-[2.5%] left-[4.5%] text-[13px] text-stage-text">
+          {captionTitle && <span className="font-serif font-semibold">{captionTitle}</span>}
+          {captionDetail && <span className="text-[12px] text-stage-text-2">{captionTitle ? `  ·  ${captionDetail}` : captionDetail}</span>}
+        </p>
       )}
 
       {overlay}

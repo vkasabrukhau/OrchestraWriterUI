@@ -221,11 +221,14 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
     const total = exportFrameCount(options.durationSec, frameRate);
     const mode = display.showLabels ? display.labelMode : null;
     const totalMeasures = infoMap.measures.length;
-    const captionTitle = options.captionTitle ?? options.title;
-    const showBar = options.barNumber !== false;
-    const showCaption = (options.caption ?? true) && (captionTitle.trim() !== "" || showBar);
+    // the text besides the part labels follows display.stageText, as the stage does (ADR 0045); options override it
+    const text = display.stageText ?? {};
+    const captionTitle = options.captionTitle ?? text.captionTitle ?? options.title;
+    const showBar = (options.barNumber ?? text.barNumber) !== false;
+    const showCaption = (options.caption ?? text.caption) !== false && (captionTitle.trim() !== "" || showBar);
+    const keyTitle = options.keyTitle ?? text.effectsKeyTitle;
     const legendOptions =
-      options.legend === false
+      (options.legend ?? text.colorKey) === false
         ? null
         : {
             width: lw,
@@ -240,15 +243,15 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
     const legend = legendOptions ? legendBounds(ctx, legendOptions) : null;
     // rule and transform lines go under the legend; labels keep clear of the most there can be, so they don't jump
     const notesY = legend && legend.height > 0 ? legend.y + legend.height + 8 : 16;
-    const showNotes = options.notes !== false;
+    const showNotes = (options.notes ?? text.notes) !== false;
     const allNotes = drawLegendNotes(ctx, 16, notesY, showNotes ? legendNotes(infoMap, display, 0, true) : [], style, false);
     const avoidRight = Math.max(legend ? legend.x + legend.width : 0, allNotes.width > 0 ? allNotes.x + allNotes.width : 0);
     const avoidBottom = Math.max(legend ? legend.y + legend.height : 0, allNotes.height > 0 ? allNotes.y + allNotes.height : 0);
     // the motif key sits under the legend and its notes; sized with every statement counted, so it never grows mid-video
     const motifKeyAt0 = { x: 16, y: Math.max(16, avoidBottom > 0 ? avoidBottom + 8 : 16) };
     const motifKeyBox =
-      showMotifs && options.effectsKey !== false
-        ? motifKeyBounds(ctx, { ...motifKeyAt0, title: options.keyTitle, items: [...(motifFx ? motifKeyAt(motifFx.index, Infinity) : []), ...trailKeyItems(effectLayers, null, trailColor), ...bandKeyItems(effectLayers.bands, null)], style })
+      showMotifs && (options.effectsKey ?? text.effectsKey) !== false
+        ? motifKeyBounds(ctx, { ...motifKeyAt0, title: keyTitle, items: [...(motifFx ? motifKeyAt(motifFx.index, Infinity) : []), ...trailKeyItems(effectLayers, null, trailColor), ...bandKeyItems(effectLayers.bands, null)], style })
         : null;
     const keyRight = motifKeyBox && motifKeyBox.width > 0 ? motifKeyBox.x + motifKeyBox.width : 0;
     const keyBottom = motifKeyBox && motifKeyBox.height > 0 ? motifKeyBox.y + motifKeyBox.height : 0;
@@ -283,7 +286,7 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
       if (showNotes) drawLegendNotes(ctx, 16, notesY, legendNotes(infoMap, display, tScore), style);
       // the transforms' own labels (ADR 0044), as the stage draws them
       drawTransformLabels(ctx, transformLabelsAt(display, tScore, display.reducedMotion), { width: lw, height: lh, style });
-      if (motifKeyBox) drawMotifKey(ctx, { ...motifKeyAt0, title: options.keyTitle, items: [...(motifFx ? motifKeyAt(motifFx.index, tScore) : []), ...trailKeyItems(effectLayers, tScore, trailColor), ...bandKeyItems(effectLayers.bands, tScore)], style });
+      if (motifKeyBox) drawMotifKey(ctx, { ...motifKeyAt0, title: keyTitle, items: [...(motifFx ? motifKeyAt(motifFx.index, tScore) : []), ...trailKeyItems(effectLayers, tScore, trailColor), ...bandKeyItems(effectLayers.bands, tScore)], style });
       if (showCaption) drawCaption(ctx, { title: captionTitle, detail: showBar ? captionDetail(measureAtScoreTime(infoMap, tScore), totalMeasures) : "" }, { width: lw, height: lh, style });
 
       const vf = new VideoFrame(canvas, { timestamp: frameTimestampUs(i, frameRate), duration: frameDurationUs(frameRate) });

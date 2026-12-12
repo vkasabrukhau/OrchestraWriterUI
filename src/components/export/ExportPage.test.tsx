@@ -126,35 +126,9 @@ describe("ExportPage", () => {
 
     await user.click(screen.getByRole("radio", { name: "720p" }));
     await user.click(screen.getByRole("radio", { name: "30 fps" }));
-    // transform notes are on by default; turning them off leaves them out of the video
-    const notes = screen.getByRole("switch", { name: "Show transform notes in the video" });
-    expect(notes).toBeChecked();
-    await user.click(notes);
-    const key = screen.getByRole("switch", { name: "Show the effects key in the video" });
-    expect(key).toBeChecked();
-    await user.click(key);
-    // the caption: its title is the project title until edited; the bar number can go
-    const title = screen.getByRole("textbox", { name: "Caption title" });
-    expect(title).toHaveValue(summary.title);
-    await user.clear(title);
-    await user.type(title, "Live at the Hall");
-    await user.click(screen.getByRole("switch", { name: "Show the bar number in the caption" }));
-    await user.click(screen.getByRole("switch", { name: "Show the color key in the video" }));
     await user.click(screen.getByRole("button", { name: "Render MP4" }));
     await waitFor(() =>
-      expect(api.exportMp4).toHaveBeenCalledWith({
-        projectId: "p1",
-        filename: "orchestra-demo-720p",
-        resolution: "720p",
-        frameRate: 30,
-        audio: "generated",
-        transformNotes: false,
-        effectsKey: false,
-        colorKey: false,
-        caption: true,
-        barNumber: false,
-        captionTitle: "Live at the Hall",
-      }),
+      expect(api.exportMp4).toHaveBeenCalledWith({ projectId: "p1", filename: "orchestra-demo-720p", resolution: "720p", frameRate: 30, audio: "generated" }),
     );
 
     act(() => {

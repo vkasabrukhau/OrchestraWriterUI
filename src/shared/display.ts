@@ -7,7 +7,7 @@
  * fields gets one color group per section (the section's color, a flat rule),
  * no movement change and no transforms, so it looks exactly as before.
  */
-import type { DisplaySettings } from "./project-file";
+import type { DisplaySettings, StageText } from "./project-file";
 import { DEFAULT_SECTION_COLORS, SECTIONS, type Section } from "./sections";
 import { ARRANGEMENT_PRESET_IDS } from "./arrangement";
 import { MotifEffectsShapeError, parseMotifEffects } from "./motif-effects";
@@ -519,7 +519,34 @@ export function parseDisplay(body: unknown): DisplaySettings {
     ...(layout ? { layout } : {}),
     ...readDisplayExtras(body),
     ...readEffectExtras(body),
+    ...(body.stageText !== undefined ? { stageText: readStageText(body.stageText) } : {}),
   };
+}
+
+const STAGE_TEXT_SWITCHES = ["colorKey", "notes", "effectsKey", "caption", "barNumber"] as const;
+const STAGE_TEXT_WORDS = ["effectsKeyTitle", "captionTitle"] as const;
+export const STAGE_TEXT_MAX = 120;
+
+/** `display.stageText` (ADR 0045): switches and wording, each optional; unknown keys dropped. */
+export function readStageText(v: unknown): StageText {
+  if (!isObj(v)) fail("stageText must be an object");
+  const out: StageText = {};
+  for (const key of STAGE_TEXT_SWITCHES) {
+    if (v[key] === undefined) continue;
+    if (typeof v[key] !== "boolean") fail(`stageText.${key} must be true or false`);
+    out[key] = v[key] as boolean;
+  }
+  for (const key of STAGE_TEXT_WORDS) {
+    if (v[key] === undefined) continue;
+    if (typeof v[key] !== "string" || (v[key] as string).length > STAGE_TEXT_MAX) fail(`stageText.${key} must be text of at most ${STAGE_TEXT_MAX} characters`);
+    out[key] = v[key] as string;
+  }
+  return out;
+}
+
+/** Whether one piece of stage text shows (absent = shown). */
+export function stageTextOn(display: { stageText?: StageText }, key: (typeof STAGE_TEXT_SWITCHES)[number]): boolean {
+  return display.stageText?.[key] !== false;
 }
 
 /** Motif and effect-clip settings (ADR 0035, ADR 0036): each optional, each replaced by its checked copy. */
@@ -569,6 +596,13 @@ export function sanitizeDisplayExtras<T extends Record<string, unknown>>(display
       Object.assign(out, readDisplayExtras({ [key]: out[key] }));
     } catch {
       delete out[key];
+    }
+  }
+  if (out.stageText !== undefined) {
+    try {
+      out.stageText = readStageText(out.stageText);
+    } catch {
+      delete out.stageText;
     }
   }
   return out as T;

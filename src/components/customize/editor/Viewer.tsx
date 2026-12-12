@@ -34,6 +34,7 @@ const SCALE_LABEL: Record<RenderScale, string> = { 1: "Full", 0.5: "½", 0.25: "
 export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: DisplaySettings }) {
   const onFrame = usePartActivity((s) => s.set);
   const { setPosition } = useProject.getState();
+  const projectTitle = useProject((s) => s.summary?.title ?? "");
   const endStageDrag = useRef<(() => void) | null>(null);
   const endMarkerDrag = useRef<(() => void) | null>(null);
   // the Viewer went away mid-drag: keep what the drag did and close its undo step
@@ -182,6 +183,7 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
             <Stage
               infoMap={infoMap}
               display={display}
+              title={projectTitle}
               clock={clock}
               sources={sources}
               interactive

@@ -25,7 +25,7 @@ import { PartsList } from "./PartsList";
 import { ColorGroups, GroupContext } from "./ColorGroups";
 import { PaletteColor, PaletteSummary, Palettes } from "./palette";
 import { LayerContext, MovementSettings, TransformContext } from "./TransformPanel";
-import { layerStack } from "@/shared/display";
+import { STAGE_TEXT_MAX, layerStack, stageTextOn } from "@/shared/display";
 import { Group, Row } from "./rules";
 import { useClipUi } from "@/lib/store/effect-clips";
 import { effectDef } from "@/lib/effects/registry";
@@ -241,6 +241,8 @@ function StageSettings({ display }: { display: DisplaySettings }) {
         <SwitchRow label="Reduced motion" hint="Fades become instant switches" checked={display.reducedMotion} onChange={setReducedMotion} />
       </Group>
 
+      <StageTextSettings display={display} />
+
       <Group title="Only while editing">
         <SwitchRow label="Seating guide" checked={showSeating} onChange={(v) => useEditor.getState().setShowSeating(v)} />
         <SwitchRow label="Lock positions" hint="Click selects; dragging is off (L)" checked={locked} onChange={(v) => useEditor.getState().setLocked(v)} />
@@ -249,6 +251,79 @@ function StageSettings({ display }: { display: DisplaySettings }) {
       <button type="button" onClick={resetPositions} className="text-[12px] font-medium text-brass-3 hover:underline">
         Reset all positions
       </button>
+    </div>
+  );
+}
+
+/** The text besides the part labels, on the stage, in Preview and in the video (ADR 0045). */
+function StageTextSettings({ display }: { display: DisplaySettings }) {
+  const title = useProject((s) => s.summary?.title ?? "");
+  const set = useProject.getState().setStageText;
+  const text = display.stageText ?? {};
+  const on = (key: Parameters<typeof stageTextOn>[1]) => stageTextOn(display, key);
+  // false is saved; true goes back to the default (absent)
+  const flip = (key: Parameters<typeof stageTextOn>[1]) => (v: boolean) => set({ [key]: v ? undefined : false });
+  return (
+    <Group title="Text on screen">
+      <SwitchRow label="Color key" hint={display.showLabels ? "Shows when labels are off" : undefined} checked={on("colorKey")} onChange={flip("colorKey")} />
+      <SwitchRow label="Transform notes" hint="What a transform changes" checked={on("notes")} onChange={flip("notes")} />
+      <SwitchRow label="Effects key" checked={on("effectsKey")} onChange={flip("effectsKey")} />
+      {on("effectsKey") && (
+        <WordsField label="Heading" value={text.effectsKeyTitle} placeholder="Motifs or Effects, by what it lists" onChange={(v) => set({ effectsKeyTitle: v }, { merge: "stage-text-key" })} ariaLabel="Effects key heading" />
+      )}
+      <SwitchRow label="Caption" hint="Title and bar, along the bottom" checked={on("caption")} onChange={flip("caption")} />
+      {on("caption") && (
+        <>
+          <WordsField label="Title" value={text.captionTitle} initial={title} placeholder={title} onChange={(v) => set({ captionTitle: v }, { merge: "stage-text-title" })} ariaLabel="Caption title" />
+          <SwitchRow label="Bar number" checked={on("barNumber")} onChange={flip("barNumber")} />
+        </>
+      )}
+      <p className="text-[11.5px] leading-snug text-ink-2">Leave a field empty to drop that text. To reword a line in the effects key, rename its clip.</p>
+    </Group>
+  );
+}
+
+/** Text with a default: unset shows `initial` (or the placeholder); empty means none; "Default" puts it back. */
+function WordsField({
+  label,
+  value,
+  initial = "",
+  placeholder,
+  onChange,
+  ariaLabel,
+}: {
+  label: string;
+  value: string | undefined;
+  initial?: string;
+  placeholder: string;
+  onChange: (v: string | undefined) => void;
+  ariaLabel: string;
+}) {
+  return (
+    <div className="flex items-center gap-2 pl-3">
+      <span className="w-12 shrink-0 text-[11.5px] text-ink-2">{label}</span>
+      <FieldBox className="min-w-0 flex-1">
+        <input
+          type="text"
+          value={value ?? initial}
+          placeholder={value === "" ? "None" : placeholder}
+          maxLength={STAGE_TEXT_MAX}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              (e.target as HTMLInputElement).blur();
+            }
+          }}
+          aria-label={ariaLabel}
+          className={bareInput}
+        />
+      </FieldBox>
+      {value !== undefined && (
+        <button type="button" onClick={() => onChange(undefined)} className="shrink-0 text-[11.5px] font-medium text-brass-3 hover:underline" title="Back to the default">
+          Default
+        </button>
+      )}
     </div>
   );
 }
