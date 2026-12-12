@@ -1,7 +1,7 @@
 import { SCORE_FILE, expect, open, passCustomizeSetup, projectIdFrom, stepUrl, test } from "./helpers";
 
 /** The text besides the part labels (ADR 0045): set in Customize, shown on the stage and in Preview, saved with the project. */
-test("stage text: reword the caption, drop the bar number and the notes; Preview shows the same", async ({ page, account }) => {
+test("stage text: reword the caption, drop the bar number and the notes; Preview shows and changes the same", async ({ page, account }) => {
   void account;
   const shots = process.env.E2E_SHOTS;
   await open(page, "/projects/new");
@@ -29,6 +29,14 @@ test("stage text: reword the caption, drop the bar number and the notes; Preview
 
   await page.getByRole("button", { name: "Continue to Preview" }).click();
   await expect(page).toHaveURL(stepUrl("preview"));
-  await expect(page.getByLabel("Caption").first()).toHaveText("Live at the Hall");
+  const previewCaption = page.getByLabel("Caption").first();
+  await expect(previewCaption).toHaveText("Live at the Hall");
+
+  // Preview has the same settings behind its Text button
+  await page.getByRole("button", { name: "Text", exact: true }).click();
+  const pop = page.getByRole("dialog", { name: "Text on screen" });
+  await pop.getByRole("switch", { name: "Bar number" }).click();
+  await expect(previewCaption).toContainText("Live at the Hall · bar 1 of");
   if (shots) await page.screenshot({ path: `${shots}/stage-text-preview.png` });
+  await expect.poll(saved, { timeout: 10_000 }).toEqual({ captionTitle: "Live at the Hall", notes: false });
 });

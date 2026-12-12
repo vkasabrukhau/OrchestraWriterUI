@@ -3,7 +3,9 @@
 import { membersColor } from "@/lib/visualizer/scene";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Maximize2, Music2, SlidersHorizontal, Users, Waves } from "lucide-react";
+import { ArrowRight, Maximize2, Music2, SlidersHorizontal, Type, Users, Waves } from "lucide-react";
+import { Popover } from "radix-ui";
+import { StageTextSettings } from "@/components/visualizer/StageTextSettings";
 import { EFFECT_TYPES, type EffectType } from "@/shared/effect-clips";
 import { EffectVisibility } from "@/components/effects/EffectVisibility";
 import { DYNAMIC_INDEX, type Dynamic } from "@/shared/dynamics";
@@ -175,6 +177,21 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
                 <Chip tone="neutral" className="whitespace-nowrap">
                   {hasRecording ? "Uploaded recording" : "Generated from score"}
                 </Chip>
+                <Popover.Root>
+                  <Tooltip label="Caption, keys and notes on the stage and in the video">
+                    <Popover.Trigger asChild>
+                      <Button variant="ghost" size="sm" leading={<Type size={14} />} disabled={!panels.stage}>
+                        Text
+                      </Button>
+                    </Popover.Trigger>
+                  </Tooltip>
+                  <Popover.Portal>
+                    <Popover.Content aria-label="Text on screen" className="card z-50 w-72 p-3" sideOffset={6} align="end" collisionPadding={12}>
+                      <p className="mb-2 text-[11.5px] font-medium text-ink-2">Text on screen · also in the video</p>
+                      <StageTextSettings display={display} />
+                    </Popover.Content>
+                  </Popover.Portal>
+                </Popover.Root>
                 <Tooltip label="Fullscreen">
                   <Button variant="ghost" size="icon-sm" aria-label="Fullscreen" onClick={fullscreen} disabled={!panels.stage}>
                     <Maximize2 size={14} />
