@@ -4,15 +4,18 @@ import { AUDIO_FILE, DEMO, SCORE_FILE, api, expect, open, openSectionGroup, pick
 const VIOLIN_I = "P10";
 /** Stage hit radius in normalized units, as in Stage.tsx (x is weighted 1.6). */
 const HIT_RADIUS = 0.09;
-/** How long the MP4 render may take: 3,881 frames at ~4 fps on CI's software GL, with headroom. */
-const MP4_RENDER_TIMEOUT = 1_500_000;
+/**
+ * Render the whole 129 s recording (3,881 frames at 30 fps) only where there is a GPU. CI renders the
+ * stage in software GL at about 4 frames a second (~18 min), so there the step starts the render,
+ * sees it progress and cancels it; export-mp4.spec.ts renders a short piece to the end instead.
+ * Set E2E_FULL_MP4=1 to force the full render anywhere (a nightly run, say).
+ */
+const FULL_MP4 = !process.env.CI || Boolean(process.env.E2E_FULL_MP4);
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot((a.x - b.x) * 1.6, a.y - b.y);
 
 test("a recording goes from upload through sync, display, preview and both exports", async ({ page, account }) => {
   void account;
-  // The MP4 step renders every frame of the 129 s recording (3,881 at 30 fps) through the WebGL stage.
-  // With a GPU it is quick; CI's software GL manages about 4 frames a second (~18 min).
-  test.setTimeout(MP4_RENDER_TIMEOUT + 300_000);
+  test.setTimeout(FULL_MP4 && process.env.CI ? 1_800_000 : 300_000);
 
   await test.step("New project opens Import", async () => {
     await open(page, "/library");
@@ -157,7 +160,7 @@ test("a recording goes from upload through sync, display, preview and both expor
     expect(download.suggestedFilename()).toMatch(/\.ovproj$/);
   });
 
-  await test.step("Export: an MP4 renders at 720p / 30 fps and both files are in the history", async () => {
+  await test.step(FULL_MP4 ? "Export: an MP4 renders at 720p / 30 fps and both files are in the history" : "Export: an MP4 render starts, reports progress and can be cancelled", async () => {
     const card = page.getByRole("region", { name: "Video (MP4)" });
     await card.getByRole("radio", { name: "720p" }).click();
     await card.getByRole("radio", { name: "30 fps" }).click();
@@ -166,7 +169,17 @@ test("a recording goes from upload through sync, display, preview and both expor
     await card.getByRole("button", { name: "Render MP4" }).click();
 
     const result = card.getByTestId("export-result");
-    await expect(result).toBeVisible({ timeout: MP4_RENDER_TIMEOUT });
+    if (!FULL_MP4) {
+      await expect(card.getByText(/Rendering frames · [1-9]\d* \/ \d+/)).toBeVisible({ timeout: 120_000 });
+      await card.getByRole("button", { name: "Cancel" }).click();
+      await expect(card.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+      await expect(result).toHaveCount(0);
+      const history = page.getByRole("region", { name: "Export history" }).getByRole("listitem");
+      await expect(history).toHaveCount(1);
+      await expect(history.filter({ hasText: /\.ovproj/ })).toHaveCount(1);
+      return;
+    }
+    await expect(result).toBeVisible({ timeout: process.env.CI ? 1_500_000 : 240_000 });
     await expect(result).toContainText(/\.mp4/);
 
     const history = page.getByRole("region", { name: "Export history" }).getByRole("listitem");
