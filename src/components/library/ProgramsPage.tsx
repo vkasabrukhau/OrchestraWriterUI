@@ -48,7 +48,7 @@ export function ProgramsPage() {
           )
         }
         actions={
-          <Button variant="brass" leading={<Plus size={15} aria-hidden />} onClick={() => setOpen(true)}>
+          <Button variant="primary" leading={<Plus size={15} aria-hidden />} onClick={() => setOpen(true)}>
             New program
           </Button>
         }
@@ -68,7 +68,7 @@ export function ProgramsPage() {
             }
             body="A program is the running order of one concert. Add pieces from your library and present them one after another."
             action={
-              <Button variant="brass" leading={<Plus size={15} aria-hidden />} onClick={() => setOpen(true)}>
+              <Button variant="primary" leading={<Plus size={15} aria-hidden />} onClick={() => setOpen(true)}>
                 New program
               </Button>
             }
@@ -94,7 +94,7 @@ function ProgramCard({ program, pieces, piecesLoading }: { program: ProgramDto; 
   const count = program.projectIds.length;
   return (
     <Link href={`/programs/${program.id}`} className="group card flex h-full flex-col p-5 transition-shadow hover:shadow-md">
-      <h2 className="display flex items-center gap-2.5 text-[1.6rem] text-ink transition-colors group-hover:text-brass-3">
+      <h2 className="display flex items-center gap-2.5 text-[1.6rem] text-ink transition-colors group-hover:text-accent-3">
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SECTION_TOKEN[program.color] }} aria-hidden />
         <span className="min-w-0 truncate">{program.name}</span>
       </h2>
@@ -213,7 +213,7 @@ function NewProgramDialog({ open, onClose }: { open: boolean; onClose: () => voi
           <Button variant="ghost" size="sm" onClick={close} disabled={busy}>
             Cancel
           </Button>
-          <Button variant="brass" size="sm" type="submit" form="new-program-form" loading={busy}>
+          <Button variant="primary" size="sm" type="submit" form="new-program-form" loading={busy}>
             Create program
           </Button>
         </>

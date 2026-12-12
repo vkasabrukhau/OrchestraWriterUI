@@ -727,7 +727,7 @@ export function EngravedScore({
               placeholder="Go to bar, letter, 1:23"
               aria-label="Go to a bar, rehearsal mark or time (Ctrl or Cmd + G)"
               aria-invalid={gotoError ? true : undefined}
-              className="h-7 w-[13.5em] rounded-full border border-line bg-paper-2 px-3 text-[12px] text-ink placeholder:text-ink-4 focus:border-brass focus:outline-none"
+              className="h-7 w-[13.5em] rounded-full border border-line bg-paper-2 px-3 text-[12px] text-ink placeholder:text-ink-4 focus:border-accent focus:outline-none"
             />
           </form>
         </div>
@@ -946,9 +946,9 @@ export function EngravedScore({
           </p>
         )}
         {range && onRange && (
-          <span className="flex items-center gap-1.5 rounded-full bg-brass-soft px-2.5 py-1 text-[12px] text-brass-3">
+          <span className="flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-accent-3">
             <Repeat size={12} aria-hidden /> Repeating bars {rangeLabel}
-            <button type="button" className="-mr-1 rounded-full p-0.5 hover:bg-brass/20" onClick={() => onRange(null)} aria-label="Stop repeating">
+            <button type="button" className="-mr-1 rounded-full p-0.5 hover:bg-accent/20" onClick={() => onRange(null)} aria-label="Stop repeating">
               <X size={12} />
             </button>
           </span>

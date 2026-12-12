@@ -7,15 +7,12 @@ import { api } from "@/lib/api";
 import { cleanRecentEffects, type EffectType } from "@/shared/effect-clips";
 import { nextFreeName } from "@/lib/utils/names";
 
-export type ThemeId = Preferences["theme"];
-
 /** Debounce for PUT /api/me { preferences } after a change. */
 export const PREFERENCES_SAVE_DEBOUNCE_MS = 600;
 
 interface PreferencesState extends Preferences {
   /** true once a signed-in profile seeded the values; changes persist only then */
   hydrated: boolean;
-  setTheme: (t: ThemeId) => void;
   setReducedMotion: (v: boolean) => void;
   setShowLabelsDefault: (v: boolean) => void;
   setExportResolution: (v: Preferences["exportResolution"]) => void;
@@ -59,6 +56,7 @@ export function pickPreferences(s: Preferences): Preferences {
 function sanitize(prefs: Partial<Preferences> | null | undefined): Preferences {
   const p = prefs ?? {};
   return {
+    // no longer offered (ADR 0048): the stored value is carried, never applied
     theme: p.theme === "stage" ? "stage" : "program",
     reducedMotion: typeof p.reducedMotion === "boolean" ? p.reducedMotion : DEFAULT_PREFERENCES.reducedMotion,
     showLabelsDefault: typeof p.showLabelsDefault === "boolean" ? p.showLabelsDefault : DEFAULT_PREFERENCES.showLabelsDefault,
@@ -111,7 +109,6 @@ export const usePreferences = create<PreferencesState>((set, get) => {
   return {
     ...DEFAULT_PREFERENCES,
     hydrated: false,
-    setTheme: (theme) => update({ theme }),
     setReducedMotion: (reducedMotion) => update({ reducedMotion }),
     setShowLabelsDefault: (showLabelsDefault) => update({ showLabelsDefault }),
     setExportResolution: (exportResolution) => update({ exportResolution }),

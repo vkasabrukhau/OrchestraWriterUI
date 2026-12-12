@@ -150,7 +150,7 @@ export function LibraryPage() {
                 value={sort}
                 onChange={(e) => setSort(e.target.value as Sort)}
                 aria-label="Sort"
-                className="h-8 appearance-none rounded-full border border-line bg-paper-2 pl-3.5 pr-8 text-[13px] font-medium text-ink-2 hover:text-ink focus:border-brass focus:outline-none focus:shadow-[var(--focus)]"
+                className="h-8 appearance-none rounded-full border border-line bg-paper-2 pl-3.5 pr-8 text-[13px] font-medium text-ink-2 hover:text-ink focus:border-accent focus:outline-none focus:shadow-[var(--focus)]"
               >
                 <option value="updated">Recently updated</option>
                 <option value="title">Title A–Z</option>
@@ -178,7 +178,7 @@ export function LibraryPage() {
               }
               body="Upload a MusicXML score, and a recording if you have one. Each part lights up as it plays, as bright as the score says."
               action={
-                <Button href="/projects/new" variant="brass" size="md" leading={<Plus size={15} aria-hidden />}>
+                <Button href="/projects/new" variant="primary" size="md" leading={<Plus size={15} aria-hidden />}>
                   New project
                 </Button>
               }
@@ -248,9 +248,9 @@ function NewProjectCard() {
   return (
     <Link
       href="/projects/new"
-      className="group flex h-full min-h-[260px] flex-col items-center justify-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-line-strong bg-paper-2/40 p-6 text-center transition-colors hover:border-brass hover:bg-brass-soft/40"
+      className="group flex h-full min-h-[260px] flex-col items-center justify-center gap-3 rounded-[var(--radius-lg)] border border-dashed border-line-strong bg-paper-2/40 p-6 text-center transition-colors hover:border-accent hover:bg-accent-soft/40"
     >
-      <span className="grid h-11 w-11 place-items-center rounded-full bg-paper-3 text-ink-2 transition-colors group-hover:bg-brass-soft group-hover:text-brass-3">
+      <span className="grid h-11 w-11 place-items-center rounded-full bg-paper-3 text-ink-2 transition-colors group-hover:bg-accent-soft group-hover:text-accent-3">
         <Plus size={18} aria-hidden />
       </span>
       <span className="font-serif text-lg text-ink">New project</span>
@@ -262,7 +262,7 @@ function NewProjectCard() {
 function NewProjectRow() {
   return (
     <Link href="/projects/new" className="group flex items-center gap-4 px-4 py-3 transition-colors hover:bg-paper-3/60">
-      <span className="grid h-9 w-14 shrink-0 place-items-center rounded-[var(--radius-sm)] border border-dashed border-line-strong text-ink-3 group-hover:border-brass group-hover:text-brass">
+      <span className="grid h-9 w-14 shrink-0 place-items-center rounded-[var(--radius-sm)] border border-dashed border-line-strong text-ink-3 group-hover:border-accent group-hover:text-accent">
         <Plus size={16} aria-hidden />
       </span>
       <span className="font-serif text-[15px] text-ink">New project</span>
@@ -333,7 +333,7 @@ function ProjectCard({ project, onDelete }: { project: ProjectSummary; onDelete:
       <div className="flex flex-1 flex-col gap-2.5 p-4 pt-3.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="font-serif text-[1.2rem] leading-tight text-ink transition-colors group-hover:text-brass-3">
+            <h3 className="font-serif text-[1.2rem] leading-tight text-ink transition-colors group-hover:text-accent-3">
               <TitleLink project={project} />
             </h3>
             <p className="mt-1 text-[13px] text-ink-2">{project.composer}</p>
@@ -367,7 +367,7 @@ function ProjectRow({ project, onDelete }: { project: ProjectSummary; onDelete: 
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <h3 className="font-serif text-[15px] text-ink transition-colors group-hover:text-brass-3">
+          <h3 className="font-serif text-[15px] text-ink transition-colors group-hover:text-accent-3">
             <TitleLink project={project} />
           </h3>
           <span className="text-xs text-ink-3">{project.composer}</span>
@@ -534,7 +534,7 @@ function ProgramsRail({ programs, error, errorText, onRetry }: { programs: Progr
               <Link href={`/programs/${pr.id}`} className="group flex items-center gap-3 py-2.5">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SECTION_TOKEN[pr.color] }} aria-hidden />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm text-ink group-hover:text-brass-3">{pr.name}</span>
+                  <span className="block truncate text-sm text-ink group-hover:text-accent-3">{pr.name}</span>
                   <span className="block text-xs text-ink-3">
                     {formatProgramDate(pr.date)} · {plural(pr.projectIds.length, "piece")}
                   </span>

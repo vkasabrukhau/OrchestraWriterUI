@@ -19,7 +19,7 @@ export const MarkerIcon = forwardRef<HTMLButtonElement, { state: MarkerState; na
         data-marker-id={id}
         data-state={state}
         tabIndex={tabIndex}
-        className={cx("inline-flex items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-brass", className)}
+        className={cx("inline-flex items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-accent", className)}
         style={style}
         onClick={(e) => {
           e.stopPropagation();

@@ -12,6 +12,8 @@ import {
   computeLabels,
   drawLabels,
   drawLegend,
+  labelInk,
+  LADDER_ALPHA,
   labelWidthEstimate,
   legendBounds,
   placeLabels,
@@ -401,6 +403,27 @@ describe("drawLabels", () => {
     expect(calls.at(-1)!.op).toBe("restore");
   });
 
+  it("darkens a pale part color until it reads on paper, and leaves dark ones alone (ADR 0048)", () => {
+    const luminance = (hex: string) => {
+      const [r, g, b] = hexToRgb(hex).map((c) => {
+        const v = c / 255;
+        return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const paper = luminance("#fbfbfa");
+    for (const color of Object.values(display.sectionColors)) {
+      const ink = labelInk(color);
+      // at least 4:1 against the stage's paper
+      expect((paper + 0.05) / (luminance(ink) + 0.05)).toBeGreaterThanOrEqual(4);
+      // the hue holds: the strongest channel is still the strongest
+      const order = (hex: string) => hexToRgb(hex).map((c, i) => [c, i]).sort((a, b) => b[0] - a[0])[0][1];
+      expect(order(ink)).toBe(order(color));
+    }
+    expect(labelInk("#223344")).toBe("#223344");
+    expect(labelInk("var(--sec-strings)")).toBe("var(--sec-strings)");
+  });
+
   it("uses Bravura glyphs when the music font is loaded, in the label's color", () => {
     const { ctx, calls } = fakeCtx();
     drawLabels(ctx as never, layout, {
@@ -411,7 +434,8 @@ describe("drawLabels", () => {
     });
     const glyph = calls.find((c) => c.op === "fillText" && c.args[0] === BRAVURA_DYNAMICS.ff)!;
     expect(glyph.font).toContain("Bravura Text");
-    expect(glyph.fillStyle).toBe(display.sectionColors.Woodwinds);
+    // the part's color, darkened to read on paper (ADR 0048)
+    expect(glyph.fillStyle).toBe(labelInk(display.sectionColors.Woodwinds));
     expect(calls.some((c) => c.op === "fillText" && c.args[0] === "CONDUCTOR")).toBe(false);
   });
 
@@ -519,17 +543,22 @@ describe("drawLegend", () => {
 
   const base = { width: 1280, height: 720, sectionColors: display.sectionColors, sectionsPresent: [] as never[] };
 
-  it("draws the seven ladder dots dim to bright with their dynamics and the caption", () => {
+  it("draws the seven ladder dots, a faint wash to full depth, with their dynamics and the caption", () => {
     const { ctx, calls } = legendCtx();
     drawLegend(ctx as never, base);
     const dotIdx = calls.flatMap((c, i) => (c.op === "arc" && c.args[2] === LEGEND_METRICS.dot / 2 ? [i] : []));
     expect(dotIdx).toHaveLength(7);
-    // each dot is filled right after its arc, brighter than the one before
+    // each dot is filled right after its arc, in the stage ink, deeper than the one before
     const fills = dotIdx.map((i) => calls[i + 1]);
     expect(fills.every((f) => f.op === "fill")).toBe(true);
-    const lum = fills.map((f) => hexToRgb(String(f.fillStyle)).reduce((a, b) => a + b, 0));
-    for (let i = 1; i < lum.length; i++) expect(lum[i]).toBeGreaterThan(lum[i - 1]);
-    expect(fills.at(-1)!.fillStyle).toBe("#d7ae55");
+    const depth = fills.map((f) => {
+      const m = /^rgba\(22, 23, 26, ([\d.]+)\)$/.exec(String(f.fillStyle));
+      expect(m, String(f.fillStyle)).not.toBeNull();
+      return Number(m![1]);
+    });
+    for (let i = 1; i < depth.length; i++) expect(depth[i]).toBeGreaterThan(depth[i - 1]);
+    expect(depth[0]).toBeCloseTo(LADDER_ALPHA.from, 3);
+    expect(depth.at(-1)).toBeCloseTo(LADDER_ALPHA.to, 3);
     const texts = calls.filter((c) => c.op === "fillText").map((c) => c.args[0]);
     expect(texts).toEqual(["pp", "p", "mp", "mf", "f", "ff", "fff", "SOFTEST TO LOUDEST"]);
     // dots left to right in the top-left corner

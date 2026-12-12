@@ -13,7 +13,6 @@ import { cancelActiveDrag, dragActive } from "@/lib/editor/drag";
 import { layerActions, timelineSelection } from "@/lib/editor/layer-actions";
 import { useProject } from "@/lib/store/project";
 import { usePlayback } from "@/lib/store/playback";
-import { usePreferences } from "@/lib/store/preferences";
 import { toast } from "@/components/ui/toast";
 
 /** The editor's commands, rebuilt when any state they show changes. */
@@ -34,7 +33,6 @@ export function useEditorCommands(projectId: string): Commands {
   const loop = usePlayback((s) => s.loop);
   const muted = usePlayback((s) => s.muted);
   const rate = usePlayback((s) => s.rate);
-  const theme = usePreferences((s) => s.theme);
   const picking = useCustomizeUi((s) => s.picking);
   const context = useCustomizeUi((s) => s.context);
   const clipboard = useCustomizeUi((s) => s.clipboard);
@@ -65,7 +63,6 @@ export function useEditorCommands(projectId: string): Commands {
       showSeating,
       showLegend,
       locked,
-      theme,
       reducedMotion: display?.reducedMotion ?? false,
       playing,
       loop,
@@ -117,7 +114,6 @@ export function useEditorCommands(projectId: string): Commands {
         setShowLegend: editor.setShowLegend,
         setLocked: editor.setLocked,
         fullscreen: editor.requestFullscreen,
-        setTheme: usePreferences.getState().setTheme,
         setReducedMotion: p.setReducedMotion,
         togglePlay: play.toggle,
         seek: play.seek,
@@ -142,7 +138,7 @@ export function useEditorCommands(projectId: string): Commands {
         },
       },
     });
-  }, [router, projectId, ready, dirty, canUndo, canRedo, display, partCount, selectedId, hidden, picking, context, clipboard, maximized, projectClock, showSeating, showLegend, locked, playing, loop, muted, rate, theme]);
+  }, [router, projectId, ready, dirty, canUndo, canRedo, display, partCount, selectedId, hidden, picking, context, clipboard, maximized, projectClock, showSeating, showLegend, locked, playing, loop, muted, rate]);
 }
 
 function hasTextSelection(): boolean {

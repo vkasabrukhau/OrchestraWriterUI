@@ -1,9 +1,10 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------ */
-/* Design tokens — Direction A "Concert program" (default)             */
-/* paper + ink + brass accent, dark stage framed inside the page.      */
-/* Direction B "One material" is applied with html[data-theme=stage]. */
+/* Design tokens — "Paper and ink" (ADR 0048)                          */
+/* One light material. The interface is paper, ink and hairlines; the  */
+/* only saturated color on screen is the music (section hues) and the  */
+/* few functional signals (confidence, markers, errors).               */
 /* Never hard-code colors in components; use these tokens.             */
 /* ------------------------------------------------------------------ */
 
@@ -11,51 +12,54 @@
   color-scheme: light;
 
   /* surfaces */
-  /* engraved notation is drawn in black, so its sheet stays light in both themes */
-  --score-paper: #fffdf8;
-  /* score playhead; the sheet is light in both themes, so one red serves both */
-  --score-playhead: #e00023;
-  /* overlays drawn on the sheet (light in both themes, so they do not follow the theme's ink) */
-  --score-ink: #1d1a16;
-  --score-hover: rgba(29, 26, 22, 0.045);
-  --score-current-edge: rgba(142, 102, 32, 0.55);
-  --score-marker: #8e6620;
-  /* a marker placed but not applied yet (dashed outline, ≥ 3:1 on paper) */
-  --marker-pending: #7a5a1c;
-  --score-range: rgba(181, 132, 44, 0.14);
-  --paper: #f6f2ea;
-  --paper-2: #fbf9f4;
-  /* Customize's setup card (ADR 0027): white on paper */
+  --paper: #fbfbfa; /* the page */
+  --paper-2: #ffffff; /* raised: sheets, inputs, the selected option */
   --card: #ffffff;
-  --paper-3: #eee8dc;
-  --paper-4: #e3dbcb;
-  --paper-glass: rgba(251, 249, 244, 0.72);
+  --paper-3: #f3f3f1; /* wells, tracks, hover */
+  --paper-4: #e7e7e4; /* pressed, strong wells */
+  --paper-glass: rgba(251, 251, 250, 0.8);
 
   /* text */
-  --ink: #1d1a16;
-  --ink-2: #4b4740;
-  --ink-3: #847d72;
-  --ink-4: #b0a89b;
+  --ink: #16171a;
+  --ink-2: #4a4d54;
+  --ink-3: #6f737b; /* secondary text: 4.7:1 on paper */
+  --ink-4: #a8abb2; /* placeholders and disabled only */
 
   /* lines */
-  --line: rgba(29, 26, 22, 0.1);
-  --line-strong: rgba(29, 26, 22, 0.2);
+  --line: rgba(22, 23, 26, 0.08);
+  --line-strong: rgba(22, 23, 26, 0.16);
 
-  /* brass accent */
-  --brass: #b5842c;
-  --brass-2: #d7ae55;
-  --brass-3: #8e6620;
-  --brass-soft: rgba(181, 132, 44, 0.12);
-  --brass-glow: rgba(215, 174, 85, 0.45);
+  /* accent: ink. Kept as its own token so one edit can give the interface a hue. */
+  --accent: #16171a;
+  --accent-2: #34363c;
+  --accent-3: #16171a;
+  --accent-soft: rgba(22, 23, 26, 0.055);
+  --accent-glow: rgba(22, 23, 26, 0.16);
 
-  /* the stage (always dark) */
-  --stage: #0b0e12;
-  --stage-2: #12161c;
-  --stage-3: #1a1f27;
-  --stage-line: rgba(255, 255, 255, 0.08);
-  --stage-text: #ece6da;
-  --stage-text-2: rgba(236, 230, 218, 0.62);
-  --stage-text-3: rgba(236, 230, 218, 0.38);
+  /* the one functional hue: sync markers, "look here" outlines, info */
+  --mark: #3d6be0;
+  --mark-soft: rgba(61, 107, 224, 0.1);
+
+  /* the stage: the page's own paper; glows are ink on it (ADR 0048) */
+  --stage: #fbfbfa;
+  --stage-2: #f5f5f3;
+  --stage-3: #eeeeeb;
+  --stage-line: rgba(22, 23, 26, 0.07);
+  --stage-text: #16171a;
+  --stage-text-2: rgba(22, 23, 26, 0.66);
+  --stage-text-3: rgba(22, 23, 26, 0.42);
+
+  /* the engraved score: a white sheet, black notation */
+  --score-paper: #ffffff;
+  --score-playhead: #e5484d;
+  --score-ink: #16171a;
+  --score-hover: rgba(22, 23, 26, 0.04);
+  --score-current-edge: rgba(22, 23, 26, 0.45);
+  /* marker pins must not read as notation (black) or as the playhead (red) */
+  --score-marker: var(--mark);
+  /* a marker placed but not applied yet (dashed outline, ≥ 3:1 on paper) */
+  --marker-pending: var(--mark);
+  --score-range: var(--mark-soft);
 
   /* section hues (defaults; users can change any) */
   --sec-strings: #e2b04c;
@@ -65,80 +69,46 @@
   --sec-other: #c98bc9;
 
   /* confidence bands (sync) */
-  --conf-high: #4e9f6e;
-  --conf-mid: #d1a040;
-  --conf-low: #d2544b;
+  --conf-high: #43a878;
+  --conf-mid: #dea33c;
+  --conf-low: #e0584e;
 
   /* status */
-  --ok: #4e9f6e;
-  --warn: #d1a040;
-  --danger: #c94c44;
-  --info: #5b8fb9;
+  --ok: #43a878;
+  --warn: #dea33c;
+  --danger: #d94a40;
+  --info: var(--mark);
 
   /* shape */
   --radius-xs: 6px;
   --radius-sm: 10px;
   --radius: 14px;
-  --radius-lg: 22px;
-  --radius-xl: 30px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
 
-  /* elevation */
-  --shadow-xs: 0 1px 2px rgba(29, 26, 22, 0.06);
-  --shadow-sm: 0 1px 2px rgba(29, 26, 22, 0.06), 0 2px 8px -4px rgba(29, 26, 22, 0.08);
-  --shadow: 0 10px 34px -16px rgba(29, 26, 22, 0.22), 0 2px 8px -4px rgba(29, 26, 22, 0.08);
-  --shadow-lg: 0 30px 70px -30px rgba(29, 26, 22, 0.35), 0 6px 18px -8px rgba(29, 26, 22, 0.12);
-  --shadow-stage: 0 40px 80px -36px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.35);
-  --focus: 0 0 0 3px rgba(181, 132, 44, 0.35);
+  /* elevation: barely there; depth comes from motion, not from weight */
+  --shadow-xs: 0 1px 1px rgba(22, 23, 26, 0.04);
+  --shadow-sm: 0 1px 2px rgba(22, 23, 26, 0.05), 0 0 0 1px rgba(22, 23, 26, 0.03);
+  --shadow: 0 10px 28px -14px rgba(22, 23, 26, 0.16), 0 2px 6px -2px rgba(22, 23, 26, 0.05);
+  --shadow-lg: 0 28px 64px -28px rgba(22, 23, 26, 0.24), 0 6px 16px -8px rgba(22, 23, 26, 0.07);
+  --shadow-stage: 0 0 0 1px var(--line);
+  /* a paper gap, then ink: visible on any surface */
+  --focus: 0 0 0 2px var(--paper), 0 0 0 4px rgba(22, 23, 26, 0.72);
 
   /* motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
-  --dur-fast: 140ms;
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 130ms;
   --dur: 240ms;
-  --dur-slow: 480ms;
-}
-
-/* Direction B — one dark material, amber accent, floating controls */
-:root[data-theme="stage"] {
-  color-scheme: dark;
-  --score-paper: #ece6d8;
-  --paper: #0d1014;
-  --paper-2: #14181e;
-  --card: #181c23;
-  --paper-3: #1b2028;
-  --paper-4: #242a34;
-  --paper-glass: rgba(20, 24, 30, 0.72);
-  --ink: #ece6da;
-  --ink-2: #c9c2b4;
-  --ink-3: #8f897d;
-  --ink-4: #5e5a52;
-  --line: rgba(236, 230, 218, 0.1);
-  --line-strong: rgba(236, 230, 218, 0.2);
-  --brass: #d7ae55;
-  --brass-2: #ecc97a;
-  --brass-3: #b5842c;
-  --brass-soft: rgba(215, 174, 85, 0.14);
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px -4px rgba(0, 0, 0, 0.5);
-  --shadow: 0 10px 34px -16px rgba(0, 0, 0, 0.7), 0 2px 8px -4px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 30px 70px -30px rgba(0, 0, 0, 0.8);
+  --dur-slow: 520ms;
 }
 
 /* ------------------------------------------------------------------ */
-/* Editor surface — the editing pages (ADR 0022, colors per ADR 0023)  */
+/* Editor surface — the editing pages (ADR 0022)                       */
 /* Set on <html> while an editor page is mounted, so Radix portals      */
-/* (menus, tooltips, dialogs) pick it up too. It keeps the page's       */
-/* paper, ink and brass (A or B, like Sync) and only tightens radii and */
-/* shadows for the dense tool chrome. The stage reads `--stage-accent*` */
-/* (see the .stage-frame reset below), so Customize matches the video.  */
+/* (menus, tooltips, dialogs) pick it up too. Same paper and ink; only  */
+/* radii and shadows tighten for the dense tool chrome.                 */
 /* ------------------------------------------------------------------ */
-
-:root {
-  /* the page accent before any surface override; the stage reads these */
-  --stage-accent: #b5842c;
-  --stage-accent-2: #d7ae55;
-  --stage-accent-3: #8e6620;
-}
 
 :root[data-surface="editor"] {
   --radius-xs: 4px;
@@ -146,35 +116,10 @@
   --radius: 8px;
   --radius-lg: 10px;
   --radius-xl: 12px;
-  --shadow-xs: 0 1px 1px rgba(29, 26, 22, 0.05);
-  --shadow-sm: 0 1px 2px rgba(29, 26, 22, 0.08);
-  --shadow: 0 6px 20px -8px rgba(29, 26, 22, 0.22), 0 1px 3px rgba(29, 26, 22, 0.08);
-  --shadow-lg: 0 16px 40px -16px rgba(29, 26, 22, 0.3), 0 2px 6px rgba(29, 26, 22, 0.08);
-}
-
-:root[data-theme="stage"] {
-  --stage-accent: #d7ae55;
-  --stage-accent-2: #ecc97a;
-  --stage-accent-3: #b5842c;
-}
-
-:root[data-surface="editor"][data-theme="stage"] {
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px -4px rgba(0, 0, 0, 0.5);
-  --shadow: 0 10px 34px -16px rgba(0, 0, 0, 0.7), 0 2px 8px -4px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 30px 70px -30px rgba(0, 0, 0, 0.8);
-}
-
-/* the stage keeps the page's original accent inside the editor */
-:root[data-surface="editor"] .stage-frame {
-  --brass: var(--stage-accent);
-  --brass-2: var(--stage-accent-2);
-  --brass-3: var(--stage-accent-3);
-}
-
-/* flat accent fills instead of the brass gradient */
-:root[data-surface="editor"] .brass-gradient {
-  background: var(--brass);
+  --shadow-xs: 0 1px 1px rgba(22, 23, 26, 0.04);
+  --shadow-sm: 0 1px 2px rgba(22, 23, 26, 0.06);
+  --shadow: 0 6px 20px -8px rgba(22, 23, 26, 0.18), 0 1px 3px rgba(22, 23, 26, 0.06);
+  --shadow-lg: 0 16px 40px -16px rgba(22, 23, 26, 0.26), 0 2px 6px rgba(22, 23, 26, 0.06);
 }
 
 @theme inline {
@@ -189,10 +134,12 @@
   --color-ink-4: var(--ink-4);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
-  --color-brass: var(--brass);
-  --color-brass-2: var(--brass-2);
-  --color-brass-3: var(--brass-3);
-  --color-brass-soft: var(--brass-soft);
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
+  --color-accent-3: var(--accent-3);
+  --color-accent-soft: var(--accent-soft);
+  --color-mark: var(--mark);
+  --color-mark-soft: var(--mark-soft);
   --color-stage: var(--stage);
   --color-stage-2: var(--stage-2);
   --color-stage-3: var(--stage-3);
@@ -259,11 +206,10 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  transition: background-color var(--dur) var(--ease-out), color var(--dur) var(--ease-out);
 }
 
 ::selection {
-  background: rgba(215, 174, 85, 0.35);
+  background: rgba(22, 23, 26, 0.12);
 }
 
 :focus-visible {
@@ -283,15 +229,17 @@ button,
 
 /* ------------------------------------------------------------------ */
 /* Typography helpers                                                   */
+/* The serif is for the music's own names (a piece, a composer, a       */
+/* program); everything the interface says is in the sans.              */
 /* ------------------------------------------------------------------ */
 
+/* a quiet label above a group; use sparingly, never to repeat a heading */
 .eyebrow {
   font-family: var(--font-sans);
   font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--brass);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
 }
 
 .eyebrow-muted {
@@ -301,8 +249,8 @@ button,
 .display {
   font-family: var(--font-serif);
   font-weight: 400;
-  letter-spacing: -0.015em;
-  line-height: 1.05;
+  letter-spacing: -0.012em;
+  line-height: 1.08;
 }
 
 .display em,
@@ -330,7 +278,6 @@ button,
 
 .card {
   background: var(--paper-2);
-  border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
 }
@@ -348,14 +295,16 @@ button,
   border: 1px solid var(--line);
 }
 
+/* a control or caption floating over the stage */
 .stage-glass {
-  background: rgba(10, 13, 17, 0.55);
+  background: rgba(255, 255, 255, 0.78);
   backdrop-filter: blur(16px) saturate(1.1);
   -webkit-backdrop-filter: blur(16px) saturate(1.1);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--line);
   color: var(--stage-text);
 }
 
+/* the stage is the page's paper with a hairline; nothing frames the music */
 .stage-frame {
   position: relative;
   background: var(--stage);
@@ -365,43 +314,54 @@ button,
   isolation: isolate;
 }
 
-.stage-frame::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 0 80px rgba(0, 0, 0, 0.45);
+/* ------------------------------------------------------------------ */
+/* Touch — every control answers the hand                               */
+/* .press: sinks a little while held and springs back.                  */
+/* .lift:  a tile rises to meet the pointer and settles when pressed.   */
+/* ------------------------------------------------------------------ */
+
+.press {
+  transition:
+    transform var(--dur-fast) var(--ease-spring),
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+.press:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: scale(0.96);
+  transition-duration: 60ms;
 }
 
-/* film grain — tiny, cheap, gives the paper a printed feel */
-.grain::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.045;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  background-size: 160px 160px;
-  z-index: 1;
+.lift {
+  transition:
+    transform var(--dur) var(--ease-spring),
+    box-shadow var(--dur) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
 }
-
-:root[data-theme="stage"] .grain::before {
-  mix-blend-mode: screen;
-  opacity: 0.06;
+.lift:hover,
+.lift:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+.lift:active {
+  transform: translateY(0) scale(0.985);
+  transition-duration: 60ms;
 }
 
 /* ------------------------------------------------------------------ */
-/* Aurora — the "magic" field used behind auth / empty states / hero    */
+/* Aurora — slow washes of the section hues behind sign-in and empty    */
+/* states: the stage's ink, at rest                                     */
 /* ------------------------------------------------------------------ */
 
 .aurora {
   position: absolute;
   inset: -20%;
   pointer-events: none;
-  filter: blur(60px) saturate(1.15);
-  opacity: 0.9;
+  filter: blur(72px) saturate(1.1);
+  opacity: 0.5;
 }
 
 .aurora > span {
@@ -462,7 +422,7 @@ button,
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -493,10 +453,10 @@ button,
   animation: fade-up var(--dur-slow) var(--ease-out) both;
 }
 
-.fade-up-1 { animation-delay: 60ms; }
-.fade-up-2 { animation-delay: 120ms; }
-.fade-up-3 { animation-delay: 180ms; }
-.fade-up-4 { animation-delay: 240ms; }
+.fade-up-1 { animation-delay: 50ms; }
+.fade-up-2 { animation-delay: 100ms; }
+.fade-up-3 { animation-delay: 150ms; }
+.fade-up-4 { animation-delay: 200ms; }
 
 .shimmer {
   background: linear-gradient(90deg, var(--paper-3) 0%, var(--paper-2) 50%, var(--paper-3) 100%);
@@ -504,22 +464,18 @@ button,
   animation: shimmer 1.6s linear infinite;
 }
 
-/* brass gradient text / bars */
-.brass-gradient {
-  background: linear-gradient(90deg, var(--brass-3), var(--brass-2) 60%, #f1dca0);
+/* accent fills and text: flat ink */
+.accent-fill {
+  background: var(--accent);
 }
 
-.brass-text {
-  background: linear-gradient(90deg, var(--brass-3), var(--brass) 50%, var(--brass-2));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.accent-text {
+  color: var(--accent);
 }
 
-/* the dynamics ladder gradient: pp (dark) → fff (bright brass). It mirrors the
-   stage, so it reads the stage accent, which the editor surface leaves alone. */
+/* the dynamics ladder: pp (a faint wash) → fff (full depth). It mirrors the stage's ink. */
 .ladder-gradient {
-  background: linear-gradient(90deg, #4a3d22 0%, #7a6230 30%, var(--stage-accent) 60%, var(--stage-accent-2) 82%, #f6e3ad 100%);
+  background: linear-gradient(90deg, rgba(22, 23, 26, 0.07) 0%, rgba(22, 23, 26, 0.3) 40%, rgba(22, 23, 26, 0.62) 75%, rgba(22, 23, 26, 0.92) 100%);
 }
 
 /* while a panel border is dragged (Splitter): keep its cursor everywhere, no text selection */
@@ -569,8 +525,8 @@ html.resizing-row * {
 .score-page {
   background: var(--score-paper);
   box-shadow:
-    0 1px 2px rgba(29, 26, 22, 0.12),
-    0 6px 18px rgba(29, 26, 22, 0.08);
+    0 0 0 1px rgba(22, 23, 26, 0.05),
+    0 6px 18px -8px rgba(22, 23, 26, 0.1);
 }
 
 /* bar targets over engraved notation: hover is a faint wash; the bar being played gets a thin strip above it.
@@ -601,11 +557,11 @@ html.resizing-row * {
   padding: 1px 6px;
   border-radius: 4px;
   background: var(--score-ink);
-  color: #fffdf8;
+  color: #ffffff;
   font-size: 11px;
   line-height: 16px;
 }
-/* manual sync marker pinned to a note: a brass pin and a hairline */
+/* manual sync marker pinned to a note: a pin and a hairline */
 .score-marker {
   width: 0;
   border-left: calc(1.5px * var(--k, 1)) solid color-mix(in srgb, var(--score-marker) 55%, transparent);
@@ -671,7 +627,7 @@ html.resizing-row * {
 @keyframes pop-in {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.94);
   }
   to {
     opacity: 1;
@@ -687,7 +643,7 @@ html.resizing-row * {
 /* tooltips and menus; grows from the trigger side (Radix sets the origin) */
 .pop-in {
   transform-origin: var(--radix-popper-transform-origin);
-  animation: pop-in var(--dur-fast) var(--ease-out) both;
+  animation: pop-in var(--dur) var(--ease-spring) both;
 }
 
 /* The global :focus-visible rule squares corners to --radius-xs; pills and
@@ -717,7 +673,7 @@ html.resizing-row * {
   height: calc(14px * var(--k, 1));
 }
 .score-marker-button:focus-visible {
-  outline: calc(2px * var(--k, 1)) solid var(--brass);
+  outline: calc(2px * var(--k, 1)) solid var(--score-marker);
   outline-offset: calc(3px * var(--k, 1));
 }
 .score-marker-pending {
@@ -739,10 +695,6 @@ html.resizing-row * {
 }
 .pending-hatch {
   background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--marker-pending) 70%, transparent) 0 2px, transparent 2px 5px);
-}
-
-:root[data-theme="stage"] {
-  --marker-pending: #ecc97a;
 }
 
 /* Customize setup (ADR 0027): the style cards' sample loops play on hover or focus only */
@@ -769,12 +721,12 @@ html.resizing-row * {
   position: absolute;
   inset: 0;
   z-index: 30;
-  border: 2px solid var(--brass);
+  border: 2px solid var(--mark);
   border-radius: 4px;
   pointer-events: none;
 }
 [data-guide-target="markers"] #side-markers,
 [data-guide-target="sync"] #side-sync {
-  box-shadow: inset 3px 0 0 var(--brass);
-  background: var(--brass-soft);
+  box-shadow: inset 3px 0 0 var(--mark);
+  background: var(--mark-soft);
 }

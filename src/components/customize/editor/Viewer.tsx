@@ -148,7 +148,7 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
           {soloName && (
             <span className="flex h-7 items-center gap-1.5 rounded-[var(--radius-sm)] bg-paper-2/90 px-2 text-[12px] text-ink shadow-xs">
               Only {soloName} is shown
-              <button type="button" onClick={() => useProject.getState().soloPart(soloId!)} className="font-medium text-brass-3 hover:underline">
+              <button type="button" onClick={() => useProject.getState().soloPart(soloId!)} className="font-medium text-accent-3 hover:underline">
                 Show the others
               </button>
             </span>
@@ -217,7 +217,7 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
               renderScale={renderScale}
               onShowAll={showAllParts}
               ariaLabel="Orchestra stage. Click a glow to select it and drag to move it. With the stage focused, [ and ] pick the previous or next part and the arrow keys move it."
-              className="shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+              className="shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             />
             {/* the pull's point (ADR 0030): drag it to move the point */}
             {pull && !picking && (
@@ -246,7 +246,7 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
                 tabIndex={-1}
                 aria-label="Click to set the pull point"
                 onPointerDown={pick}
-                className="absolute inset-0 z-20 cursor-crosshair rounded-[inherit] ring-2 ring-brass ring-inset"
+                className="absolute inset-0 z-20 cursor-crosshair rounded-[inherit] ring-2 ring-accent ring-inset"
               >
                 <span className="absolute left-1/2 top-2 -translate-x-1/2 rounded-[var(--radius-sm)] bg-paper-2/95 px-2 py-1 text-[12px] text-ink shadow-xs">Click where the parts should be pulled toward · Esc to cancel</span>
               </div>

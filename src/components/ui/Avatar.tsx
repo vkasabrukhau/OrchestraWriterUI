@@ -5,7 +5,7 @@ export function Avatar({ initials, size = "md", className }: { initials: string;
   return (
     <span
       className={cx(
-        "inline-grid place-items-center rounded-full font-serif font-medium text-[#1d1a16] brass-gradient shadow-sm ring-2 ring-paper",
+        "inline-grid place-items-center rounded-full bg-paper-3 font-medium text-ink-2",
         s,
         className,
       )}

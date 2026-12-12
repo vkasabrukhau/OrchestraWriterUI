@@ -1,8 +1,9 @@
 import { DYNAMICS } from "@/shared/dynamics";
 import { Dyn } from "./Dyn";
 import { cx } from "@/lib/utils/format";
+import { LADDER_ALPHA } from "@/lib/visualizer";
 
-/** The pp → fff brightness ladder with its caption. Every color encoding gets a legend. */
+/** The pp → fff ladder with its caption: on the paper stage a louder part is a deeper color. Every encoding gets a legend. */
 export function DynamicLegend({ onStage, compact, className }: { onStage?: boolean; compact?: boolean; className?: string }) {
   const text = onStage ? "text-stage-text-2" : "text-ink-3";
   const marks = compact ? (["pp", "mf", "fff"] as const) : DYNAMICS;
@@ -10,11 +11,11 @@ export function DynamicLegend({ onStage, compact, className }: { onStage?: boole
     <div className={className}>
       {!compact && (
         <p className={cx("text-[12.5px] leading-relaxed mb-2.5", text)}>
-          Brightness follows the written dynamic, from <Dyn value="pp" size="sm" className={onStage ? "text-stage-text" : "text-ink"} /> to{" "}
+          Color deepens with the written dynamic, from <Dyn value="pp" size="sm" className={onStage ? "text-stage-text" : "text-ink"} /> to{" "}
           <Dyn value="fff" size="sm" className={onStage ? "text-stage-text" : "text-ink"} />.
         </p>
       )}
-      <div className="ladder-gradient h-[6px] rounded-full" />
+      <div className="ladder-gradient h-1 rounded-full" />
       <div className={cx("mt-1.5 flex justify-between", onStage ? "text-stage-text" : "text-ink-2")}>
         {marks.map((d) => (
           <Dyn key={d} value={d} size="sm" />
@@ -24,7 +25,7 @@ export function DynamicLegend({ onStage, compact, className }: { onStage?: boole
   );
 }
 
-/** Seven dots, dim → bright, as in Direction B's floating legend. */
+/** Seven dots, a faint wash → full depth: the stage's ink ladder (drawLegend draws the same in the video). */
 export function LadderDots({ className }: { className?: string }) {
   return (
     <div className={cx("stage-glass inline-flex flex-col items-center rounded-2xl px-3.5 py-2", className)}>
@@ -35,10 +36,7 @@ export function LadderDots({ className }: { className?: string }) {
             <div key={d} className="flex flex-col items-center gap-1.5">
               <span
                 className="h-3 w-3 rounded-full"
-                style={{
-                  background: `color-mix(in srgb, var(--brass-2) ${30 + t * 70}%, #3a3221)`,
-                  boxShadow: `0 0 ${4 + t * 12}px rgba(215,174,85,${0.1 + t * 0.6})`,
-                }}
+                style={{ background: `color-mix(in srgb, var(--stage-text) ${(LADDER_ALPHA.from + t * (LADDER_ALPHA.to - LADDER_ALPHA.from)) * 100}%, transparent)` }}
               />
               <Dyn value={d} size="sm" className="text-stage-text" />
             </div>

@@ -30,6 +30,7 @@ import {
   measureAtScoreTime,
   placeLabels,
   resolveLabelStyle,
+  hexToUnitRgb,
   resolveStagePalette,
   retargetLeaders,
   visibleSections,
@@ -146,7 +147,7 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
   const lw = EXPORT_LOGICAL.width;
   const lh = EXPORT_LOGICAL.height;
 
-  // the guides use the same --stage* tokens (Direction A or B) as Preview
+  // the paper and the guides use the same --stage* tokens as Preview
   const palette = resolveStagePalette();
 
   const bitrate = options.videoBitrate ?? defaultVideoBitrate(resolution, frameRate);
@@ -188,7 +189,8 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
   // Created after the encoder probes, so nothing can throw between here and
   // the finally that releases the context.
   const glCanvas = document.createElement("canvas");
-  const renderer = new WebGLGlowRenderer({ preserveDrawingBuffer: true, releaseContext: true });
+  // the video's stage is the same paper as the page's (ADR 0048)
+  const renderer = new WebGLGlowRenderer({ preserveDrawingBuffer: true, releaseContext: true, paper: hexToUnitRgb(palette.paper) ?? undefined });
   const canvas = document.createElement("canvas");
   let lost: string | null = null;
   try {

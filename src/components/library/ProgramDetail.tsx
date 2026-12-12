@@ -217,12 +217,12 @@ function ProgramView({
                 Add pieces
               </Button>
               {first ? (
-                <Button href={`/projects/${first.id}/preview`} variant="brass" size="sm" leading={<Play size={14} aria-hidden />}>
+                <Button href={`/projects/${first.id}/preview`} variant="primary" size="sm" leading={<Play size={14} aria-hidden />}>
                   Present
                 </Button>
               ) : (
                 <Tooltip label={projects.length === 0 ? "Add a piece first" : "No piece is ready to present yet"}>
-                  <Button variant="brass" size="sm" leading={<Play size={14} aria-hidden />} disabled>
+                  <Button variant="primary" size="sm" leading={<Play size={14} aria-hidden />} disabled>
                     Present
                   </Button>
                 </Tooltip>
@@ -263,7 +263,7 @@ function ProgramView({
               }
               body="Add pieces from your library. They play here in running order."
               action={
-                <Button variant="brass" size="sm" leading={<Plus size={14} aria-hidden />} onClick={() => setAddOpen(true)}>
+                <Button variant="primary" size="sm" leading={<Plus size={14} aria-hidden />} onClick={() => setAddOpen(true)}>
                   Add pieces
                 </Button>
               }
@@ -280,7 +280,7 @@ function ProgramView({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-xs text-ink-3">{p.composer}</span>
-                    <Link href={projectHref(p)} className="block font-serif text-[1.1rem] leading-snug text-ink hover:text-brass-3">
+                    <Link href={projectHref(p)} className="block font-serif text-[1.1rem] leading-snug text-ink hover:text-accent-3">
                       {p.title} {p.subtitle && <em className="text-ink-2">{p.subtitle}</em>}
                     </Link>
                     <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
@@ -477,7 +477,7 @@ function AddPiecesDialog({ existing, onClose, onAdd }: { existing: string[]; onC
           {available.map((p) => (
             <li key={p.id}>
               <label className="flex cursor-pointer items-center gap-3 rounded-[var(--radius-sm)] px-2 py-2.5 hover:bg-paper-3/60">
-                <input type="checkbox" className="h-4 w-4 shrink-0 accent-brass" checked={selected.has(p.id)} onChange={(e) => toggle(p.id, e.target.checked)} />
+                <input type="checkbox" className="h-4 w-4 shrink-0 accent-ink" checked={selected.has(p.id)} onChange={(e) => toggle(p.id, e.target.checked)} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm text-ink">
                     {p.title} {p.subtitle && <em className="text-ink-2">{p.subtitle}</em>}
@@ -506,7 +506,7 @@ function AddPiecesDialog({ existing, onClose, onAdd }: { existing: string[]; onC
           <Button variant="ghost" size="sm" onClick={close} disabled={busy}>
             Cancel
           </Button>
-          <Button variant="brass" size="sm" type="submit" form="add-pieces-form" loading={busy} disabled={selected.size === 0}>
+          <Button variant="primary" size="sm" type="submit" form="add-pieces-form" loading={busy} disabled={selected.size === 0}>
             {selected.size > 1 ? `Add ${selected.size} pieces` : "Add piece"}
           </Button>
         </>

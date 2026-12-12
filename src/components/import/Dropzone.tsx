@@ -54,7 +54,7 @@ export function Dropzone({
       onDrop={onDrop}
       className={cx(
         "relative overflow-hidden rounded-[var(--radius-lg)] border border-dashed transition-colors duration-150 cursor-pointer select-none",
-        over ? "border-brass bg-brass-soft" : "border-line-strong hover:border-ink-4",
+        over ? "border-accent bg-accent-soft" : "border-line-strong hover:border-ink-4",
         className,
       )}
     >

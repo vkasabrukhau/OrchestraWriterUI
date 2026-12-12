@@ -155,12 +155,6 @@ function ViewItems({ commands: k }: { commands: Commands }) {
       <Check c={k["view.lock"]} />
       <Item c={k["view.fullscreen"]} />
       <MenubarSeparator />
-      <MenubarSub label="Theme">
-        <MenubarRadioGroup value={k["view.themeDark"].checked ? "stage" : "program"} onValueChange={(v) => (v === "stage" ? k["view.themeDark"] : k["view.themeLight"]).run()}>
-          <MenubarRadioItem value="program">Light</MenubarRadioItem>
-          <MenubarRadioItem value="stage">Dark</MenubarRadioItem>
-        </MenubarRadioGroup>
-      </MenubarSub>
       <Check c={k["view.reducedMotion"]} />
     </>
   );

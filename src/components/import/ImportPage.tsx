@@ -288,7 +288,7 @@ function ScoreCard({
       />
 
       {phase === "empty" && (
-        <Dropzone label="Drop a MusicXML score or browse" onFile={(f) => void upload.submit(f)} onOpen={pick} className="grain flex-1">
+        <Dropzone label="Drop a MusicXML score or browse" onFile={(f) => void upload.submit(f)} onOpen={pick} className="flex-1">
           <Aurora subtle />
           <EmptyHero icon={<Music2 size={16} />} title="Drop your score here" hint=".musicxml, .xml or .mxl" />
         </Dropzone>
@@ -337,7 +337,7 @@ function ScoreFactsView({ name, facts }: { name: string; facts: ScoreFacts }) {
   return (
     <div className="fade-up rounded-[var(--radius-lg)] border border-line bg-paper p-4">
       <div className="mb-3 flex items-center gap-2 text-[13px]">
-        <Music2 size={14} className="shrink-0 text-brass-3" aria-hidden />
+        <Music2 size={14} className="shrink-0 text-accent-3" aria-hidden />
         <span className="truncate font-medium text-ink">{name}</span>
         <Chip tone="ok" className="ml-auto shrink-0">
           Parsed
@@ -397,7 +397,7 @@ function RecordingCard({ upload, phase, name }: { upload: ReturnType<typeof useU
       />
 
       {phase === "empty" && (
-        <Dropzone label="Drop an MP3 recording or browse" onFile={(f) => void upload.submit(f)} onOpen={pick} className="grain flex-1">
+        <Dropzone label="Drop an MP3 recording or browse" onFile={(f) => void upload.submit(f)} onOpen={pick} className="flex-1">
           <Aurora subtle />
           <EmptyHero icon={<AudioLines size={16} />} title="Drop a recording here" hint=".mp3" />
         </Dropzone>
@@ -421,7 +421,7 @@ function RecordingCard({ upload, phase, name }: { upload: ReturnType<typeof useU
       {phase === "done" && (
         <div className="fade-up rounded-[var(--radius-lg)] border border-line bg-paper p-4">
           <div className="flex items-center gap-2 text-[13px]">
-            <AudioLines size={14} className="shrink-0 text-brass-3" aria-hidden />
+            <AudioLines size={14} className="shrink-0 text-accent-3" aria-hidden />
             <span className="truncate font-medium text-ink">{name || "Recording"}</span>
             {durationSec !== null && durationSec > 0 && <span className="tnum shrink-0 text-ink-3">{formatTime(durationSec)}</span>}
             <Chip tone="ok" className="ml-auto shrink-0">
@@ -579,12 +579,12 @@ function CardHeader({ id, title, hint, action }: { id: string; title: string; hi
 function EmptyHero({ icon, title, hint }: { icon: ReactNode; title: string; hint: string }) {
   return (
     <div className="relative z-10 flex min-h-[200px] flex-col items-center justify-center px-6 py-10 text-center">
-      <span className="mb-4 grid h-11 w-11 place-items-center rounded-full bg-paper-2 text-brass shadow-sm" aria-hidden>
+      <span className="mb-4 grid h-11 w-11 place-items-center rounded-full bg-paper-2 text-accent shadow-sm" aria-hidden>
         {icon}
       </span>
       <p className="font-serif text-xl text-ink">{title}</p>
       <p className="mt-1 text-[13px] text-ink-3">
-        or <span className="text-brass underline underline-offset-2">browse</span> · {hint}
+        or <span className="text-accent underline underline-offset-2">browse</span> · {hint}
       </p>
     </div>
   );

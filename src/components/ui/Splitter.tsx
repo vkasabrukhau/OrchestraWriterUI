@@ -126,9 +126,9 @@ export function Splitter({
       <span
         aria-hidden
         className={cx(
-          "pointer-events-none absolute transition-colors group-hover:bg-brass/40 group-focus-visible:bg-brass",
+          "pointer-events-none absolute transition-colors group-hover:bg-accent/40 group-focus-visible:bg-accent",
           vertical ? "inset-y-0 left-[2px] w-[3px]" : "inset-x-0 top-[2px] h-[3px]",
-          active && "bg-brass group-hover:bg-brass",
+          active && "bg-accent group-hover:bg-accent",
         )}
       />
     </div>

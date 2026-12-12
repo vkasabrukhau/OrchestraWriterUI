@@ -13,6 +13,9 @@ import {
   buildEffectLayers,
   computeLabels,
   drawEffects,
+  EFFECTS_BLEND,
+  hexToUnitRgb,
+  labelInk,
   drawGuides,
   effectSprites,
   hasEffects,
@@ -140,7 +143,7 @@ export function Stage({
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
-  // effects overlay (ADR 0039): between the glows and the guides, blended additively
+  // effects overlay (ADR 0039): between the glows and the guides, multiplied on like ink (ADR 0048)
   const effectsRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<WebGLGlowRenderer | null>(null);
   const paletteRef = useRef<StagePalette | null>(null);
@@ -225,6 +228,9 @@ export function Stage({
     }
     rendererRef.current = renderer;
     paletteRef.current = resolveStagePalette();
+    // the glows are ink on the page's own paper (ADR 0048)
+    const paper = hexToUnitRgb(paletteRef.current.paper);
+    if (paper) renderer.setPaper(paper);
     let resizeFailed = false;
     const fit = () => {
       const r = wrap.getBoundingClientRect();
@@ -249,16 +255,12 @@ export function Stage({
       const odpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
       overlay.width = Math.max(1, Math.round(r.width * odpr));
       overlay.height = Math.max(1, Math.round(r.height * odpr));
-      // the guides read the stage tokens; re-read them when ThemeSync switches Direction A/B
-      paletteRef.current = resolveStagePalette();
       setSize({ w: r.width, h: r.height });
     };
     fitRef.current = fit;
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(wrap);
-    const themeObserver = new MutationObserver(fit);
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     // moving to a screen with another pixel ratio changes no element size
     let dprQuery: MediaQueryList | null = null;
     const watchDpr = () => {
@@ -276,7 +278,6 @@ export function Stage({
       document.removeEventListener("fullscreenchange", fit);
       dprQuery?.removeEventListener("change", onDpr);
       ro.disconnect();
-      themeObserver.disconnect();
       renderer.destroy();
       rendererRef.current = null;
       fitRef.current = null;
@@ -546,7 +547,7 @@ export function Stage({
       {draw && (
         <>
           <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%" }} aria-hidden />
-          <canvas ref={effectsRef} className="pointer-events-none absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%", mixBlendMode: "plus-lighter" }} aria-hidden />
+          <canvas ref={effectsRef} className="pointer-events-none absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%", mixBlendMode: EFFECTS_BLEND }} aria-hidden />
           <canvas ref={overlayRef} className="pointer-events-none absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%" }} aria-hidden />
         </>
       )}
@@ -565,7 +566,7 @@ export function Stage({
               key={l.key}
               points={l.line.map((p) => `${p[0]},${p[1]}`).join(" ")}
               fill="none"
-              stroke={l.color}
+              stroke={labelInk(l.color)}
               strokeOpacity={0.25 + l.level * 0.5}
               strokeWidth="1"
             />
@@ -590,10 +591,10 @@ export function Stage({
           const glyph = !showDynamics ? null : l.compact ? (
             // a fixed slot after the name, so the name doesn't move as the dynamic changes
             <span aria-hidden={!l.dynamic} className="inline-block shrink-0 text-left" style={{ width: LABEL_METRICS.compactDynSlot, marginLeft: LABEL_METRICS.compactDynGap }}>
-              {l.dynamic && <Dyn value={l.dynamic} size="sm" style={{ color: l.color }} />}
+              {l.dynamic && <Dyn value={l.dynamic} size="sm" style={{ color: labelInk(l.color) }} />}
             </span>
           ) : l.dynamic ? (
-            <Dyn value={l.dynamic} size="md" className="mt-1" style={{ color: l.color }} />
+            <Dyn value={l.dynamic} size="md" className="mt-1" style={{ color: labelInk(l.color) }} />
           ) : (
             // nothing in the group is playing: no glyph, same block height so the name doesn't jump
             <span aria-hidden className="mt-1 h-[19px]" />
@@ -643,7 +644,7 @@ export function Stage({
         >
           {showLegend && <LadderDots />}
           {notes.length > 0 && (
-            <ul aria-label="What color and brightness show here" className="mt-2 max-w-[22rem] space-y-0.5 rounded-[10px] border border-white/10 bg-black/45 px-2.5 py-1.5 text-[11.5px] leading-snug text-stage-text backdrop-blur-sm">
+            <ul aria-label="What color and brightness show here" className="stage-glass mt-2 max-w-[22rem] space-y-0.5 rounded-[10px] px-2.5 py-1.5 text-[11.5px] leading-snug">
               {notes.map((n) => (
                 <li key={n}>{n}</li>
               ))}
@@ -657,7 +658,7 @@ export function Stage({
         <div className="absolute inset-0 z-10 grid place-items-center p-4" onPointerDown={(e) => e.stopPropagation()}>
           <div role="status" className="stage-glass flex flex-col items-center gap-2.5 rounded-[var(--radius)] px-5 py-4 text-center">
             <p className="text-[13px] text-stage-text">All parts are hidden</p>
-            <Button variant="brass" size="sm" onClick={onShowAll}>
+            <Button variant="primary" size="sm" onClick={onShowAll}>
               Show all
             </Button>
           </div>

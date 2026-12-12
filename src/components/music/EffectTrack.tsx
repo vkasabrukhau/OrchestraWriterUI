@@ -195,7 +195,7 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
       tabIndex={0}
       role="listbox"
       aria-label="Effect clips. Drag on empty space to add a clip of the effect used last, or press E to choose an effect; select a clip and press Delete to remove it or Command-D to duplicate it."
-      className={cx("relative shrink-0 cursor-crosshair touch-none bg-paper-2 outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brass", mode !== "clips" && "opacity-60")}
+      className={cx("relative shrink-0 cursor-crosshair touch-none bg-paper-2 outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent", mode !== "clips" && "opacity-60")}
       style={{ width, height: layout.height }}
       onPointerDown={onTrackDown}
       onPointerMove={onMove}
@@ -226,7 +226,7 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
             onPointerDown={(e) => onClipDown(e, c)}
             className={cx(
               "absolute flex cursor-grab items-center overflow-hidden rounded-[4px] border bg-stage text-[10.5px] font-semibold text-stage-text active:cursor-grabbing",
-              sel ? "border-brass ring-1 ring-brass" : "border-stage-line",
+              sel ? "border-accent ring-1 ring-accent" : "border-stage-line",
               (!c.enabled || typeHidden) && "opacity-45",
             )}
             style={{
@@ -258,7 +258,7 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
       })}
       {preview && (
         <div
-          className="pointer-events-none absolute rounded-[4px] border border-dashed border-brass bg-brass-soft/60"
+          className="pointer-events-none absolute rounded-[4px] border border-dashed border-accent bg-accent-soft/60"
           style={{ left: preview.start * pxPerSec, top: PAD, width: Math.max(2, (preview.end - preview.start) * pxPerSec), height: layout.height - PAD * 2, zIndex: 999 }}
           aria-hidden
         />

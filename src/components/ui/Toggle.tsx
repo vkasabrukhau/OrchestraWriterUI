@@ -30,7 +30,7 @@ export function Toggle({
   disabled?: boolean;
   size?: "sm" | "md";
   className?: string;
-  /** render on the dark stage */
+  /** render over the stage */
   onStage?: boolean;
   /** accessible name when there is no visible `label` */
   ariaLabel?: string;
@@ -51,14 +51,15 @@ export function Toggle({
       aria-labelledby={label ? labelId : undefined}
       aria-describedby={label && description ? descriptionId : undefined}
       className={cx(
-        "focus-round relative inline-flex shrink-0 items-center rounded-full transition-colors duration-200 before:absolute before:inset-x-0 disabled:cursor-not-allowed disabled:opacity-40",
+        "group/switch focus-round relative inline-flex shrink-0 items-center rounded-full transition-colors duration-200 before:absolute before:inset-x-0 disabled:cursor-not-allowed disabled:opacity-40",
         s.track,
-        checked ? "brass-gradient" : onStage ? "bg-white/15" : "bg-paper-4",
+        checked ? "bg-accent" : onStage ? "bg-ink/15" : "bg-paper-4",
       )}
     >
       <Switch.Thumb
         className={cx(
-          "absolute left-0.75 rounded-full bg-white shadow-sm transition-transform duration-200 ease-spring",
+          // the thumb springs across and squashes a little while the switch is held
+          "absolute left-0.75 rounded-full bg-white shadow-[0_1px_2px_rgba(22,23,26,0.25)] transition-[translate,scale] duration-300 ease-spring group-active/switch:scale-x-[1.15]",
           s.thumb,
           checked && s.travel,
         )}

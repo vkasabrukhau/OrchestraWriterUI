@@ -72,8 +72,6 @@ export type CommandId =
   | "view.legend"
   | "view.lock"
   | "view.fullscreen"
-  | "view.themeLight"
-  | "view.themeDark"
   | "view.reducedMotion"
   | "play.toggle"
   | "play.start"
@@ -119,7 +117,6 @@ export interface CommandContext {
   showSeating: boolean;
   showLegend: boolean;
   locked: boolean;
-  theme: "program" | "stage";
   reducedMotion: boolean;
   playing: boolean;
   loop: boolean;
@@ -144,7 +141,6 @@ export interface CommandContext {
     setShowLegend: (v: boolean) => void;
     setLocked: (v: boolean) => void;
     fullscreen: () => void;
-    setTheme: (t: "program" | "stage") => void;
     setReducedMotion: (v: boolean) => void;
     togglePlay: () => void;
     seek: (t: number) => void;
@@ -219,8 +215,6 @@ export function buildCommands(c: CommandContext): Commands {
     cmd("view.legend", "Dynamics legend", () => a.setShowLegend(!c.showLegend), { checked: c.showLegend }),
     cmd("view.lock", "Lock layout", () => a.setLocked(!c.locked), { checked: c.locked, shortcut: { key: "l" } }),
     cmd("view.fullscreen", "Full screen stage", a.fullscreen, { shortcut: { key: "f" } }),
-    cmd("view.themeLight", "Light", () => a.setTheme("program"), { checked: c.theme === "program" }),
-    cmd("view.themeDark", "Dark", () => a.setTheme("stage"), { checked: c.theme === "stage" }),
     cmd("view.reducedMotion", "Reduced motion", () => a.setReducedMotion(!c.reducedMotion), { checked: c.reducedMotion, enabled: c.ready }),
 
     cmd("play.toggle", c.playing ? "Pause" : "Play", a.togglePlay, { shortcut: { key: " " }, shortcutElsewhere: true }),

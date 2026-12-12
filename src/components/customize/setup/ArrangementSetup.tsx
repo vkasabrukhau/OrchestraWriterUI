@@ -121,7 +121,7 @@ export function ArrangementSetup({
               )}
             >
               {p.name}
-              {p.id === suggested && <span className={cx("ml-1.5 text-[11.5px] font-normal", active === p.id ? "text-paper/75" : "text-brass-3")}>Suggested</span>}
+              {p.id === suggested && <span className={cx("ml-1.5 text-[11.5px] font-normal", active === p.id ? "text-paper/75" : "text-accent-3")}>Suggested</span>}
             </button>
           ))}
         </div>

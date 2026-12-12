@@ -91,7 +91,7 @@ export function ConfidenceStrip({
             style={{ left: `${((selected - 1) / n) * 100}%`, width: `${Math.max(0.4, 100 / n)}%` }}
           />
         )}
-        {n > 0 && <div className="pointer-events-none absolute top-0 bottom-0 w-px bg-brass-2 shadow-[0_0_6px_var(--brass-glow)]" style={{ left: `${((current - 0.5) / n) * 100}%` }} />}
+        {n > 0 && <div className="pointer-events-none absolute top-0 bottom-0 w-px bg-accent-2 shadow-[0_0_6px_var(--accent-glow)]" style={{ left: `${((current - 0.5) / n) * 100}%` }} />}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-3" aria-label="Confidence legend">
         {CONFIDENCE_BANDS.map((b) => (

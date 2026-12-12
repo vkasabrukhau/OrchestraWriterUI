@@ -68,7 +68,7 @@ export function MarkersSection({ infoMap }: { infoMap: InfoMap }) {
       {list.length === 0 ? (
         <p className="text-[12px] leading-relaxed text-ink-3">
           No markers yet. Right-click a note in the score, or drag a note&apos;s handle in the roll to where you hear it. Markers apply when you recompute.{" "}
-          <button type="button" className="text-brass-3 hover:underline" onClick={() => useMarkerGuide.getState().openReference()}>
+          <button type="button" className="text-accent-3 hover:underline" onClick={() => useMarkerGuide.getState().openReference()}>
             How to place markers
           </button>
         </p>
@@ -78,7 +78,7 @@ export function MarkersSection({ infoMap }: { infoMap: InfoMap }) {
             const m = d.marker;
             const isOpen = openId === m.id && d.state !== "deleted";
             return (
-              <li key={`${m.id}:${d.state}`} className={cx("flex items-center gap-1.5 rounded px-1.5 py-1 text-[12px]", isOpen && "bg-brass-soft", d.state === "deleted" && "text-ink-3")}>
+              <li key={`${m.id}:${d.state}`} className={cx("flex items-center gap-1.5 rounded px-1.5 py-1 text-[12px]", isOpen && "bg-accent-soft", d.state === "deleted" && "text-ink-3")}>
                 <MarkerIcon id={m.id} state={d.state} name={markerAccessibleName(infoMap, m, d.state)} onPress={(el) => useSyncUi.getState().openPopover(m.id, el)} />
                 <button
                   type="button"
@@ -92,7 +92,7 @@ export function MarkersSection({ infoMap }: { infoMap: InfoMap }) {
                 >
                   {markerTitle(infoMap, m)} <span className="tnum text-ink-3">· {formatTime(m.startSec, true)}</span>
                 </button>
-                {d.state === "pending" && <span className="rounded bg-paper-3 px-1 text-[10px] text-brass-3">pending</span>}
+                {d.state === "pending" && <span className="rounded bg-paper-3 px-1 text-[10px] text-accent-3">pending</span>}
                 {d.state === "deleted" && <span className="text-[10px]">Deleted: recompute to apply</span>}
                 {d.unhonoured && <span className="rounded bg-paper-3 px-1 text-[10px] text-danger">not kept exactly</span>}
                 {d.state === "deleted" ? (

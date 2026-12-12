@@ -61,7 +61,7 @@ export function TrailHeadHandles({ infoMap, display }: { infoMap: InfoMap; displ
           data-trail-head={h.partId}
           aria-label={`${names.get(h.partId) ?? h.partId} trail head. Drag, or use the arrow keys, to move it.`}
           title={`${names.get(h.partId) ?? h.partId}: drag to place the trail`}
-          className="pointer-events-auto absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 cursor-move touch-none rounded-full border-2 border-white/90 shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+          className="pointer-events-auto absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 cursor-move touch-none rounded-full border-2 border-white/90 shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           style={{ left: `${h.head.x * 100}%`, top: `${h.head.y * 100}%`, background: h.color }}
           onPointerDown={(e) => {
             // keep the stage from selecting or dragging the glow underneath

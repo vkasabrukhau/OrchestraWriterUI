@@ -20,7 +20,6 @@ function ctx(over: Partial<CommandContext> = {}): CommandContext {
     showSeating: true,
     showLegend: true,
     locked: false,
-    theme: "program",
     reducedMotion: false,
     playing: false,
     loop: false,
@@ -84,13 +83,12 @@ describe("buildCommands", () => {
   });
 
   it("reports checked state for toggles and radios", () => {
-    const c = buildCommands(ctx({ labelMode: "parts", rate: 0.75, theme: "stage" }));
+    const c = buildCommands(ctx({ labelMode: "parts", rate: 0.75 }));
     expect(c["view.timeline"].checked).toBe(false);
     expect(c["view.editorPanel"].checked).toBe(true);
     expect(c["view.labelParts"].checked).toBe(true);
     expect(c["view.labelSections"].checked).toBe(false);
     expect(c["play.rate075"].checked).toBe(true);
-    expect(c["view.themeDark"].checked).toBe(true);
   });
 
   it("runs the matching action", () => {

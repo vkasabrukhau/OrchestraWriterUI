@@ -55,7 +55,6 @@ function Harness({ extra = {} }: { extra?: Partial<CommandContext> }) {
     showSeating: true,
     showLegend: true,
     locked: false,
-    theme: "program",
     reducedMotion: false,
     playing: false,
     loop: false,

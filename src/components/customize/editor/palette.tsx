@@ -66,7 +66,7 @@ export function SwatchRow({ colors, value, onPick, name }: { colors: string[]; v
             aria-label={c.toUpperCase()}
             aria-pressed={on}
             title={c.toUpperCase()}
-            className={cx("h-6 w-6 rounded-[3px] ring-1 ring-black/10 shadow-sm hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass", on && "outline-2 outline-offset-1 outline-ink")}
+            className={cx("h-6 w-6 rounded-[3px] ring-1 ring-black/10 shadow-sm hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent", on && "outline-2 outline-offset-1 outline-ink")}
             style={{ background: c }}
           />
         );

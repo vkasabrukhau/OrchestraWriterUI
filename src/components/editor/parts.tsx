@@ -23,7 +23,7 @@ export const ToolButton = forwardRef<
         className={cx(
           "inline-grid shrink-0 place-items-center rounded-[var(--radius-sm)] text-ink-2 transition-colors hover:bg-paper-3 hover:text-ink disabled:pointer-events-none disabled:text-ink-4",
           size === "sm" ? "h-6 w-6" : "h-6.5 w-6.5",
-          pressed && "bg-brass-soft text-brass-3 hover:bg-brass-soft hover:text-brass-3",
+          pressed && "bg-accent-soft text-accent-3 hover:bg-accent-soft hover:text-accent-3",
           className,
         )}
         {...rest}
@@ -68,7 +68,7 @@ export function FieldBox({ children, className }: { children: ReactNode; classNa
   return (
     <div
       className={cx(
-        "flex h-7.5 items-center gap-2 rounded-[var(--radius-sm)] border border-line bg-paper-3 px-2.5 text-[12px] text-ink focus-within:border-brass focus-within:bg-paper-2",
+        "flex h-7.5 items-center gap-2 rounded-[var(--radius-sm)] border border-line bg-paper-3 px-2.5 text-[12px] text-ink focus-within:border-accent focus-within:bg-paper-2",
         className,
       )}
     >

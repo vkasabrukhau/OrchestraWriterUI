@@ -100,7 +100,7 @@ export function SyncSection({ infoMap, job, lastResult, startError }: { infoMap:
           <input id="sync-from" className="h-7 w-16 rounded border border-line bg-paper px-1.5 tnum" placeholder="1" value={syncFrom} onChange={(e) => setUi({ syncFrom: e.target.value })} aria-label="Re-sync from bar" />
           <span aria-hidden>–</span>
           <input className="h-7 w-16 rounded border border-line bg-paper px-1.5 tnum" placeholder={String(count)} value={syncTo} onChange={(e) => setUi({ syncTo: e.target.value })} aria-label="Re-sync to bar" />
-          <button type="button" className="text-[11px] text-brass-3 hover:underline" onClick={() => setUi({ syncFrom: "", syncTo: "" })}>
+          <button type="button" className="text-[11px] text-accent-3 hover:underline" onClick={() => setUi({ syncFrom: "", syncTo: "" })}>
             Whole piece
           </button>
         </div>

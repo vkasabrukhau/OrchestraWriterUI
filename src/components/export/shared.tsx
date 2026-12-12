@@ -126,7 +126,7 @@ export function ResultRow({
   return (
     <div className="fade-up rounded-[var(--radius-lg)] border border-line bg-paper p-4" data-testid="export-result">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brass-soft text-brass-3" aria-hidden>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-3" aria-hidden>
           {icon}
         </span>
         <div className="min-w-0 flex-1">

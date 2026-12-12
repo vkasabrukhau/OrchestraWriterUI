@@ -45,7 +45,7 @@ export function LinkButton({ children, onClick, disabled, className }: { childre
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={cx("text-[12px] font-medium text-brass-3 hover:underline disabled:cursor-default disabled:text-ink-4 disabled:no-underline", className)}
+      className={cx("text-[12px] font-medium text-accent-3 hover:underline disabled:cursor-default disabled:text-ink-4 disabled:no-underline", className)}
     >
       {children}
     </button>
@@ -149,16 +149,16 @@ function HueEnds({ idPrefix, hue, onChange }: { idPrefix: string; hue: HueRow; o
       </Row>
       <p className="pl-22 text-[11.5px] leading-snug text-ink-2">The ends set the color; each part keeps its own shade, and brightness still shows the dynamic.</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-22 text-[11.5px]">
-        <button type="button" onClick={() => onChange(hueFromEnds(hue, high, low))} className="flex items-center gap-1 text-brass-3 hover:underline">
+        <button type="button" onClick={() => onChange(hueFromEnds(hue, high, low))} className="flex items-center gap-1 text-accent-3 hover:underline">
           <ArrowLeftRight size={11} aria-hidden />
           Swap ends
         </button>
         <label className="flex items-center gap-1.5 text-ink-2">
-          <input type="checkbox" checked={Boolean(hue.long)} onChange={(e) => onChange(hueFromEnds(hue, low, high, e.target.checked))} className="h-3.5 w-3.5 accent-brass" />
+          <input type="checkbox" checked={Boolean(hue.long)} onChange={(e) => onChange(hueFromEnds(hue, low, high, e.target.checked))} className="h-3.5 w-3.5 accent-ink" />
           Long way round
         </label>
         {ends && (
-          <button type="button" onClick={() => onChange({ base: hue.base, by: hue.by, spread: Math.min(180, Math.round(hue.spread / 5) * 5) })} className="text-brass-3 hover:underline">
+          <button type="button" onClick={() => onChange({ base: hue.base, by: hue.by, spread: Math.min(180, Math.round(hue.spread / 5) * 5) })} className="text-accent-3 hover:underline">
             Use ± spread
           </button>
         )}
@@ -205,7 +205,7 @@ export function RuleRows({
   const toggleRow = <K extends keyof ColorRule>(key: K) =>
     optional ? (
       <label className="flex items-center gap-1.5 text-[11.5px] text-ink-2">
-        <input type="checkbox" checked={rule[key] !== undefined} onChange={(e) => set(key, e.target.checked ? fallback[key] : undefined)} className="h-3.5 w-3.5 accent-brass" />
+        <input type="checkbox" checked={rule[key] !== undefined} onChange={(e) => set(key, e.target.checked ? fallback[key] : undefined)} className="h-3.5 w-3.5 accent-ink" />
         Change
       </label>
     ) : null;
@@ -429,12 +429,12 @@ export function PartChecklist({ infoMap, display, selected, onChange }: { infoMa
           return (
             <div key={g.section}>
               <label className="flex h-6 items-center gap-1.5 text-[12px] font-semibold text-ink-2">
-                <input type="checkbox" checked={all} onChange={(e) => setMany(g.parts.map((p) => p.id), e.target.checked)} className="h-3.5 w-3.5 accent-brass" />
+                <input type="checkbox" checked={all} onChange={(e) => setMany(g.parts.map((p) => p.id), e.target.checked)} className="h-3.5 w-3.5 accent-ink" />
                 {g.section}
               </label>
               {g.parts.map((p) => (
                 <label key={p.id} className="flex h-6 items-center gap-1.5 pl-4 text-[12px] text-ink">
-                  <input type="checkbox" checked={set.has(p.id)} onChange={(e) => setMany([p.id], e.target.checked)} className="h-3.5 w-3.5 accent-brass" />
+                  <input type="checkbox" checked={set.has(p.id)} onChange={(e) => setMany([p.id], e.target.checked)} className="h-3.5 w-3.5 accent-ink" />
                   <span className="truncate">{p.name}</span>
                 </label>
               ))}
@@ -456,7 +456,7 @@ export function PullControls({ pull, onChange, pick }: { pull: Pull | null; onCh
   return (
     <div className="space-y-1.5">
       <label className="flex min-h-7 items-center gap-2 text-[12px] text-ink">
-        <input type="checkbox" checked={pull !== null} onChange={(e) => onChange(e.target.checked ? { x: 0.5, y: 0.45, strength: 0.5 } : null)} className="h-3.5 w-3.5 accent-brass" />
+        <input type="checkbox" checked={pull !== null} onChange={(e) => onChange(e.target.checked ? { x: 0.5, y: 0.45, strength: 0.5 } : null)} className="h-3.5 w-3.5 accent-ink" />
         Pull toward a point
       </label>
       {pull && (
@@ -468,7 +468,7 @@ export function PullControls({ pull, onChange, pick }: { pull: Pull | null; onCh
               aria-pressed={isPicking}
               className={cx(
                 "flex h-7 items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 text-[12px]",
-                isPicking ? "border-brass bg-brass-soft text-ink" : "border-line-strong text-ink hover:bg-paper-3",
+                isPicking ? "border-accent bg-accent-soft text-ink" : "border-line-strong text-ink hover:bg-paper-3",
               )}
             >
               <Crosshair size={12} aria-hidden />

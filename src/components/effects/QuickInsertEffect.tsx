@@ -70,7 +70,7 @@ export function QuickInsertEffect({ infoMap }: { infoMap: InfoMap }) {
           type="button"
           aria-label="Insert effect"
           title={`Insert effect (${formatShortcut({ key: "e" })})`}
-          className="ml-auto grid h-5.5 w-5.5 place-items-center rounded-[var(--radius-sm)] text-ink-3 hover:bg-paper-3 hover:text-ink data-[state=open]:bg-brass-soft data-[state=open]:text-brass-3"
+          className="ml-auto grid h-5.5 w-5.5 place-items-center rounded-[var(--radius-sm)] text-ink-3 hover:bg-paper-3 hover:text-ink data-[state=open]:bg-accent-soft data-[state=open]:text-accent-3"
         >
           <Plus size={13} aria-hidden />
         </button>

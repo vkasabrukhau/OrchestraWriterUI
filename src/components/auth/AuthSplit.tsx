@@ -24,7 +24,7 @@ export function AuthSplit({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="relative grid min-h-screen flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] overflow-hidden grain">
+    <div className="relative grid min-h-screen flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] overflow-hidden">
       <Aurora subtle />
       <div className="relative z-10 flex flex-col px-6 py-6 md:px-12 lg:px-16">
         <Logo href="/sign-in" />

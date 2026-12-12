@@ -125,7 +125,7 @@ export function GroupContext({ infoMap, display, group }: { infoMap: InfoMap; di
               </span>
             ))}
             {members.length > 8 && (
-              <button type="button" onClick={() => setShowAll((v) => !v)} className="h-6 rounded-full px-2 text-[11.5px] text-brass-3 hover:underline">
+              <button type="button" onClick={() => setShowAll((v) => !v)} className="h-6 rounded-full px-2 text-[11.5px] text-accent-3 hover:underline">
                 {showAll ? "Fewer" : `+${members.length - 8}`}
               </button>
             )}

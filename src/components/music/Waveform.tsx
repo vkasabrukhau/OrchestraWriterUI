@@ -112,7 +112,7 @@ export function Waveform({
         <g fill={onStage ? "var(--stage-text)" : "var(--ink)"} fillOpacity={onStage ? 0.22 : 0.16}>
           {bars}
         </g>
-        <g fill="var(--brass)" clipPath={`url(#${id}-played)`}>
+        <g fill="var(--accent)" clipPath={`url(#${id}-played)`}>
           {bars}
         </g>
         {markers?.map((m, i) => (
@@ -120,7 +120,7 @@ export function Waveform({
         ))}
       </svg>
       <div
-        className="pointer-events-none absolute top-0 bottom-0 w-px bg-brass-2 shadow-[0_0_6px_var(--brass-glow)]"
+        className="pointer-events-none absolute top-0 bottom-0 w-px bg-accent-2 shadow-[0_0_6px_var(--accent-glow)]"
         style={{ left: `${progress * 100}%` }}
       />
     </div>

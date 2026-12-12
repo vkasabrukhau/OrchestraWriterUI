@@ -1,8 +1,9 @@
 import type { InfoMap } from "@/shared/info-map";
+import { hexToUnitRgb } from "./guides";
 import type { DisplaySettings } from "@/shared/project-file";
 import { BRAVURA_DYNAMICS, DYNAMICS, louder, type Dynamic } from "@/shared/dynamics";
 import { SECTION_ORDER, type Section } from "@/shared/sections";
-import { mix } from "@/lib/utils/color";
+import { rgbToHex } from "@/lib/utils/color";
 import type { MotifKeyItem } from "./motif-rings";
 import type { MotifParticlePreset } from "@/shared/motif-effects";
 import { MIXED_COLOR, membersColor, partColor } from "./scene";
@@ -319,7 +320,7 @@ export interface LabelStyle {
   textStrong: string;
   /** conductor caption color (--stage-text-3) */
   textMuted: string;
-  /** legend ladder accent (--brass-2) */
+  /** legend ladder ink (--stage-text) */
   accent: string;
 }
 
@@ -331,13 +332,13 @@ export const FALLBACK_LABEL_STYLE: LabelStyle = {
   sans: "Inter, ui-sans-serif, system-ui, sans-serif",
   serif: "Lora, 'Iowan Old Style', Georgia, serif",
   bravura: false,
-  text: "rgba(236, 230, 218, 0.62)",
-  textStrong: "#ece6da",
-  textMuted: "rgba(236, 230, 218, 0.38)",
-  accent: "#d7ae55",
+  text: "rgba(22, 23, 26, 0.66)",
+  textStrong: "#16171a",
+  textMuted: "rgba(22, 23, 26, 0.42)",
+  accent: "#16171a",
 };
 
-/** Read the stage tokens (--stage-text*, --brass-2, --font-inter, --font-lora) and whether Bravura Text is loaded. */
+/** Read the stage tokens (--stage-text*, --font-inter, --font-lora) and whether Bravura Text is loaded. */
 export function resolveLabelStyle(root?: Element): LabelStyle {
   if (typeof document === "undefined" || typeof getComputedStyle === "undefined") return FALLBACK_LABEL_STYLE;
   const el = root ?? document.documentElement;
@@ -352,7 +353,7 @@ export function resolveLabelStyle(root?: Element): LabelStyle {
     text: v("--stage-text-2") || FALLBACK_LABEL_STYLE.text,
     textStrong: v("--stage-text") || FALLBACK_LABEL_STYLE.textStrong,
     textMuted: v("--stage-text-3") || FALLBACK_LABEL_STYLE.textMuted,
-    accent: v("--brass-2") || FALLBACK_LABEL_STYLE.accent,
+    accent: v("--stage-text") || FALLBACK_LABEL_STYLE.accent,
   };
 }
 
@@ -411,7 +412,7 @@ export function drawLabels(ctx: LabelCtx, layout: PlacedLabel[], options: DrawLa
   for (const l of layout) {
     if (l.line.length < 2) continue;
     ctx.globalAlpha = clamp01(0.25 + l.level * 0.5);
-    ctx.strokeStyle = l.color;
+    ctx.strokeStyle = labelInk(l.color);
     ctx.beginPath();
     ctx.moveTo(l.line[0][0], l.line[0][1]);
     for (let i = 1; i < l.line.length; i++) ctx.lineTo(l.line[i][0], l.line[i][1]);
@@ -444,7 +445,7 @@ export function drawLabels(ctx: LabelCtx, layout: PlacedLabel[], options: DrawLa
         glyphX = l.lx + measureTracked(ctx, name, tracking) + m.compactDynGap;
       }
       if (!l.dynamic) continue;
-      ctx.fillStyle = l.color;
+      ctx.fillStyle = labelInk(l.color);
       ctx.textAlign = "left";
       // the glyph's baseline on the name's baseline (10 px caps, centered on ly)
       ctx.textBaseline = "alphabetic";
@@ -459,7 +460,7 @@ export function drawLabels(ctx: LabelCtx, layout: PlacedLabel[], options: DrawLa
     drawName(l.lx, top);
     // a silent group keeps its name (dimmed by level) and draws no glyph
     if (!l.dynamic) continue;
-    ctx.fillStyle = l.color;
+    ctx.fillStyle = labelInk(l.color);
     const dynTop = top + m.textSize + m.dynGap;
     setDynFont(ctx, style, m.dynSize);
     ctx.fillText(dynGlyph(style, l.dynamic), l.lx, dynTop);
@@ -564,10 +565,10 @@ export const LEGEND_METRICS = {
 } as const;
 
 /** .stage-glass in globals.css has no token yet; these mirror it. */
-const GLASS_FILL = "rgba(10, 13, 17, 0.55)";
-const GLASS_LINE = "rgba(255, 255, 255, 0.08)";
-/** LadderDots mixes the accent with this dark brass: color-mix(in srgb, var(--brass-2) 30–100 %, #3a3221). */
-const LADDER_DARK = "#3a3221";
+const GLASS_FILL = "rgba(255, 255, 255, 0.78)";
+const GLASS_LINE = "rgba(22, 23, 26, 0.08)";
+/** The ladder's dots, pp → fff: the stage ink from a faint wash to full depth (LadderDots uses the same two numbers). */
+export const LADDER_ALPHA = { from: 0.1, to: 0.92 } as const;
 const LEGEND_CAPTION = "SOFTEST TO LOUDEST";
 
 export interface DrawLegendOptions {
@@ -605,8 +606,8 @@ export function legendBounds(ctx: LegendCtx, options: DrawLegendOptions): Legend
 }
 
 /**
- * The pp → fff brightness ladder in the top-left corner (seven dots, dim to
- * bright, the dynamic below each, "Softest to loudest"), plus a section
+ * The pp → fff ladder in the top-left corner (seven dots, a faint wash to
+ * full depth, the dynamic below each, "Softest to loudest"), plus a section
  * color key under it when `sectionsPresent` is non-empty. Matches the
  * on-stage LadderDots so exported video carries a visible legend.
  */
@@ -628,17 +629,8 @@ export function drawLegend(ctx: LegendCtx, options: DrawLegendOptions): LegendBo
     const t = i / (DYNAMICS.length - 1);
     const colW = lay.colWidths[i];
     const x = cx + colW / 2;
-    // soft glow (box-shadow 0 0 4–16px in LadderDots)
-    const reach = m.dot / 2 + 4 + t * 12;
-    const glow = ctx.createRadialGradient(x, dotY, 0, x, dotY, reach);
-    glow.addColorStop(0, withAlpha(style.accent, 0.1 + t * 0.6));
-    glow.addColorStop(m.dot / 2 / reach, withAlpha(style.accent, (0.1 + t * 0.6) * 0.6));
-    glow.addColorStop(1, withAlpha(style.accent, 0));
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(x, dotY, reach, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = isHex(style.accent) ? mix(LADDER_DARK, style.accent, 0.3 + t * 0.7) : style.accent;
+    // ink, a faint wash to full depth (as in LadderDots)
+    ctx.fillStyle = withAlpha(style.accent, LADDER_ALPHA.from + t * (LADDER_ALPHA.to - LADDER_ALPHA.from));
     ctx.beginPath();
     ctx.arc(x, dotY, m.dot / 2, 0, Math.PI * 2);
     ctx.fill();
@@ -891,11 +883,35 @@ function dynGlyph(style: LabelStyle, d: Dynamic) {
   return style.bravura ? BRAVURA_DYNAMICS[d] : d;
 }
 
+/** Relative luminance a label's ink may have at most: about 4.2:1 against the stage's paper. */
+const LABEL_INK_LUMINANCE = 0.19;
+
+/**
+ * A part's color as ink for text and hairlines on the paper stage: the same
+ * hue, darkened until it reads against the paper. A glow may be pale (gold,
+ * a tint); its name, dynamic and leader line must still be legible. Colors
+ * that are dark enough, and anything that is not a hex color, pass through.
+ */
+export function labelInk(color: string): string {
+  const rgb = hexToUnitRgb(color);
+  if (!rgb) return color;
+  const lin = rgb.map((c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
+  const luminance = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  if (luminance <= LABEL_INK_LUMINANCE) return color;
+  // scale the linear channels together: hue and saturation hold
+  const f = LABEL_INK_LUMINANCE / luminance;
+  const [r, g, b] = lin.map((c) => {
+    const l = c * f;
+    return (l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055) * 255;
+  });
+  return rgbToHex(r, g, b);
+}
+
 function isHex(c: string) {
   return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c.trim());
 }
 
-/** Accent at a given alpha; non-hex tokens fall back to the default brass. */
+/** The ladder ink at a given alpha; non-hex tokens fall back to the default ink. */
 function withAlpha(c: string, a: number) {
   const hex = isHex(c) ? c.trim() : FALLBACK_LABEL_STYLE.accent;
   const full = hex.length === 4 ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}` : hex;

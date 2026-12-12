@@ -105,7 +105,7 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
           {selecting ? `${checked.length} ticked` : hidden === 0 ? `All ${total} parts shown` : `${hidden} of ${total} hidden`}
         </span>
         {!selecting && hidden > 0 && (
-          <button type="button" onClick={showAll} className="font-medium text-brass-3 hover:underline">
+          <button type="button" onClick={showAll} className="font-medium text-accent-3 hover:underline">
             Show all
           </button>
         )}
@@ -116,7 +116,7 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
             setNaming(null);
           }}
           aria-pressed={selecting}
-          className="font-medium text-brass-3 hover:underline"
+          className="font-medium text-accent-3 hover:underline"
         >
           {selecting ? "Done" : "Select"}
         </button>
@@ -180,7 +180,7 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
                   aria-label={`Tick all ${g.section}`}
                   checked={g.parts.every((p) => checked.includes(p.id))}
                   onChange={(e) => tickMany(g.parts.map((p) => p.id), e.target.checked)}
-                  className="mr-1.5 h-3.5 w-3.5 accent-brass"
+                  className="mr-1.5 h-3.5 w-3.5 accent-ink"
                 />
               ) : (
                 <EyeButton visible={g.shown > 0} label={`${g.shown > 0 ? "Hide" : "Show"} all ${g.section}`} onClick={() => setSectionVisible(g.section, g.shown === 0)} />
@@ -197,7 +197,7 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
                         aria-label={`Tick ${p.name}`}
                         checked={checked.includes(p.id)}
                         onChange={(e) => tick(p.id, e.target.checked)}
-                        className="ml-1.5 h-3.5 w-3.5 shrink-0 accent-brass"
+                        className="ml-1.5 h-3.5 w-3.5 shrink-0 accent-ink"
                       />
                     )}
                     <button

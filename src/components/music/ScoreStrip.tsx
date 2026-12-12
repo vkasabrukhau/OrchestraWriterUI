@@ -148,7 +148,7 @@ export function ScoreStrip({
                     key={m}
                     type="button"
                     onClick={() => onSeekMeasure(m)}
-                    className={cx("relative h-10 border-l border-line transition-colors hover:bg-paper-3", active && "bg-brass-soft")}
+                    className={cx("relative h-10 border-l border-line transition-colors hover:bg-paper-3", active && "bg-accent-soft")}
                     aria-label={`${inst.name}, bar ${barNumber(infoMap, m)}`}
                   >
                     {/* staff lines */}
