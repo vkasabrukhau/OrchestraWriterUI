@@ -29,6 +29,8 @@ import {
   type StageLabel,
   type StagePalette,
 } from "@/lib/visualizer";
+import { resolveLabelStyle, type LabelStyle } from "@/lib/visualizer/labels";
+import { drawTransformLabels, transformLabelsAt } from "@/lib/visualizer/transform-labels";
 import {
   composeFrame,
   displayLayer,
@@ -135,6 +137,7 @@ export function Stage({
   const effectsRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<WebGLGlowRenderer | null>(null);
   const paletteRef = useRef<StagePalette | null>(null);
+  const labelStyleRef = useRef<LabelStyle | null>(null);
   const displayRef = useRef(display);
   const [motifKey, setMotifKey] = useState<MotifKeyItem[]>([]);
   // labels with the rendered centers they were computed against (leader lines end at the drawn glow)
@@ -241,6 +244,7 @@ export function Stage({
       overlay.height = Math.max(1, Math.round(r.height * odpr));
       // the guides read the stage tokens; re-read them when ThemeSync switches Direction A/B
       paletteRef.current = resolveStagePalette();
+      labelStyleRef.current = resolveLabelStyle();
       setSize({ w: r.width, h: r.height });
     };
     fitRef.current = fit;
@@ -349,6 +353,8 @@ export function Stage({
             seating: !!p.showSeating,
             selection: sel ? [{ x: sel.x, y: sel.y, r: Math.max(0.018, sel.r * 1.35) }] : [],
           });
+          // the transforms' own labels (ADR 0044), drawn as the video draws them
+          drawTransformLabels(ctx, transformLabelsAt(d, scoreTime, d.reducedMotion), { width: w, height: h, style: labelStyleRef.current ?? undefined });
         }
       }
       if (now - labelAt > 1000 / LABEL_HZ) {

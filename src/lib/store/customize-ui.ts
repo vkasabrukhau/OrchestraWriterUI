@@ -23,7 +23,7 @@ export type EditorContext =
   | { kind: "effect"; id: string };
 
 /** the Editor panel's sections (ADR 0029, 0030); "effects" and "motifs" since ADR 0039 */
-export type EditorSectionId = "parts" | "colors" | "palettes" | "stage" | "movement" | "effects" | "motifs" | "t-color" | "t-movement" | "t-size";
+export type EditorSectionId = "parts" | "colors" | "palettes" | "stage" | "movement" | "effects" | "motifs" | "t-color" | "t-movement" | "t-size" | "t-label";
 
 /** the stage is waiting for a click to set a pull's point */
 export type PickTarget = { kind: "movement" } | { kind: "transform"; id: string };
@@ -58,14 +58,14 @@ interface CustomizeUiState {
   openSection: (id: EditorSectionId) => void;
 }
 
-const ALL_SECTIONS: EditorSectionId[] = ["parts", "colors", "palettes", "stage", "movement", "effects", "motifs", "t-color", "t-movement", "t-size"];
+const ALL_SECTIONS: EditorSectionId[] = ["parts", "colors", "palettes", "stage", "movement", "effects", "motifs", "t-color", "t-movement", "t-size", "t-label"];
 
 const initial = {
   phase: "loading" as CustomizePhase,
   latchedFor: null as object | null,
   arrangementFrom: "style" as const,
   context: { kind: "global" } as EditorContext,
-  openSections: ["parts", "colors", "stage", "t-color", "t-movement", "t-size"] as EditorSectionId[],
+  openSections: ["parts", "colors", "stage", "t-color", "t-movement", "t-size", "t-label"] as EditorSectionId[],
   picking: null as PickTarget | null,
   checked: null as string[] | null,
   range: null as { start: number; end: number; layer?: string } | null,

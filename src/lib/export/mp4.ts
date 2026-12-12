@@ -32,6 +32,7 @@ import {
   retargetLeaders,
   visibleSections,
 } from "@/lib/visualizer";
+import { drawTransformLabels, transformLabelsAt } from "@/lib/visualizer/transform-labels";
 import { composeFrame, displayLayer, GlowTrack, legendNotes, prepareEvents, WebGLGlowRenderer, type AudioDrive } from "@/lib/visualizer/glow";
 import {
   AUDIO_BITRATE,
@@ -272,6 +273,8 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
       drawLabels(ctx, layout, { width: lw, height: lh, style });
       if (legendOptions) drawLegend(ctx, legendOptions);
       if (showNotes) drawLegendNotes(ctx, 16, notesY, legendNotes(infoMap, display, tScore), style);
+      // the transforms' own labels (ADR 0044), as the stage draws them
+      drawTransformLabels(ctx, transformLabelsAt(display, tScore, display.reducedMotion), { width: lw, height: lh, style });
       if (motifKeyBox) drawMotifKey(ctx, { ...motifKeyAt0, items: [...(motifFx ? motifKeyAt(motifFx.index, tScore) : []), ...trailKeyItems(effectLayers, tScore, trailColor), ...bandKeyItems(effectLayers.bands, tScore)], style });
       if (showCaption) drawCaption(ctx, { title: options.title, detail: captionDetail(measureAtScoreTime(infoMap, tScore), totalMeasures) }, { width: lw, height: lh, style });
 

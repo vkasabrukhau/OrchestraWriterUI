@@ -4,7 +4,21 @@ import { useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Copy, CopyPlus, Play, Plus, Scissors } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
-import { DEFAULT_MOVEMENT, flatRule, layerFree, layerOf, layerStack, type ColorRule, type Movement, type Transform, type TransformLayer } from "@/shared/display";
+import {
+  DEFAULT_MOVEMENT,
+  DEFAULT_TRANSFORM_LABEL,
+  LABEL_SIZE_RANGE,
+  LABEL_TEXT_MAX,
+  flatRule,
+  layerFree,
+  layerOf,
+  layerStack,
+  type ColorRule,
+  type Movement,
+  type Transform,
+  type TransformLabel,
+  type TransformLayer,
+} from "@/shared/display";
 import { useEditor } from "@/lib/store/editor";
 import { toast } from "@/components/ui/toast";
 import { groupsOf } from "@/lib/visualizer/scene";
@@ -21,6 +35,7 @@ import { FieldBox, bareInput } from "@/components/editor/parts";
 import { PanelSection } from "@/components/editor/PanelSection";
 import { barNumber } from "@/components/music/bars";
 import { Group, PullControls, RuleRows, SliderRow, TargetPicker } from "./rules";
+import { PaletteColor } from "./palette";
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -270,7 +285,142 @@ export function TransformContext({ infoMap, display, clip }: { infoMap: InfoMap;
         (on) => update({ size: on ? 1.3 : undefined }),
         <SliderRow label="Glow size" value={clip.size ?? 1} min={0.3} max={3} step={0.05} format={pct} onChange={(size, merge) => update({ size }, merge ? "size" : undefined)} reset={1} />,
       )}
+
+      <PanelSection id="editor-t-label" title="Label" open={open.includes("t-label")} onToggle={(solo) => toggle("t-label", solo)}>
+        <LabelSettings key={clip.id} clip={clip} update={update} />
+      </PanelSection>
     </>
+  );
+}
+
+/** Text on the stage while this transform is (ADR 0044): what it says, how it looks, where it sits. */
+function LabelSettings({ clip, update }: { clip: Transform; update: (patch: Partial<Omit<Transform, "id">>, merge?: string) => void }) {
+  const label = clip.label;
+  const [draft, setDraft] = useState<string | null>(null);
+  const set = (patch: Partial<TransformLabel>, merge?: string) => label && update({ label: { ...label, ...patch } }, merge);
+  return (
+    <div className="space-y-2.5">
+      <div className="flex min-h-7 items-center gap-2">
+        <span className="flex-1 text-[12px] text-ink">Show a label</span>
+        <Toggle
+          size="sm"
+          checked={Boolean(label)}
+          onChange={(on) => update({ label: on ? { ...DEFAULT_TRANSFORM_LABEL, text: clip.name } : undefined })}
+          ariaLabel="Show a label"
+        />
+      </div>
+      {label && (
+        <>
+          <label className="block space-y-1">
+            <span className="text-[11.5px] font-medium text-ink-2">Text</span>
+            <textarea
+              value={draft ?? label.text}
+              rows={2}
+              maxLength={LABEL_TEXT_MAX}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                // an empty label isn't saved: the last text stays until there is new text
+                if (e.target.value.trim()) set({ text: e.target.value }, "label-text");
+              }}
+              onBlur={() => setDraft(null)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  (e.target as HTMLTextAreaElement).blur();
+                }
+              }}
+              aria-label="Label text"
+              className="w-full resize-y rounded-[var(--radius-sm)] border border-line-strong bg-paper px-2 py-1.5 text-[12px] text-ink outline-none focus:border-brass"
+            />
+          </label>
+          <div className="flex items-center gap-2">
+            <Segmented
+              size="sm"
+              ariaLabel="Label font"
+              value={label.font}
+              onChange={(font) => set({ font })}
+              options={[
+                { value: "serif", label: "Serif" },
+                { value: "sans", label: "Sans" },
+              ]}
+            />
+            <StyleButton label="Bold" pressed={label.bold} onClick={() => set({ bold: !label.bold })} className="font-bold">
+              B
+            </StyleButton>
+            <StyleButton label="Italic" pressed={label.italic} onClick={() => set({ italic: !label.italic })} className="font-serif italic">
+              I
+            </StyleButton>
+            <span className="ml-auto">
+              <PaletteColor value={label.color} onChange={(color) => set({ color }, "label-color")} onPick={(color) => set({ color })} label="Label color" />
+            </span>
+          </div>
+          <SliderRow label="Size" value={label.size} min={LABEL_SIZE_RANGE.min} max={LABEL_SIZE_RANGE.max} step={1} format={(v) => `${Math.round(v)} px`} onChange={(size, merge) => set({ size: Math.round(size) }, merge ? "label-size" : undefined)} reset={DEFAULT_TRANSFORM_LABEL.size} />
+          <div className="flex items-center gap-2">
+            <Segmented
+              size="sm"
+              ariaLabel="Label alignment"
+              value={label.align}
+              onChange={(align) => set({ align })}
+              options={[
+                { value: "left", label: "Left" },
+                { value: "center", label: "Center" },
+                { value: "right", label: "Right" },
+              ]}
+            />
+            <label className="ml-auto flex items-center gap-1.5 text-[12px] text-ink-2">
+              Box
+              <Toggle size="sm" checked={label.box} onChange={(box) => set({ box })} ariaLabel="Box behind the label" />
+            </label>
+          </div>
+          <div className="flex items-start gap-3">
+            <div role="group" aria-label="Label position" className="grid shrink-0 grid-cols-3 gap-0.5 rounded-[var(--radius-sm)] border border-line-strong p-0.5">
+              {LABEL_SPOTS.map((spot) => {
+                const on = Math.abs(label.x - spot.x) < 0.01 && Math.abs(label.y - spot.y) < 0.01;
+                return (
+                  <button
+                    key={spot.name}
+                    type="button"
+                    aria-label={spot.name}
+                    aria-pressed={on}
+                    title={spot.name}
+                    onClick={() => set({ x: spot.x, y: spot.y, align: spot.align })}
+                    className={cx("h-4 w-6 rounded-[2px]", on ? "bg-brass" : "bg-paper-3 hover:bg-line-strong")}
+                  />
+                );
+              })}
+            </div>
+            <p className="text-[11.5px] leading-snug text-ink-2">Pick a spot, or drag the label on the stage. It shows while this transform does, fading with it, on the stage and in the video.</p>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+const LABEL_SPOTS: Array<{ name: string; x: number; y: number; align: TransformLabel["align"] }> = [
+  { name: "Top left", x: 0.05, y: 0.1, align: "left" },
+  { name: "Top center", x: 0.5, y: 0.1, align: "center" },
+  { name: "Top right", x: 0.95, y: 0.1, align: "right" },
+  { name: "Middle left", x: 0.05, y: 0.5, align: "left" },
+  { name: "Center", x: 0.5, y: 0.5, align: "center" },
+  { name: "Middle right", x: 0.95, y: 0.5, align: "right" },
+  { name: "Bottom left", x: 0.05, y: 0.88, align: "left" },
+  { name: "Bottom center", x: 0.5, y: 0.88, align: "center" },
+  { name: "Bottom right", x: 0.95, y: 0.88, align: "right" },
+];
+
+function StyleButton({ label, pressed, onClick, className, children }: { label: string; pressed: boolean; onClick: () => void; className?: string; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={pressed}
+      title={label}
+      onClick={onClick}
+      className={cx("grid h-7 w-7 place-items-center rounded-[var(--radius-sm)] border text-[13px]", pressed ? "border-brass-3 bg-brass-soft text-ink" : "border-line-strong text-ink-2 hover:bg-paper-3", className)}
+    >
+      {children}
+    </button>
   );
 }
 

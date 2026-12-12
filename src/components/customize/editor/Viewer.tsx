@@ -21,6 +21,7 @@ import { EditorTransport } from "@/components/music/Transport";
 import { barNumber } from "@/components/music/bars";
 import { ToolButton } from "@/components/editor/parts";
 import { TrailHeadHandles } from "../TrailHeadHandles";
+import { TransformLabelHandle } from "../TransformLabelHandle";
 
 const SCALE_LABEL: Record<RenderScale, string> = { 1: "Full", 0.5: "½", 0.25: "¼" };
 
@@ -201,7 +202,12 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
               previewAll={!playing}
               motifs={motifs}
               motifEffects={playing}
-              overlay={<TrailHeadHandles infoMap={infoMap} display={display} />}
+              overlay={
+                <>
+                  <TrailHeadHandles infoMap={infoMap} display={display} />
+                  <TransformLabelHandle display={display} />
+                </>
+              }
               showSeating={showSeating}
               onFrame={onFrame}
               renderScale={renderScale}
