@@ -188,11 +188,11 @@ MS2). Every branch has a handoff log in `docs/handoffs/`.
 
 | Teammate | Contributions since MS2 |
 |---|---|
-| Megala Sivasankar | **TODO** |
+| Megala Sivasankar | Helped overhaul the UI, worked with Stella on design and developed a Logo for the app, helped create the new user workflow and learner workflow. Tested different styles and UI structures for optimal understandability. Worked with Lucas to implement stylistic changes and new UI.  |
 | Lucas Sasaya | Rebuilt Customize: the setup flow and arrangement presets, the parts list and Editor panel (ADRs 0027, 0029); ported the Orchestra Glow visualizer to WebGL 2 and made it the one renderer for the stage, Preview and MP4 (ADR 0028); the dock of movable panels (ADR 0031); color groups, timeline transforms, layers and the drifting pull (ADRs 0030, 0032, 0033); color ranges and palettes (ADR 0034). Wrote the user-journey map and the Customize plans, and finished the Redline sync work that merged in PR #10. Cleaned up walkthrough for new user experience. |
 | Valiantsin (Val) Kasabrukhau | - UI refactor to new UI<br>- Cutting and refactoring testing suite and stale code and features from the code base<br>- Refactoring architecture to produce a slimmer task to decrease loading times for user experience<br>- Redesigning new user onboarding and user flow |
 | Xuerui (Sherry) He | Built motif detection and its particle and ring visuals (ADR 0035); effect clips, the effects library and quick insert, and the spotlight, rhythm line and pitch trail effects (ADRs 0036–0038); merged the WebGL stage with the effects (ADR 0039); hiding effects by type (ADR 0040); doubling bands (ADR 0041). Stress-tested Customize and fixed visual and interaction bugs (`fix/customize-stress`). Prepared the MS2 and final submissions. |
-| Zehavi Rodriguez | **TODO** |
+| Zehavi Rodriguez | Further developed the Visualization and worked with Lucas and meg to put some final touches on the app, also worked on the walk through portion of the UI, and workshopped different designs and UI styles with Stella and Megala. Did crash testing of the app with different music files. |
 | Stella Wang | **TODO** |
 | Sulaiman Khydyr uulu | **TODO** |
 
