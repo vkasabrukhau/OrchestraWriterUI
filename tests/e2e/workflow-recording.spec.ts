@@ -4,11 +4,15 @@ import { AUDIO_FILE, DEMO, SCORE_FILE, api, expect, open, openSectionGroup, pick
 const VIOLIN_I = "P10";
 /** Stage hit radius in normalized units, as in Stage.tsx (x is weighted 1.6). */
 const HIT_RADIUS = 0.09;
+/** How long the MP4 render may take: 3,881 frames at ~4 fps on CI's software GL, with headroom. */
+const MP4_RENDER_TIMEOUT = 1_500_000;
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot((a.x - b.x) * 1.6, a.y - b.y);
 
 test("a recording goes from upload through sync, display, preview and both exports", async ({ page, account }) => {
   void account;
-  test.setTimeout(300_000);
+  // The MP4 step renders every frame of the 129 s recording (3,881 at 30 fps) through the WebGL stage.
+  // With a GPU it is quick; CI's software GL manages about 4 frames a second (~18 min).
+  test.setTimeout(MP4_RENDER_TIMEOUT + 300_000);
 
   await test.step("New project opens Import", async () => {
     await open(page, "/library");
@@ -162,7 +166,7 @@ test("a recording goes from upload through sync, display, preview and both expor
     await card.getByRole("button", { name: "Render MP4" }).click();
 
     const result = card.getByTestId("export-result");
-    await expect(result).toBeVisible({ timeout: 240_000 });
+    await expect(result).toBeVisible({ timeout: MP4_RENDER_TIMEOUT });
     await expect(result).toContainText(/\.mp4/);
 
     const history = page.getByRole("region", { name: "Export history" }).getByRole("listitem");

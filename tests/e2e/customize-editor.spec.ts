@@ -6,6 +6,9 @@ import { DEMO, SCORE_FILE, api, expect, open, projectIdFrom, stepUrl, test } fro
  */
 test("Customize: setup, then the Viewer, Editor panel and Timeline", async ({ page, account }) => {
   void account;
+  // The Stage renders in WebGL, and CI has no GPU (software GL, about 2x slower than a laptop on it):
+  // this one test needs ~55 s on a laptop in software GL and over 120 s on a CI runner.
+  test.setTimeout(240_000);
 
   await open(page, "/projects/new");
   await page.getByTestId("score-input").setInputFiles(SCORE_FILE);
