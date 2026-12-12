@@ -7,16 +7,30 @@ description: Schema, versioning, and packaging rules for the importable Orchestr
 ## What it must contain
 ```
 {
-  "version": 1,
+  "version": 2,
   "createdWith": "<app version>",
   "score":   { "filename": "...", "musicxml": "<inline or path in container>" },
   "audio":   { "source": "uploaded" | "generated", "filename": "...", "mp3": "<path>" | null },
   "infoMap": { ... },                    // optional cache; must be rebuildable from score
   "sync":    { "method": "...", "auto": [...], "manual": [...] },
   "display": { "visibleParts": [...], "positions": {...}, "colors": {...},
-               "sections": {...}, "showLabels": true, "reducedMotion": false }
+               "sections": {...}, "showLabels": true, "reducedMotion": false },
+  "motifs":  { "version": 1, "params": {...}, "motifs": [...] } | null
 }
 ```
+`display` may also carry `showMotifs` and `motifEffects` (how motifs look on
+the stage, `src/shared/motif-effects.ts`). Both are optional and absent means
+the defaults, so they need no version bump; the server checks `motifEffects`
+when the project is re-created. `motifMode` ("auto" | "clips") and
+`effectClips` (ADR 0036, `src/shared/effect-clips.ts`) are optional the same
+way and checked by `parseEffectClips` on the server and on open. `hiddenEffects`
+(ADR 0040), a list of effect types not drawn, is optional too: strict on the
+server, and on open unknown types are dropped (`parseHiddenEffects`).
+
+Version history: 1 → 2 added `motifs` (ADR 0035; a v1 file migrates to
+`motifs: null`). On open, motif occurrences are checked against the freshly
+parsed info map (`reconcileMotifs`); passages that no longer match are
+dropped with a warning.
 
 ## Packaging
 - Use a zip container (`.ovproj`) with `project.json` plus the original

@@ -1,51 +1,70 @@
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
-import { CONDUCTOR, GLOW_SIZE } from "./seating";
-import type { FrameState } from "./frame-state";
-import type { GlowSprite, RenderScene } from "./renderer";
+import { DEFAULT_SECTION_COLORS, SECTIONS, type Section } from "@/shared/sections";
+import { resolveGroups, type ResolvedGroups } from "@/shared/display";
 
-export function partColor(infoMap: InfoMap, display: DisplaySettings, partId: string): string {
-  const inst = infoMap.instruments.find((i) => i.id === partId);
-  if (!inst) return display.sectionColors.Other;
-  const section = display.sections[partId] ?? inst.section;
-  return display.colors[partId] ?? display.sectionColors[section];
+/**
+ * Base colors (ADR 0030). A part's base color is its own override, else its
+ * color group's base hue. Without saved groups each section is a group in the
+ * section's color, so this is the section color as before. What a rule does
+ * with pitch or dynamics over time is the renderer's (`glow/color-rule.ts`);
+ * these are the colors lists, swatches and piano rolls show.
+ */
+
+const cache = new WeakMap<DisplaySettings, WeakMap<InfoMap, ResolvedGroups>>();
+
+/** The groups in effect for this display, cached per display object. */
+export function groupsOf(infoMap: InfoMap, display: DisplaySettings): ResolvedGroups {
+  let inner = cache.get(display);
+  if (!inner) cache.set(display, (inner = new WeakMap()));
+  let hit = inner.get(infoMap);
+  if (!hit) inner.set(infoMap, (hit = resolveGroups(infoMap.instruments, display)));
+  return hit;
 }
 
-/** Build the renderer scene from frame state + display settings. */
-export function buildScene(
-  infoMap: InfoMap,
-  display: DisplaySettings,
-  frame: FrameState | null,
-  options: { showSeating?: boolean; showConductor?: boolean; selectedId?: string | null; forceLevel?: number } = {},
-): RenderScene {
+/** A section's color: its own color group's base once groups are saved, else the section pick. */
+export function sectionColor(display: DisplaySettings, section: Section): string {
+  const g = display.groups?.find((x) => x.section === section);
+  return g?.rule.hue.base ?? display.sectionColors?.[section] ?? DEFAULT_SECTION_COLORS[section];
+}
+
+export function sectionColorsOf(display: DisplaySettings | null | undefined): Record<Section, string> {
+  return Object.fromEntries(SECTIONS.map((s) => [s, display ? sectionColor(display, s) : DEFAULT_SECTION_COLORS[s]])) as Record<Section, string>;
+}
+
+/** A part's base color: its own override, else its color group's base. */
+export function partColor(infoMap: InfoMap, display: DisplaySettings, partId: string): string {
+  const own = display.colors[partId];
+  if (own) return own;
+  const { groups, groupOf } = groupsOf(infoMap, display);
+  const gid = groupOf[partId];
+  const g = gid ? groups.find((x) => x.id === gid) : undefined;
+  return g?.rule.hue.base ?? sectionColor(display, "Other");
+}
+
+/** Every part's base color, by id. */
+export function partColors(infoMap: InfoMap, display: DisplaySettings): Record<string, string> {
+  return Object.fromEntries(infoMap.instruments.map((i) => [i.id, partColor(infoMap, display, i.id)]));
+}
+
+/** For a label or key standing for several parts whose base colors differ. */
+export const MIXED_COLOR = "#a39e95";
+
+/** One color for a set of parts: theirs if they all share it, else a neutral (never a color that's wrong for some). */
+export function membersColor(infoMap: InfoMap, display: DisplaySettings, partIds: readonly string[]): string {
+  const colors = new Set(partIds.map((id) => partColor(infoMap, display, id).toLowerCase()));
+  return colors.size === 1 ? partColor(infoMap, display, partIds[0]) : MIXED_COLOR;
+}
+
+/**
+ * The color key: one entry per color group with a shown part, in group order
+ * (sections first, in seating order, when nothing was regrouped).
+ */
+export function colorKey(infoMap: InfoMap, display: DisplaySettings): { name: string; color: string }[] {
+  const { groups, groupOf } = groupsOf(infoMap, display);
   const visible = new Set(display.visibleParts);
-  const sprites: GlowSprite[] = [];
-  for (const inst of infoMap.instruments) {
-    if (!visible.has(inst.id)) continue;
-    const pf = frame?.parts.find((p) => p.id === inst.id);
-    const level = options.forceLevel ?? pf?.level ?? 0;
-    if (level <= 0 && options.selectedId !== inst.id) continue;
-    const section = display.sections[inst.id] ?? inst.section;
-    const pos = display.positions[inst.id] ?? { x: 0.5, y: 0.5 };
-    const size = GLOW_SIZE[section];
-    const angle = Math.atan2(pos.x - CONDUCTOR.x, CONDUCTOR.y - pos.y);
-    sprites.push({
-      id: inst.id,
-      x: pos.x,
-      y: pos.y,
-      rx: size.rx,
-      ry: size.ry,
-      angle,
-      color: partColor(infoMap, display, inst.id),
-      level,
-      dynamic: pf?.dynamic ?? "mp",
-      selected: options.selectedId === inst.id,
-    });
-  }
-  return {
-    sprites,
-    showSeating: options.showSeating ?? true,
-    showConductor: options.showConductor ?? true,
-    glowScale: display.glowScale,
-  };
+  return groups
+    .map((g) => ({ g, ids: infoMap.instruments.filter((i) => groupOf[i.id] === g.id && visible.has(i.id)).map((i) => i.id) }))
+    .filter((x) => x.ids.length > 0)
+    .map(({ g, ids }) => ({ name: g.name, color: membersColor(infoMap, display, ids) }));
 }

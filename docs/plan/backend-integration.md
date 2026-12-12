@@ -101,6 +101,7 @@ All under `/api`. Errors: `{ error, code? }`. 401 `{ error: "Not signed in" }`.
 | GET | `/projects/:id/urls` | `ProjectUrls` (presigned GET, 15 min) |
 | PUT | `/projects/:id/sync` | `SyncState` → `{ project }` |
 | PUT | `/projects/:id/display` | `DisplaySettings` → `{ project }` |
+| PUT | `/projects/:id/motifs` | `MotifMap` → `{ project }` (ADR 0035) |
 | GET | `/projects/:id/exports` | `{ exports: ExportDto[] }` |
 | POST | `/projects/:id/exports` | `RegisterExportRequest` → 201 `{ export }` (also logs activity, bumps `exports` count) |
 | GET | `/exports/:id/download-url` | `{ url }` |

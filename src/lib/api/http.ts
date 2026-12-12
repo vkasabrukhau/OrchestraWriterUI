@@ -11,6 +11,7 @@ import type { AlignResult, AudioUploadResult, ExportResult, Job, JobKind, OpenPr
 import type { DisplaySettings, ProjectFile } from "@/shared/project-file";
 import { decodeScoreBytes } from "@/shared/score/decode";
 import { appliedOf, mergeAlignment, mergeAlignmentDetailed, parseSyncState, resolveRange, type SyncState } from "@/shared/sync";
+import { reconcileMotifs, type MotifMap } from "@/shared/motifs";
 import { normalizeMarkers } from "@/lib/score/stamps";
 import { runSync } from "@/lib/align/sync-function";
 import { buildPeakPyramid, type PeakPyramid } from "@/lib/audio/peaks";
@@ -42,9 +43,10 @@ import type {
 } from "@/shared/api";
 import { decodeAudioFile, peaksFromAudioBuffer, renderScoreToAudioBuffer } from "@/lib/audio";
 import { buildProjectFile, packProjectFile, renderMp4, unpackProjectFile } from "@/lib/export";
+import { featuresFor, NEUTRAL_DRIVE, type AudioDrive } from "@/lib/visualizer/glow/features";
 import { getJob, mirrorRemoteJob, runLocalJob, subscribeJob, type LocalJobHandle } from "@/lib/jobs/registry";
 import { defaultDisplay } from "@/lib/store/display-defaults";
-import { cacheAudio, evictAudio, getCachedAudio } from "./audio-cache";
+import { audioGeneration, cacheAudio, cacheAudioIfCurrent, evictAudio, getCachedAudio } from "./audio-cache";
 import { AuthRequiredError, isNotFound, errorMessage } from "./errors";
 import { ensureExtension, fetchBytes, fetchJson, putWithProgress, request, scoreContentType, toArrayBuffer } from "./transport";
 import type { ApiClient, ExportMp4Options } from "./types";
@@ -161,16 +163,22 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
     return (await request<ProjectResponse>(`/projects/${enc(id)}/display`, { method: "PUT", json: display, keepalive: options.keepalive })).project;
   }
 
+  async function saveMotifs(id: string, motifs: MotifMap, options: { keepalive?: boolean } = {}): Promise<ProjectDto> {
+    return (await request<ProjectResponse>(`/projects/${enc(id)}/motifs`, { method: "PUT", json: motifs, keepalive: options.keepalive })).project;
+  }
+
   /** The decoded recording: from the LRU, else downloaded and decoded. */
   async function loadAudioBuffer(projectId: string, signal?: AbortSignal): Promise<AudioBuffer> {
     const cached = getCachedAudio(projectId);
     if (cached) return cached;
+    const generation = audioGeneration(projectId);
     let urls = await getProjectUrls(projectId);
     if (!urls.audio) urls = await getProjectUrls(projectId, true);
     if (!urls.audio) throw new Error("This project has no recording");
     const bytes = await fetchBytes(urls.audio, signal);
     const buffer = await decodeAudioFile(bytes);
-    cacheAudio(projectId, buffer);
+    // a replacement or removal while this downloaded must not be shadowed by the old decode
+    cacheAudioIfCurrent(projectId, buffer, generation);
     return buffer;
   }
 
@@ -217,8 +225,9 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
   async function uploadAndRegisterAudio(projectId: string, blob: Blob, filename: string, contentType: string, ctx: JobContext, from: number, to: number): Promise<AudioUploadResult> {
     const span = to - from;
     ctx.report(from, "Decoding");
+    // kept private until the server has registered the recording: if the upload fails,
+    // the project's recording (and every decode of it) stays the previous one
     const buffer = await decodeAudioFile(blob instanceof File ? blob : await blob.arrayBuffer());
-    cacheAudio(projectId, buffer);
     const peaks = peaksFromAudioBuffer(buffer);
     if (buffer.duration > MAX_AUDIO_SECONDS) {
       throw new Error(`Recordings longer than ${Math.round(MAX_AUDIO_SECONDS / 3600)} hours are not supported.`);
@@ -233,6 +242,8 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
       json: { key: target.key, filename, durationSec, peaks } satisfies RegisterAudioRequest,
     });
     invalidate(projectId);
+    evictAudio(projectId);
+    cacheAudio(projectId, buffer);
     return { filename, durationSec, peaks };
   }
 
@@ -309,8 +320,15 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
         evictAudio(projectId);
         const { job: remote } = await request<RegisterScoreResponse>(`/projects/${enc(projectId)}/sample-files`, { method: "POST" });
         invalidate(projectId);
-        const final = await pollRemoteJob<ParseScoreResult>(ctx.id, remote.id, 0.3, 1, ctx.signal);
-        invalidate(projectId);
+        let final: Awaited<ReturnType<typeof pollRemoteJob<ParseScoreResult>>>;
+        try {
+          final = await pollRemoteJob<ParseScoreResult>(ctx.id, remote.id, 0.3, 1, ctx.signal);
+        } finally {
+          // the server has the sample recording now, even if polling failed or was
+          // aborted: outdate anything decoded while it was being copied
+          invalidate(projectId);
+          evictAudio(projectId);
+        }
         if (final.status === "failed") throw new Error(final.error ?? "The sample score could not be parsed");
         if (!final.result) throw new Error("The parse job finished without a result");
         return final.result;
@@ -333,6 +351,7 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
     fetchScoreXml,
     saveSync,
     saveDisplay,
+    saveMotifs,
 
     // processing
     loadRecordingBuffer: (projectId, signal) => loadAudioBuffer(projectId, signal),
@@ -388,10 +407,14 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
         const display = project.display ?? defaultDisplay(infoMap);
         let audio: AudioBuffer;
         let aligned = mergeAlignment([], []);
+        // generated playback uses neutral recording intensity and score timing: never analyze the synthesized audio
+        let drive: AudioDrive = NEUTRAL_DRIVE;
         if (options.audio === "uploaded") {
           if (!project.hasRecording) throw new Error("This project has no uploaded recording");
           ctx.report(0.02, "Loading recording");
           audio = await loadAudioBuffer(projectId, ctx.signal);
+          ctx.report(0.03, "Analyzing recording intensity");
+          drive = await featuresFor(audio, ctx.signal);
           if (project.sync) {
             // export plays what the user hears: only applied markers (ADR 0018)
             const sync = normalizeMarkers(project.sync, infoMap);
@@ -410,10 +433,12 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
           display,
           aligned,
           audio,
+          drive,
           durationSec,
           resolution,
           frameRate,
           title: project.title,
+          motifs: project.motifs,
           onProgress: scaled(ctx.report, options.audio === "uploaded" ? 0.05 : 0.2, 0.85),
           signal: ctx.signal,
         });
@@ -446,6 +471,7 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
             infoMap,
             sync: project.sync,
             display,
+            motifs: project.motifs,
             scoreFilename: project.scoreName,
             audioFilename: audioBytes ? (project.recordingName ?? "audio.mp3") : null,
             audioSource: audioBytes ? "uploaded" : "generated",
@@ -530,6 +556,14 @@ export function createHttpApi(options: HttpApiOptions = {}): ApiClient {
           }
           ctx.report(0.95, "Restoring display settings");
           await saveDisplay(project.id, projectFile.display);
+          if (projectFile.motifs && projectFile.motifs.motifs.length > 0) {
+            // occurrences point at notes: check them against this parse of the score
+            ctx.report(0.97, "Restoring motifs");
+            const infoMap = await fetchInfoMap(project.id);
+            const { map, dropped } = reconcileMotifs(projectFile.motifs, infoMap);
+            if (dropped > 0) warnings.push(`${dropped} motif passage${dropped === 1 ? " no longer matches" : "s no longer match"} the score and ${dropped === 1 ? "was" : "were"} left out.`);
+            if (map.motifs.length > 0) await saveMotifs(project.id, map);
+          }
           invalidate(project.id);
           return warnings.length > 0 ? { projectId: project.id, hasRecording, warnings } : { projectId: project.id, hasRecording };
         } catch (err) {

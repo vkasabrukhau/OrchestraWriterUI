@@ -2,6 +2,9 @@ import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import type { InfoMap } from "@/shared/info-map";
 import { PROJECT_FILE_VERSION, type AudioSource, type DisplaySettings, type ProjectFile } from "@/shared/project-file";
 import type { SyncState } from "@/shared/sync";
+import { MotifShapeError, parseMotifMap, type MotifMap } from "@/shared/motifs";
+import { EffectClipsShapeError, parseEffectClips, parseHiddenEffects, parseMotifMode } from "@/shared/effect-clips";
+import { sanitizeDisplayExtras } from "@/shared/display";
 
 /**
  * The .ovproj container: a zip with project.json plus the original score and
@@ -58,6 +61,7 @@ export interface BuildProjectInput {
   infoMap?: InfoMap | null;
   sync: SyncState | null;
   display: DisplaySettings;
+  motifs?: MotifMap | null;
   scoreFilename: string;
   audioFilename?: string | null;
   audioSource: AudioSource;
@@ -97,6 +101,7 @@ export function buildProjectFile(input: BuildProjectInput): ProjectFile {
     },
     sync: input.sync,
     display: input.display,
+    motifs: input.motifs ?? null,
   };
   if (input.infoMap) project.infoMap = input.infoMap;
   return project;
@@ -188,7 +193,14 @@ type Json = Record<string, unknown>;
  * changes: bump PROJECT_FILE_VERSION in src/shared/project-file.ts, add
  * MIGRATIONS[old] here, and add a fixture test that opens an old file.
  */
-export const MIGRATIONS: Record<number, (json: Json) => Json> = {};
+export const MIGRATIONS: Record<number, (json: Json) => Json> = {
+  // version 2 adds motifs (ADR 0035); a version 1 file has none
+  1: (json) => ({ ...json, motifs: null }),
+  // version 3 adds the spotlight, rhythm line and pitch trail clip types (ADR 0038); a version 2 file's clips are all note rings, already valid
+  2: (json) => json,
+  // version 4 adds the doubling bands clip type (ADR 0041); a version 3 file's clips are already valid
+  3: (json) => json,
+};
 
 /** Validate and bring any supported version up to the current one. */
 export function migrateProjectFile(input: unknown): ProjectFile {
@@ -233,6 +245,27 @@ function assertProjectShape(json: Json): ProjectFile {
   const sync = json.sync;
   if (sync !== null && sync !== undefined && (!isObject(sync) || !Array.isArray(sync.auto) || !Array.isArray(sync.manual))) fail("sync markers are invalid");
   if (json.infoMap !== undefined && (!isObject(json.infoMap) || !Array.isArray((json.infoMap as Json).instruments))) fail("the cached information map is invalid");
+  let motifs: MotifMap | null = null;
+  if (json.motifs !== null && json.motifs !== undefined) {
+    try {
+      motifs = parseMotifMap(json.motifs);
+    } catch (err) {
+      if (err instanceof MotifShapeError) fail(`the motifs are invalid (${err.message})`);
+      throw err;
+    }
+  }
+
+  // effect clips (ADR 0036) are optional inside display; checked like the server does
+  try {
+    const d = display as Json;
+    if (d.motifMode !== undefined) d.motifMode = parseMotifMode(d.motifMode);
+    if (d.effectClips !== undefined) d.effectClips = parseEffectClips(d.effectClips);
+    // a hidden-effects list from a newer or hand-edited file keeps the types it knows
+    if (d.hiddenEffects !== undefined) d.hiddenEffects = parseHiddenEffects(d.hiddenEffects, { lenient: true });
+  } catch (err) {
+    if (err instanceof EffectClipsShapeError) fail(`the effect clips are invalid (${err.message})`);
+    throw err;
+  }
 
   return {
     version: PROJECT_FILE_VERSION,
@@ -241,7 +274,9 @@ function assertProjectShape(json: Json): ProjectFile {
     audio: { source: a.source as AudioSource, filename: (a.filename as string | null) ?? null, mp3: (a.mp3 as string | null) ?? null },
     ...(json.infoMap !== undefined ? { infoMap: json.infoMap as InfoMap } : {}),
     sync: (sync as SyncState | null | undefined) ?? null,
-    display: display as unknown as DisplaySettings,
+    // ADR 0030 fields that don't read cleanly are dropped, so the file still opens
+    display: sanitizeDisplayExtras(display as Record<string, unknown>) as unknown as DisplaySettings,
+    motifs,
   };
 }
 

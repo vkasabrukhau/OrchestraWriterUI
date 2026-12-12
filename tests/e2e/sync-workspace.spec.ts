@@ -90,7 +90,7 @@ test("Sync workspace: sections, right-click marker, pending until recompute", as
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText(/aren?'?t applied yet|isn't applied yet/);
     await dialog.getByRole("button", { name: "Continue without them" }).click();
-    await expect(page).toHaveURL(/\/customize$/);
+    await expect(page).toHaveURL(/\/customize(#[a-z]+)?$/);
     await open(page, `/projects/${project.id}/preview`);
     await expect(page.getByRole("status").filter({ hasText: /on Sync (isn't|aren't) applied/ })).toBeVisible({ timeout: 30_000 });
   });

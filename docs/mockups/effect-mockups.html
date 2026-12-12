@@ -1,0 +1,893 @@
+<title>Effect mockups</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:ital,wght@0,500;0,600;1,500&display=swap">
+<style>
+/* Layout: a concert-program sheet (Direction A). Header, a slim transport, then a 2×2 grid of
+   effect cards, each a dark stage in a frame with its controls and notes beneath. */
+:root {
+  --paper: #f6f2ea;
+  --paper-2: #fbf9f4;
+  --paper-3: #eee8dc;
+  --ink: #1d1a16;
+  --ink-2: #4b4740;
+  --ink-3: #847d72;
+  --line: rgba(29, 26, 22, 0.12);
+  --line-strong: rgba(29, 26, 22, 0.22);
+  --brass: #b5842c;
+  --brass-ink: #8e6620;
+  --brass-soft: rgba(181, 132, 44, 0.12);
+  --later: #9a3d2e;
+  --later-soft: rgba(154, 61, 46, 0.1);
+  --ok: #3f7a5f;
+  --ok-soft: rgba(63, 122, 95, 0.11);
+  --stage-frame: #0b0e12;
+  --shadow: 0 18px 40px -26px rgba(29, 26, 22, 0.45), 0 0 0 1px rgba(29, 26, 22, 0.08);
+  --serif: "Lora", Georgia, "Times New Roman", serif;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0d1014; --paper-2: #14181e; --paper-3: #1b2028;
+    --ink: #ece6da; --ink-2: #c9c2b4; --ink-3: #8f897d;
+    --line: rgba(236, 230, 218, 0.1); --line-strong: rgba(236, 230, 218, 0.2);
+    --brass: #d7ae55; --brass-ink: #e3bd6a; --brass-soft: rgba(215, 174, 85, 0.14);
+    --later: #e8907f; --later-soft: rgba(232, 144, 127, 0.12);
+    --ok: #7cc4a3; --ok-soft: rgba(124, 196, 163, 0.12);
+    --stage-frame: #06080b;
+    --shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(236, 230, 218, 0.08);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0d1014; --paper-2: #14181e; --paper-3: #1b2028;
+  --ink: #ece6da; --ink-2: #c9c2b4; --ink-3: #8f897d;
+  --line: rgba(236, 230, 218, 0.1); --line-strong: rgba(236, 230, 218, 0.2);
+  --brass: #d7ae55; --brass-ink: #e3bd6a; --brass-soft: rgba(215, 174, 85, 0.14);
+  --later: #e8907f; --later-soft: rgba(232, 144, 127, 0.12);
+  --ok: #7cc4a3; --ok-soft: rgba(124, 196, 163, 0.12);
+  --stage-frame: #06080b;
+  --shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(236, 230, 218, 0.08);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 15px/1.55 var(--sans);
+  padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 28px; }
+
+header { display: grid; gap: 10px; max-width: 70ch; }
+.eyebrow { font: 600 11px/1 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass-ink); }
+h1 { font: 600 clamp(30px, 4.4vw, 44px)/1.1 var(--serif); margin: 0; text-wrap: balance; }
+.lede { margin: 0; color: var(--ink-2); font-size: 16px; }
+.rule { margin: 0; color: var(--ink-3); font-size: 13.5px; }
+
+/* transport */
+.transport {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
+  padding: 12px 16px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 10px;
+}
+.play {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 10px;
+  border-radius: 999px; border: 1px solid var(--brass); background: var(--brass); color: #1d1a16;
+  font: 600 13px var(--sans); cursor: pointer;
+}
+.play svg { width: 16px; height: 16px; }
+.readout { font: 500 13px var(--sans); font-variant-numeric: tabular-nums; color: var(--ink-2); min-width: 15ch; }
+.readout b { color: var(--ink); font-weight: 600; }
+.scrub { flex: 1 1 200px; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.scrub input { width: 100%; accent-color: var(--brass); }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+.seg button {
+  border: 0; background: transparent; color: var(--ink-2); font: 600 13px var(--serif);
+  padding: 6px 11px; cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.seg button[aria-pressed="true"] { background: var(--brass-soft); color: var(--brass-ink); }
+.tempo { font: italic 500 14px var(--serif); color: var(--ink-2); }
+.check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.hint { color: var(--ink-3); font-size: 12px; }
+.check input { accent-color: var(--brass); width: 16px; height: 16px; margin: 0; }
+
+/* cards */
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.card {
+  display: grid; gap: 14px; align-content: start; min-width: 0;
+  background: var(--paper-2); border-radius: 12px; padding: 18px; box-shadow: var(--shadow);
+}
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.card h2 { font: 600 21px/1.2 var(--serif); margin: 0; }
+.card h2 small { font: italic 500 15px var(--serif); color: var(--ink-3); margin-left: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: 600 10.5px/1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; padding: 5px 8px; border-radius: 999px; background: var(--paper-3); color: var(--ink-2); }
+.chip.ok { background: var(--ok-soft); color: var(--ok); }
+.chip.later { background: var(--later-soft); color: var(--later); }
+.stage {
+  position: relative; width: 100%; max-width: 100%; aspect-ratio: 16 / 9;
+  background: var(--stage-frame); border-radius: 8px; overflow: hidden;
+}
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
+.slider { display: grid; gap: 2px; font-size: 12.5px; color: var(--ink-3); min-width: 130px; flex: 1 1 130px; }
+.slider span { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.slider output { color: var(--ink-2); }
+.slider input { width: 100%; accent-color: var(--brass); }
+select { font: 500 13px var(--sans); color: var(--ink); background: var(--paper); border: 1px solid var(--line-strong); border-radius: 6px; padding: 4px 6px; }
+.beats { display: flex; gap: 6px; align-items: center; font: 600 12px var(--sans); color: var(--ink-3); }
+.beats i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; border: 1px solid var(--line-strong); font-variant-numeric: tabular-nums; }
+.beats i.on { background: var(--brass-soft); border-color: var(--brass); color: var(--brass-ink); }
+.beats i.down.on { background: var(--brass); color: #1d1a16; }
+dl.notes { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; font-size: 13.5px; border-top: 1px solid var(--line); padding-top: 12px; }
+dl.notes dt { color: var(--ink-3); font-weight: 500; }
+dl.notes dd { margin: 0; color: var(--ink-2); }
+@media (max-width: 460px) { dl.notes { grid-template-columns: minmax(0, 1fr); gap: 0; } dl.notes dd { margin-bottom: 8px; } }
+.card.wide { grid-column: 1 / -1; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 24px; }
+.card.wide .card-head { grid-column: 1 / -1; }
+.card.wide .col { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.card.wide dl.notes { border-top: 0; padding-top: 0; align-content: start; }
+@media (max-width: 860px) { .card.wide { grid-template-columns: minmax(0, 1fr); } .card.wide dl.notes { border-top: 1px solid var(--line); padding-top: 12px; } }
+.compare { margin: 0; font-size: 13px; color: var(--brass-ink); background: var(--brass-soft); padding: 8px 10px; border-radius: 6px; }
+.scope-note { margin: 0; font-size: 13px; color: var(--later); background: var(--later-soft); padding: 8px 10px; border-radius: 6px; }
+
+footer { color: var(--ink-3); font-size: 13px; max-width: 75ch; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Orchestra Visualizer · effect candidates</div>
+    <h1>Effect mockups</h1>
+    <p class="lede">Five candidate effect clips on a mini stage, all playing the same 8-bar passage. Toggle each effect off to compare it with the plain stage.</p>
+    <p class="rule">Every effect leaves the glows alone. A part's brightness still comes from its written dynamic and its color from its section; effects only add to the stage around them.</p>
+  </header>
+
+  <section class="transport" aria-label="Playback">
+    <button class="play" id="play" type="button" aria-label="Pause">
+      <svg id="play-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"></svg>
+      <span id="play-text">Pause</span>
+    </button>
+    <div class="readout" id="readout" aria-live="off">Bar <b>4</b> of 8 · beat <b>2</b></div>
+    <div class="scrub"><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position in the passage"></div>
+    <div class="seg" role="group" aria-label="Time signature">
+      <button type="button" id="m4" aria-pressed="true">4/4</button>
+      <button type="button" id="m3" aria-pressed="false">3/4</button>
+    </div>
+    <span class="tempo">♩ = 72</span>
+    <label class="check"><input type="checkbox" id="sound" checked> Sound <span class="hint" id="sound-hint">· click anywhere on the page to start</span></label>
+    <label class="check"><input type="checkbox" id="reduced"> Reduced motion</label>
+  </section>
+
+  <div class="grid">
+    <!-- Spotlight -->
+    <article class="card wide">
+      <div class="card-head">
+        <h2>Spotlight</h2>
+        <div class="chips"><span class="chip">Stage</span><span class="chip ok">Fits MVP</span></div>
+      </div>
+      <div class="col">
+      <div class="stage"><canvas id="c-spot" aria-label="Stage with the horns and trumpet spotlit in bars 3 to 6"></canvas></div>
+      <div class="controls">
+        <label class="check"><input type="checkbox" id="spot-on" checked> Effect on</label>
+        <label class="slider"><span>Darkness <output id="spot-dark-o">60%</output></span><input type="range" id="spot-dark" min="0" max="80" value="60"></label>
+        <label class="slider"><span>Feather <output id="spot-feather-o">Medium</output></span><input type="range" id="spot-feather" min="1" max="3" value="2"></label>
+      </div>
+      </div>
+      <dl class="notes">
+        <dt>For</dt><dd>"Listen to the horns here." Helps musicians studying a passage find the line that matters.</dd>
+        <dt>This clip</dt><dd>Bars 3–6 on Horn I, Horn II and Trumpet, with a 0.6 s fade at each end.</dd>
+        <dt>Changes</dt><dd>Only the background. A dark layer sits under the glows with soft openings at the clip's parts; every glow draws on top at its own brightness.</dd>
+        <dt>Settings</dt><dd>Parts, darkness, feather, fade in and out.</dd>
+        <dt>Reduced motion</dt><dd>Fades become cuts; the vignette itself does not move.</dd>
+      </dl>
+    </article>
+
+    <!-- Conductor pulse -->
+    <article class="card">
+      <div class="card-head">
+        <h2>Conductor pulse</h2>
+        <div class="chips"><span class="chip">Stage</span><span class="chip ok">Fits MVP</span></div>
+      </div>
+      <div class="stage"><canvas id="c-pulse" aria-label="Stage with the conductor point pulsing on each beat"></canvas></div>
+      <div class="controls">
+        <label class="check"><input type="checkbox" id="pulse-on" checked> Effect on</label>
+        <label class="slider"><span>Strength <output id="pulse-str-o">70%</output></span><input type="range" id="pulse-str" min="20" max="100" value="70"></label>
+        <label class="slider"><span>Downbeat <output id="pulse-down-o">×1.8</output></span><input type="range" id="pulse-down" min="10" max="30" value="18"></label>
+        <label class="check"><input type="checkbox" id="pulse-ring" checked> Ring</label>
+        <div class="beats" id="beats" aria-label="Beats in the bar"></div>
+      </div>
+      <dl class="notes">
+        <dt>For</dt><dd>A sense of the meter. The downbeat is stronger, so a first-time listener can count the bar.</dd>
+        <dt>Follows</dt><dd>Tempo and time signature through the sync, so a ritardando in the recording slows the pulse. Switch 4/4 and 3/4 above to see the downbeat move.</dd>
+        <dt>Changes</dt><dd>Only the conductor point at bottom center. No part glow is touched.</dd>
+        <dt>Settings</dt><dd>Strength, downbeat emphasis, ring on or off. Usually one clip over the whole piece.</dd>
+        <dt>Reduced motion</dt><dd>No expanding ring. The dot steps up in brightness on each beat, brightest on the downbeat.</dd>
+      </dl>
+    </article>
+
+    <!-- Rhythm line -->
+    <article class="card">
+      <div class="card-head">
+        <h2>Rhythm line</h2>
+        <div class="chips"><span class="chip">Stage</span><span class="chip ok">Fits MVP</span></div>
+      </div>
+      <div class="stage"><canvas id="c-rhythm" aria-label="A line of particles along the bottom of the stage that spike when each section starts a note"></canvas></div>
+      <div class="controls">
+        <label class="check"><input type="checkbox" id="rhythm-on" checked> Effect on</label>
+        <div class="seg" role="group" aria-label="Rhythm line style">
+          <button type="button" id="rs-spike" aria-pressed="true">Spike up</button>
+          <button type="button" id="rs-light" aria-pressed="false">Light up</button>
+        </div>
+        <label class="check">Accent <select id="rhythm-height"><option value="beat">Beat strength</option><option value="fixed">Even</option></select></label>
+        <label class="check"><input type="checkbox" id="rhythm-hide"> Hide resting particles</label>
+        <label class="slider" id="rhythm-size-wrap"><span>Spike <output id="rhythm-size-o">100%</output></span><input type="range" id="rhythm-size" min="40" max="160" value="100"></label>
+      </div>
+      <dl class="notes">
+        <dt>For</dt><dd>The rhythm actually played: syncopation, rests, the violins' running eighths in bar 7 against the held brass. With beat-strength height it still shows the meter.</dd>
+        <dt>Reads</dt><dd>Note starts from the score, never the recording. Particles of all four sections are mixed along one line, each in its section color. A part's note start lifts only its own section's particles, right under its seat, so violins spike on the left and cellos on the right.</dd>
+        <dt>Styles</dt><dd><b>Spike up:</b> particles jump above the line. <b>Light up:</b> particles stay on the line and flash, with a soft bloom.</dd>
+        <dt>Accent</dt><dd>Beat strength or even. In Spike up it sets the height (downbeat tallest, off-beats lowest). In Light up it sets how wide the flash spreads, not how bright it is, so a flash can't be read as loudness. Neither style uses the written dynamic.</dd>
+        <dt>Busy scores</dt><dd>The line has a fixed number of particles, so 64 parts pool into it instead of adding noise. Neighbors of the same section share particles.</dd>
+        <dt>Resting particles</dt><dd>Shown by default as a faint line. "Hide resting particles" removes them, so only particles answering a note start appear and fade back out.</dd>
+        <dt>Reduced motion</dt><dd>Both styles light up in place, without the bloom.</dd>
+      </dl>
+      <p class="compare">An alternative to Conductor pulse: it sits where the conductor point is, so a clip uses one or the other. Accents don't spike harder, since articulation is later phase.</p>
+    </article>
+
+    <!-- Pitch ring -->
+    <article class="card">
+      <div class="card-head">
+        <h2>Pitch trail <small>A · ring</small></h2>
+        <div class="chips"><span class="chip">Parts</span><span class="chip later">Later phase: encodes pitch</span></div>
+      </div>
+      <div class="stage"><canvas id="c-ring" aria-label="Horn I with a ring of particles that widens for higher notes"></canvas></div>
+      <div class="controls">
+        <label class="check"><input type="checkbox" id="ring-on" checked> Effect on</label>
+        <label class="slider"><span>Particles <output id="ring-n-o">24</output></span><input type="range" id="ring-n" min="12" max="40" value="24"></label>
+        <label class="check">Range <select id="ring-range"><option value="part">Part's range</option><option value="fixed">Fixed, C2–C7</option></select></label>
+      </div>
+      <dl class="notes">
+        <dt>For</dt><dd>Seeing the shape of a melody: the ring opens on high notes and closes on low ones.</dd>
+        <dt>This clip</dt><dd>Horn I, bars 2–7. The current note shows in the corner.</dd>
+        <dt>Changes</dt><dd>Particles around the glow only. The glow's size stays fixed, so the ring can't be mistaken for a louder dynamic.</dd>
+        <dt>Settings</dt><dd>Parts, particle count, pitch range (the part's own range or a fixed one shared by every part).</dd>
+        <dt>Reduced motion</dt><dd>The ring stops turning and snaps to each note's size.</dd>
+      </dl>
+      <p class="scope-note">Pitch is later phase in the spec and STATE.md. This is for discussion; building it needs the team to move pitch into scope first.</p>
+    </article>
+
+    <!-- Pitch rise -->
+    <article class="card">
+      <div class="card-head">
+        <h2>Pitch trail <small>B · rise and fall</small></h2>
+        <div class="chips"><span class="chip">Parts</span><span class="chip later">Later phase: encodes pitch</span></div>
+      </div>
+      <div class="stage"><canvas id="c-rise" aria-label="Horn I emitting particles whose height follows the melody"></canvas></div>
+      <div class="controls">
+        <label class="check"><input type="checkbox" id="rise-on" checked> Effect on</label>
+        <label class="slider"><span>Trail <output id="rise-len-o">2.5 s</output></span><input type="range" id="rise-len" min="10" max="40" value="25"></label>
+        <label class="check">Range <select id="rise-range"><option value="part">Part's range</option><option value="fixed">Fixed, C2–C7</option></select></label>
+      </div>
+      <dl class="notes">
+        <dt>For</dt><dd>Following a line by its contour: particles leave the glow at a height set by the note and drift away, drawing the last few seconds of melody.</dd>
+        <dt>This clip</dt><dd>Horn I, bars 2–7, same melody as version A.</dd>
+        <dt>Changes</dt><dd>Particles beside the glow only. The glow stays in its seat.</dd>
+        <dt>Settings</dt><dd>Parts, trail length, pitch range.</dd>
+        <dt>Reduced motion</dt><dd>No trail. A single marker sits at the current pitch height.</dd>
+      </dl>
+      <p class="scope-note">Pitch is later phase in the spec and STATE.md. This is for discussion; building it needs the team to move pitch into scope first.</p>
+    </article>
+  </div>
+
+  <footer>Mockup only. The passage, melody and seating are scripted to show the effects and are not read from a score. Stage colors, section colors and seating follow the app's renderer.</footer>
+</div>
+
+<script>
+(() => {
+  // ---------- passage ----------
+  const BPM = 72, BEAT = 60 / BPM, BARS = 8;
+  const SEC = { Strings: "#e2b04c", Woodwinds: "#5cba9a", Brass: "#e8705e", Percussion: "#9298e0" };
+  const LADDER = [0, 0.26, 0.36, 0.48, 0.6, 0.74, 0.88, 1]; // silent, pp … fff
+  const [PP, P, MP, MF, F, FF] = [1, 2, 3, 4, 5, 6];
+  const range = (a, b, step) => { const out = []; for (let x = a; x < b - 1e-9; x += step) out.push(x); return out; };
+  const CONDUCTOR = { x: 0.5, y: 0.93 };
+  const seat = (r, a) => ({ x: CONDUCTOR.x + Math.sin(a) * r, y: CONDUCTOR.y - Math.cos(a) * r * (16 / 9) * 0.78 });
+
+  // level(bar, beat) → dynamic index; every(beats) → onset spacing in beats
+  const PARTS = [
+    { id: "vln1", name: "Violin I", sec: "Strings", ...seat(0.3, -0.95), every: 1, pattern: (b, m) => (b >= 7 ? range(0, m, 0.5) : null), level: (b) => (b >= 3 && b <= 6 ? P : MF) },
+    { id: "vln2", name: "Violin II", sec: "Strings", ...seat(0.33, -0.45), every: 1, pattern: (b, m) => (b >= 7 ? range(0, m, 0.5) : null), level: (b) => (b >= 3 && b <= 6 ? P : MP) },
+    { id: "vla", name: "Viola", sec: "Strings", ...seat(0.33, 0.4), every: 2, level: (b) => (b >= 3 && b <= 6 ? PP : MP) },
+    { id: "vc", name: "Cello", sec: "Strings", ...seat(0.3, 0.9), every: 2, level: () => MP },
+    { id: "cb", name: "Bass", sec: "Strings", ...seat(0.42, 1.2), every: 4, level: (b) => (b % 2 ? P : 0) },
+    { id: "fl", name: "Flute", sec: "Woodwinds", ...seat(0.46, -0.36), every: 1, pattern: (b, m) => (m === 4 ? [0, 1.5, 2.5, 3] : [0, 1.5, 2]), level: (b) => (b <= 2 || b >= 7 ? MF : 0) },
+    { id: "ob", name: "Oboe", sec: "Woodwinds", ...seat(0.46, -0.12), every: 2, level: (b) => (b >= 7 ? P : 0) },
+    { id: "cl", name: "Clarinet", sec: "Woodwinds", ...seat(0.46, 0.12), every: 1, pattern: (b, m) => (m === 4 ? [0.5, 1.5, 2.5, 3.5] : [0.5, 1.5, 2.5]), level: (b) => (b <= 2 || b >= 7 ? MP : 0) },
+    { id: "bn", name: "Bassoon", sec: "Woodwinds", ...seat(0.46, 0.36), every: 2, level: (b) => (b >= 7 ? P : 0) },
+    { id: "hn1", name: "Horn I", sec: "Brass", ...seat(0.58, -0.7), every: 1, level: (b) => (b >= 2 && b <= 7 ? F : 0) },
+    { id: "hn2", name: "Horn II", sec: "Brass", ...seat(0.58, -0.42), every: 4, level: (b) => (b >= 3 && b <= 6 ? MF : 0) },
+    { id: "tpt", name: "Trumpet", sec: "Brass", ...seat(0.58, 0.1), every: 2, level: (b) => (b >= 5 && b <= 6 ? MF : 0) },
+    { id: "tbn", name: "Trombone", sec: "Brass", ...seat(0.58, 0.5), every: 4, level: (b) => (b >= 5 && b <= 7 ? MP : 0) },
+    { id: "tba", name: "Tuba", sec: "Brass", ...seat(0.58, 0.85), every: 4, level: (b) => (b >= 5 && b <= 7 ? P : 0) },
+    { id: "timp", name: "Timpani", sec: "Percussion", ...seat(0.72, 0.6), every: 0, level: (b) => (b === 4 || b === 6 || b === 8 ? F : 0) },
+  ];
+  const byId = Object.fromEntries(PARTS.map((p) => [p.id, p]));
+  const SPOT = { parts: ["hn1", "hn2", "tpt"], from: 3, to: 7, fade: 0.6 }; // bars 3–6 (end exclusive)
+  const HORN = byId.hn1, HORN_FROM = 2, HORN_TO = 8; // bars 2–7
+
+  // Horn I melody, one note per beat (MIDI)
+  const MELODY = [53, 60, 65, 69, 72, 69, 65, 60, 62, 65, 69, 74, 72, 70, 69, 67,
+                  65, 69, 72, 77, 76, 72, 67, 60];
+  const NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
+  const noteName = (m) => NAMES[m % 12] + (Math.floor(m / 12) - 1);
+  const PART_LO = Math.min(...MELODY), PART_HI = Math.max(...MELODY);
+
+  // ---------- state ----------
+  const reducedQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const S = { t: BEAT * (3 * 4 + 1.35), rhythmStyle: "spike", playing: true, meter: 4, reduced: reducedQuery.matches };
+  const $ = (id) => document.getElementById(id);
+  const loopLen = () => BARS * S.meter * BEAT;
+  const pos = (t) => {
+    const bi = Math.floor(t / BEAT + 1e-9);
+    return { bi, bar: Math.floor(bi / S.meter) + 1, beat: (bi % S.meter) + 1, phase: t / BEAT - bi };
+  };
+  const barStart = (bar) => (bar - 1) * S.meter * BEAT;
+
+  // brightness of a part at t: written dynamic × note envelope (never touched by effects)
+  // note starts within a bar, in beats from the downbeat
+  function onsets(p, bar) {
+    if (!p.level(bar)) return [];
+    const custom = p.pattern && p.pattern(bar, S.meter);
+    if (custom) return custom;
+    if (p.every === 0) return [0];
+    return range(0, S.meter, p.every);
+  }
+  // seconds since the part's latest note start in this bar (null before the first)
+  function sinceOnset(p, t) {
+    const { bar } = pos(t);
+    const inBar = (t - barStart(bar)) / BEAT;
+    let best = null;
+    for (const o of onsets(p, bar)) if (o <= inBar + 1e-9) best = o;
+    return best === null ? null : (inBar - best) * BEAT;
+  }
+  function brightness(p, t) {
+    const { bar, beat, phase } = pos(t);
+    const lvl = p.level(bar);
+    if (!lvl) return 0;
+    if (p.every === 0) { // timpani: one hit on beat 1
+      if (beat !== 1) return 0;
+      return LADDER[lvl] * Math.exp(-phase * BEAT * 1.6);
+    }
+    const since = sinceOnset(p, t);
+    if (since === null) return 0;
+    const env = S.reduced ? 0.85 : 0.72 + 0.28 * Math.exp(-since * 3);
+    return LADDER[lvl] * env;
+  }
+
+  // horn pitch at time s (null when silent); eased glide between notes
+  function hornNote(s) {
+    if (s < barStart(HORN_FROM) || s >= barStart(HORN_TO)) return null;
+    const k = Math.floor((s - barStart(HORN_FROM)) / BEAT + 1e-9);
+    return { cur: MELODY[k % MELODY.length], prev: MELODY[(k - 1 + MELODY.length) % MELODY.length], k, since: s - barStart(HORN_FROM) - k * BEAT };
+  }
+  const glide = (n, snap) => {
+    if (snap || n.k === 0) return n.cur;
+    const u = Math.min(1, n.since / 0.14);
+    return n.prev + (n.cur - n.prev) * (1 - Math.pow(1 - u, 3));
+  };
+  const norm = (m, mode) => (mode === "fixed" ? (m - 36) / (96 - 36) : (m - PART_LO) / (PART_HI - PART_LO));
+  const edge = (t, from, to, fade, cut) => {
+    if (t < from || t >= to) return 0;
+    if (cut || fade <= 0) return 1;
+    return Math.min(1, (t - from) / fade, (to - t) / fade);
+  };
+
+  // ---------- drawing ----------
+  const hexRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const rgba = (h, a) => { const [r, g, b] = hexRgb(h); return `rgba(${r},${g},${b},${a})`; };
+  const mixWhite = (h, k) => { const [r, g, b] = hexRgb(h); const m = (c) => Math.round(c + (255 - c) * k); return `rgb(${m(r)},${m(g)},${m(b)})`; };
+
+  function fit(canvas) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+
+  function drawBackground(ctx, w, h) {
+    const g = ctx.createRadialGradient(w * 0.5, h * 0.92, 0, w * 0.5, h * 0.92, w * 0.75);
+    g.addColorStop(0, "#1a1f27"); g.addColorStop(0.5, "#12161c"); g.addColorStop(1, "#0b0e12");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = "rgba(255,255,255,0.05)"; ctx.lineWidth = 1;
+    for (const r of [0.3, 0.46, 0.58, 0.72]) {
+      ctx.beginPath();
+      for (let a = -1.3; a <= 1.3001; a += 0.05) {
+        const p = seat(r, a);
+        a === -1.3 ? ctx.moveTo(p.x * w, p.y * h) : ctx.lineTo(p.x * w, p.y * h);
+      }
+      ctx.stroke();
+    }
+    const v = ctx.createRadialGradient(w / 2, h / 2, h * 0.35, w / 2, h / 2, w * 0.7);
+    v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.55)");
+    ctx.fillStyle = v; ctx.fillRect(0, 0, w, h);
+  }
+
+  function drawGlows(ctx, w, h, t) {
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    const R = w * 0.06;
+    for (const p of PARTS) {
+      const b = brightness(p, t);
+      const x = p.x * w, y = p.y * h;
+      // seat dot so silent parts still read
+      ctx.fillStyle = "rgba(255,255,255,0.10)";
+      ctx.beginPath(); ctx.arc(x, y, Math.max(1.5, w * 0.003), 0, Math.PI * 2); ctx.fill();
+      if (b <= 0) continue;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+      g.addColorStop(0, rgba("#ffffff", 0.55 * b));
+      g.addColorStop(0.12, mixWhite(SEC[p.sec], 0.45 * b).replace("rgb", "rgba").replace(")", `,${0.95 * b})`));
+      g.addColorStop(0.45, rgba(SEC[p.sec], 0.6 * b));
+      g.addColorStop(1, rgba(SEC[p.sec], 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawLabels(ctx, w, h, emphasize, noConductor) {
+    const size = Math.max(8, w * 0.0135);
+    ctx.font = `500 ${size}px Inter, system-ui, sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    for (const p of PARTS) {
+      ctx.fillStyle = emphasize && emphasize.includes(p.id) ? "rgba(236,230,218,0.82)" : "rgba(236,230,218,0.42)";
+      ctx.fillText(p.name, p.x * w, p.y * h + w * 0.022);
+    }
+    if (noConductor) return;
+    ctx.font = `600 ${Math.max(7, w * 0.011)}px Inter, system-ui, sans-serif`;
+    ctx.fillStyle = "rgba(236,230,218,0.38)";
+    ctx.fillText("C O N D U C T O R", w * 0.5, h * 0.955);
+  }
+
+  function corner(ctx, w, text, accent) {
+    ctx.font = `600 ${Math.max(9, w * 0.016)}px Inter, system-ui, sans-serif`;
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    ctx.fillStyle = accent ? "rgba(215,174,85,0.95)" : "rgba(236,230,218,0.5)";
+    ctx.fillText(text, w * 0.02, w * 0.018);
+  }
+
+  // ---- Spotlight ----
+  const spotLayer = document.createElement("canvas");
+  function drawSpot(t) {
+    const { ctx, w, h } = fit($("c-spot"));
+    drawBackground(ctx, w, h);
+    const on = $("spot-on").checked;
+    const env = edge(t, barStart(SPOT.from), barStart(SPOT.to), SPOT.fade, S.reduced);
+    const dark = (+$("spot-dark").value / 100) * env;
+    if (on && dark > 0) {
+      const dpr = ctx.getTransform().a;
+      spotLayer.width = w * dpr; spotLayer.height = h * dpr;
+      const s = spotLayer.getContext("2d");
+      s.setTransform(dpr, 0, 0, dpr, 0, 0);
+      s.fillStyle = `rgba(2,3,5,${dark})`; s.fillRect(0, 0, w, h);
+      s.globalCompositeOperation = "destination-out";
+      const feather = [0, 0.07, 0.1, 0.14][+$("spot-feather").value] * w;
+      for (const id of SPOT.parts) {
+        const p = byId[id], x = p.x * w, y = p.y * h;
+        const g = s.createRadialGradient(x, y, feather * 0.25, x, y, feather);
+        g.addColorStop(0, "rgba(0,0,0,1)"); g.addColorStop(1, "rgba(0,0,0,0)");
+        s.fillStyle = g; s.beginPath(); s.arc(x, y, feather, 0, Math.PI * 2); s.fill();
+      }
+      ctx.drawImage(spotLayer, 0, 0, w, h);
+    }
+    drawGlows(ctx, w, h, t); // glows on top, unchanged
+    drawLabels(ctx, w, h, on && env > 0 ? SPOT.parts : null);
+    const { bar } = pos(t);
+    corner(ctx, w, env > 0 ? (on ? "Spotlight · Horns, Trumpet" : "Spotlight off") : bar < SPOT.from ? "Spotlight starts at bar 3" : "Spotlight ended at bar 6", on && env > 0);
+  }
+
+  // ---- Conductor pulse ----
+  function drawPulse(t) {
+    const { ctx, w, h } = fit($("c-pulse"));
+    drawBackground(ctx, w, h);
+    drawGlows(ctx, w, h, t);
+    drawLabels(ctx, w, h);
+    const { beat, phase } = pos(t);
+    const x = CONDUCTOR.x * w, y = CONDUCTOR.y * h - w * 0.012;
+    const down = beat === 1;
+    const str = +$("pulse-str").value / 100;
+    const emph = +$("pulse-down").value / 10;
+    const s = Math.min(1, (down ? emph : 1) * str * 0.55);
+    const base = w * 0.006;
+    if (!$("pulse-on").checked) {
+      ctx.fillStyle = "rgba(236,230,218,0.35)"; ctx.beginPath(); ctx.arc(x, y, base, 0, Math.PI * 2); ctx.fill();
+      corner(ctx, w, "Pulse off");
+      return;
+    }
+    const color = down ? "#d7ae55" : "#ece6da";
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    if (S.reduced) {
+      const k = phase < 0.4 ? s : 0.12;
+      ctx.fillStyle = rgba(color, 0.35 + 0.6 * k);
+      ctx.beginPath(); ctx.arc(x, y, base * (1 + 0.6 * k), 0, Math.PI * 2); ctx.fill();
+    } else {
+      const swell = Math.exp(-phase * 6) * s;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, base * 6 * (1 + swell));
+      g.addColorStop(0, rgba(color, 0.55 * swell)); g.addColorStop(1, rgba(color, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, base * 6 * (1 + swell), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = rgba(color, 0.4 + 0.6 * swell);
+      ctx.beginPath(); ctx.arc(x, y, base * (1 + 0.8 * swell), 0, Math.PI * 2); ctx.fill();
+      if ($("pulse-ring").checked) {
+        const rr = w * (down ? 0.09 : 0.05) * (0.2 + 0.8 * (1 - Math.pow(1 - phase, 3)));
+        ctx.strokeStyle = rgba(color, (1 - phase) * s * 0.7);
+        ctx.lineWidth = down ? 1.6 : 1;
+        ctx.beginPath(); ctx.arc(x, y, rr, Math.PI, 2 * Math.PI); ctx.stroke();
+      }
+    }
+    ctx.restore();
+    corner(ctx, w, `Beat ${beat} of ${S.meter}${down ? " · downbeat" : ""}`, down);
+  }
+
+  // ---- Rhythm line ----
+  const SECTIONS = ["Strings", "Woodwinds", "Brass", "Percussion"];
+  // one mixed line: particles cycle Strings, Woodwinds, Brass, Percussion along it
+  const LINE_N = 76;
+  const LINE_X0 = 0.06, LINE_X1 = 0.94;
+  const LINE = Array.from({ length: LINE_N }, (_, k) => ({ sec: SECTIONS[k % SECTIONS.length], u: LINE_X0 + (k / (LINE_N - 1)) * (LINE_X1 - LINE_X0) }));
+  function beatStrength(offset) {
+    if (Math.abs(offset) < 1e-6) return 1;
+    if (S.meter === 4 && Math.abs(offset - 2) < 1e-6) return 0.72;
+    if (Math.abs(offset - Math.round(offset)) < 1e-6) return 0.55;
+    return 0.38;
+  }
+  function drawRhythm(t) {
+    const { ctx, w, h } = fit($("c-rhythm"));
+    drawBackground(ctx, w, h);
+    drawGlows(ctx, w, h, t);
+    const on = $("rhythm-on").checked;
+    drawLabels(ctx, w, h, null, on);
+    if (!on) {
+      ctx.fillStyle = "rgba(236,230,218,0.35)"; ctx.beginPath(); ctx.arc(CONDUCTOR.x * w, CONDUCTOR.y * h - w * 0.012, w * 0.006, 0, Math.PI * 2); ctx.fill();
+      corner(ctx, w, "Rhythm line off"); return;
+    }
+    const mode = $("rhythm-height").value, size = +$("rhythm-size").value / 100;
+    const baseY = h * 0.95, H = h * 0.13 * size, spread = 0.045;
+    const { bar } = pos(t);
+    const inBar = (t - barStart(bar)) / BEAT;
+    // each part that just started a note lifts its own section's particles under its seat
+    const hits = [];
+    for (const p of PARTS) {
+      const since = sinceOnset(p, t);
+      if (since === null || since > 0.6) continue;
+      const offset = inBar - since / BEAT;
+      const strength = mode === "fixed" ? 0.8 : beatStrength(Math.round(offset * 2) / 2);
+      const decay = S.reduced ? (since < 0.18 ? 1 : 0) : Math.exp(-since * 9);
+      if (decay > 0.01) hits.push({ sec: p.sec, x: p.x, strength, decay });
+    }
+    const light = S.rhythmStyle === "light";
+    const hideRest = $("rhythm-hide").checked;
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    for (const q of LINE) {
+      let a = 0;
+      for (const hit of hits) {
+        if (hit.sec !== q.sec) continue;
+        if (light) { // stays on the line; beat strength widens the flash, brightness is the same for every note start
+          const d = (q.u - hit.x) / (spread * (0.55 + 0.9 * hit.strength));
+          a = Math.max(a, hit.decay * Math.exp(-d * d));
+        } else {
+          const d = (q.u - hit.x) / spread;
+          a = Math.max(a, hit.strength * hit.decay * Math.exp(-d * d));
+        }
+      }
+      const px = q.u * w;
+      const py = S.reduced || light ? baseY : baseY - a * H;
+      const lit = S.reduced ? a : Math.min(1, a * 1.4);
+      const sz = w * (0.0026 + (light ? 0.0035 : 0.002) * lit);
+      if (light && !S.reduced && lit > 0.03) { // bloom
+        const bloom = ctx.createRadialGradient(px, py, 0, px, py, w * 0.022);
+        bloom.addColorStop(0, rgba(SEC[q.sec], 0.32 * lit)); bloom.addColorStop(1, rgba(SEC[q.sec], 0));
+        ctx.fillStyle = bloom; ctx.beginPath(); ctx.arc(px, py, w * 0.022, 0, Math.PI * 2); ctx.fill();
+      }
+      if (!light && !S.reduced && a > 0.04) {
+        ctx.strokeStyle = rgba(SEC[q.sec], 0.25 * a); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(px, baseY); ctx.lineTo(px, py); ctx.stroke();
+      }
+      if (hideRest && lit < 0.02) continue;
+      const g = ctx.createRadialGradient(px, py, 0, px, py, sz * 2.6);
+      g.addColorStop(0, rgba("#ffffff", (hideRest ? 0 : 0.12) + 0.75 * lit));
+      g.addColorStop(0.4, rgba(SEC[q.sec], (hideRest ? 0 : 0.35) + (hideRest ? 0.95 : 0.6) * lit));
+      g.addColorStop(1, rgba(SEC[q.sec], 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, sz * 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    corner(ctx, w, `Rhythm · ${light ? "light up" : "spike up"} · ${mode === "fixed" ? "even" : "beat strength"}`, true);
+  }
+
+  // ---- Pitch ring ----
+  function drawRing(t) {
+    const { ctx, w, h } = fit($("c-ring"));
+    drawBackground(ctx, w, h);
+    drawGlows(ctx, w, h, t);
+    drawLabels(ctx, w, h, ["hn1"]);
+    const n = hornNote(t);
+    if (!n) { corner(ctx, w, "Horn I rests"); return; }
+    corner(ctx, w, `Horn I · ${noteName(n.cur)}`, true);
+    if (!$("ring-on").checked) return;
+    const env = edge(t, barStart(HORN_FROM), barStart(HORN_TO), 0.3, S.reduced);
+    const m = glide(n, S.reduced);
+    const u = Math.max(0, Math.min(1, norm(m, $("ring-range").value)));
+    const R = w * (0.03 + 0.07 * u);
+    const N = +$("ring-n").value;
+    const x = HORN.x * w, y = HORN.y * h;
+    const spin = S.reduced ? 0 : t * 0.35;
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < N; i++) {
+      const jit = S.reduced ? 0 : Math.sin(i * 12.9898 + n.k * 78.233) * 0.06;
+      const a = (i / N) * Math.PI * 2 + spin;
+      const rr = R * (1 + jit);
+      const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr * 0.92;
+      const sz = w * 0.0042;
+      const g = ctx.createRadialGradient(px, py, 0, px, py, sz * 3);
+      g.addColorStop(0, rgba("#ffffff", 0.9 * env)); g.addColorStop(0.35, rgba(SEC.Brass, 0.75 * env)); g.addColorStop(1, rgba(SEC.Brass, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, sz * 3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ---- Pitch rise ----
+  function drawRise(t) {
+    const { ctx, w, h } = fit($("c-rise"));
+    drawBackground(ctx, w, h);
+    drawGlows(ctx, w, h, t);
+    drawLabels(ctx, w, h, ["hn1"]);
+    const n = hornNote(t);
+    corner(ctx, w, n ? `Horn I · ${noteName(n.cur)}` : "Horn I rests", !!n);
+    if (!$("rise-on").checked) return;
+    const mode = $("rise-range").value;
+    const x0 = HORN.x * w + w * 0.035, y0 = HORN.y * h;
+    const span = h * 0.26;
+    const yOf = (m) => y0 - (Math.max(0, Math.min(1, norm(m, mode))) - 0.5) * span;
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    if (S.reduced) {
+      if (n) {
+        const y = yOf(n.cur);
+        ctx.strokeStyle = rgba(SEC.Brass, 0.5); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x0 - w * 0.012, y); ctx.lineTo(x0 + w * 0.02, y); ctx.stroke();
+        ctx.fillStyle = rgba("#ffffff", 0.9);
+        ctx.beginPath(); ctx.arc(x0 + w * 0.004, y, w * 0.005, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore(); return;
+    }
+    const L = +$("rise-len").value / 10, speed = w * 0.09, step = 1 / 18;
+    for (let s = t; s > t - L; s -= step) {
+      if (s < 0) break;
+      const ns = hornNote(s);
+      if (!ns) continue;
+      const age = t - s, life = 1 - age / L;
+      const seed = Math.sin(Math.round(s / step) * 12.9898) * 43758.5453;
+      const jx = (seed - Math.floor(seed) - 0.5) * w * 0.006;
+      const px = x0 + age * speed + jx;
+      const py = yOf(glide(ns, false)) - age * w * 0.004;
+      const sz = w * (0.002 + 0.0022 * life);
+      const g = ctx.createRadialGradient(px, py, 0, px, py, sz * 2.6);
+      g.addColorStop(0, rgba("#ffffff", 0.6 * life)); g.addColorStop(0.4, rgba(SEC.Brass, 0.5 * life)); g.addColorStop(1, rgba(SEC.Brass, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, sz * 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ---------- sound (Web Audio synth, same clock as the visuals) ----------
+  // Harmony per bar, as MIDI triads; each part picks a chord tone and an octave.
+  const CHORDS = [[53, 57, 60], [53, 57, 60], [50, 53, 57], [46, 50, 53], [53, 57, 60], [48, 52, 55], [53, 57, 60], [53, 57, 60]];
+  const VOICING = {
+    vln1: [2, 12], vln2: [1, 12], vla: [0, 12], vc: [0, -12], cb: [0, -24],
+    fl: [2, 24], ob: [1, 12], cl: [0, 12], bn: [0, -12],
+    hn2: [1, 0], tpt: [2, 12], tbn: [0, 0], tba: [0, -24], timp: [0, -24],
+  };
+  const TIMBRE = {
+    Strings: { wave: "sawtooth", cutoff: 1900, attack: 0.05, release: 0.18, gain: 0.55 },
+    Woodwinds: { wave: "triangle", cutoff: 3200, attack: 0.03, release: 0.1, gain: 0.8 },
+    Brass: { wave: "sawtooth", cutoff: 1300, attack: 0.04, release: 0.12, gain: 0.6 },
+  };
+  const midiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+  const Audio = (() => {
+    let ac = null, master = null, anchor = 0, schedUntil = 0, timer = null;
+    const live = new Set();
+    const enabled = () => $("sound").checked;
+    const running = () => !!ac && ac.state === "running" && enabled() && S.playing;
+
+    function ensure() {
+      if (!enabled()) return;
+      if (!ac) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) { $("sound-hint").textContent = "· not supported in this browser"; return; }
+        ac = new AC();
+        const comp = ac.createDynamicsCompressor();
+        master = ac.createGain(); master.gain.value = 0.55;
+        master.connect(comp); comp.connect(ac.destination);
+      }
+      if (ac.state !== "running") ac.resume();
+      $("sound-hint").textContent = "";
+      resync();
+    }
+
+    function stopAll() {
+      if (!ac) return;
+      const now = ac.currentTime;
+      for (const v of live) {
+        v.g.gain.cancelScheduledValues(now);
+        v.g.gain.setTargetAtTime(0, now, 0.02);
+        v.oscs.forEach((o) => { try { o.stop(now + 0.12); } catch (e) {} });
+      }
+      live.clear();
+    }
+
+    function resync() {
+      stopAll();
+      if (!ac) return;
+      anchor = ac.currentTime - S.t;
+      schedUntil = S.t - 0.01;
+      if (running()) { tick(); if (!timer) timer = setInterval(tick, 25); }
+      else if (timer) { clearInterval(timer); timer = null; }
+    }
+
+    function voice(oscs, g, start, end) {
+      const v = { oscs, g };
+      live.add(v);
+      oscs.forEach((o) => { o.start(start); o.stop(end + 0.3); });
+      oscs[0].onended = () => live.delete(v);
+    }
+
+    function playNote(p, midi, when, dur, level) {
+      const amp = Math.pow(LADDER[level], 1.6) * 0.16;
+      if (p.sec === "Percussion") { // timpani: low sine with a falling pitch
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(midiHz(midi) * 1.08, when);
+        o.frequency.exponentialRampToValueAtTime(midiHz(midi), when + 0.12);
+        g.gain.setValueAtTime(0, when);
+        g.gain.linearRampToValueAtTime(amp * 2.2, when + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0005, when + 1.1);
+        o.connect(g); g.connect(master);
+        voice([o], g, when, when + 1.1);
+        return;
+      }
+      const tb = TIMBRE[p.sec];
+      const wave = p.id === "fl" ? "sine" : tb.wave;
+      const o1 = ac.createOscillator(), o2 = ac.createOscillator();
+      o1.type = o2.type = wave;
+      o1.frequency.value = midiHz(midi); o2.frequency.value = midiHz(midi);
+      o2.detune.value = p.sec === "Strings" ? 7 : 3;
+      const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = tb.cutoff; f.Q.value = 0.7;
+      if (p.sec === "Brass") {
+        f.frequency.setValueAtTime(tb.cutoff * 0.6, when);
+        f.frequency.linearRampToValueAtTime(tb.cutoff * 1.4, when + 0.08);
+        f.frequency.setTargetAtTime(tb.cutoff, when + 0.08, 0.15);
+      }
+      const g = ac.createGain();
+      const peak = amp * tb.gain;
+      const end = when + Math.max(0.08, dur);
+      g.gain.setValueAtTime(0, when);
+      g.gain.linearRampToValueAtTime(peak, when + tb.attack);
+      g.gain.setTargetAtTime(peak * 0.75, when + tb.attack, 0.2);
+      g.gain.setValueAtTime(peak * 0.75, end);
+      g.gain.setTargetAtTime(0, end, tb.release / 3);
+      o1.connect(f); o2.connect(f); f.connect(g); g.connect(master);
+      voice([o1, o2], g, when, end + tb.release);
+    }
+
+    function pitchFor(p, bar, offset, idx, absLoopTime) {
+      if (p.id === "hn1") { const n = hornNote(absLoopTime + 1e-6); return n ? n.cur : null; }
+      const chord = CHORDS[bar - 1];
+      const [tone, oct] = VOICING[p.id];
+      const runs = p.pattern && p.pattern(bar, S.meter) && p.sec === "Strings";
+      const ti = (tone + (runs ? idx % 2 : 0)) % 3;
+      return chord[ti] + oct + (runs && idx % 4 === 3 ? 12 : 0);
+    }
+
+    function tick() {
+      if (!running()) return;
+      const now = ac.currentTime - anchor;
+      const until = now + 0.2;
+      const barLen = S.meter * BEAT, L = loopLen();
+      for (let k = Math.floor(Math.max(0, schedUntil) / barLen); k * barLen < until; k++) {
+        const bar = (((k % BARS) + BARS) % BARS) + 1;
+        for (const p of PARTS) {
+          const lvl = p.level(bar);
+          if (!lvl) continue;
+          const list = onsets(p, bar);
+          list.forEach((o, idx) => {
+            const m = k * barLen + o * BEAT;
+            if (m < schedUntil || m >= until) return;
+            const next = idx + 1 < list.length ? list[idx + 1] : S.meter;
+            const dur = Math.min(1.6, (next - o) * BEAT * 0.92);
+            const midi = pitchFor(p, bar, o, idx, ((m % L) + L) % L);
+            if (midi == null) return;
+            playNote(p, midi, Math.max(ac.currentTime, anchor + m), dur, lvl);
+          });
+        }
+      }
+      schedUntil = until;
+    }
+
+    return {
+      ensure, resync, running,
+      loopTime: () => { const L = loopLen(); return (((ac.currentTime - anchor) % L) + L) % L; },
+    };
+  })();
+  $("sound").addEventListener("change", () => {
+    if ($("sound").checked) Audio.ensure(); else Audio.resync();
+  });
+  const firstGesture = () => { if ($("sound").checked) Audio.ensure(); window.removeEventListener("pointerdown", firstGesture, true); window.removeEventListener("keydown", firstGesture, true); };
+  window.addEventListener("pointerdown", firstGesture, true);
+  window.addEventListener("keydown", firstGesture, true);
+
+  // ---------- UI ----------
+  const ICON_PAUSE = '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>';
+  const ICON_PLAY = '<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/>';
+  function syncPlay() {
+    $("play-icon").innerHTML = S.playing ? ICON_PAUSE : ICON_PLAY;
+    $("play-text").textContent = S.playing ? "Pause" : "Play";
+    $("play").setAttribute("aria-label", S.playing ? "Pause" : "Play");
+  }
+  function buildBeats() {
+    $("beats").innerHTML = Array.from({ length: S.meter }, (_, i) => `<i class="${i === 0 ? "down" : ""}">${i + 1}</i>`).join("");
+  }
+  $("play").addEventListener("click", () => { S.playing = !S.playing; syncPlay(); Audio.resync(); });
+  $("scrub").addEventListener("input", (e) => { S.t = (+e.target.value / 1000) * loopLen(); Audio.resync(); });
+  function setMeter(m) {
+    const frac = S.t / loopLen();
+    S.meter = m; S.t = frac * loopLen();
+    Audio.resync();
+    $("m4").setAttribute("aria-pressed", m === 4); $("m3").setAttribute("aria-pressed", m === 3);
+    buildBeats();
+  }
+  function setRhythmStyle(v) {
+    S.rhythmStyle = v;
+    $("rs-spike").setAttribute("aria-pressed", v === "spike");
+    $("rs-light").setAttribute("aria-pressed", v === "light");
+    $("rhythm-size-wrap").hidden = v === "light";
+  }
+  $("rs-spike").addEventListener("click", () => setRhythmStyle("spike"));
+  $("rs-light").addEventListener("click", () => setRhythmStyle("light"));
+  $("m4").addEventListener("click", () => setMeter(4));
+  $("m3").addEventListener("click", () => setMeter(3));
+  $("reduced").checked = S.reduced;
+  $("reduced").addEventListener("change", (e) => { S.reduced = e.target.checked; });
+  const outputs = {
+    "spot-dark": (v) => v + "%",
+    "spot-feather": (v) => ["", "Tight", "Medium", "Wide"][v],
+    "pulse-str": (v) => v + "%",
+    "pulse-down": (v) => "×" + (v / 10).toFixed(1),
+    "ring-n": (v) => v,
+    "rhythm-size": (v) => v + "%",
+    "rise-len": (v) => (v / 10).toFixed(1) + " s",
+  };
+  for (const [id, f] of Object.entries(outputs)) {
+    const upd = () => { $(id + "-o").textContent = f(+$(id).value); };
+    $(id).addEventListener("input", upd); upd();
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (S.playing) S.t = Audio.running() ? Audio.loopTime() : (S.t + dt) % loopLen();
+    const t = S.t, { bar, beat } = pos(t);
+    $("readout").innerHTML = `Bar <b>${bar}</b> of ${BARS} · beat <b>${beat}</b>`;
+    if (document.activeElement !== $("scrub")) $("scrub").value = Math.round((t / loopLen()) * 1000);
+    [...$("beats").children].forEach((el, i) => el.classList.toggle("on", i === beat - 1));
+    drawSpot(t); drawPulse(t); drawRhythm(t); drawRing(t); drawRise(t);
+    requestAnimationFrame(frame);
+  }
+  buildBeats(); syncPlay();
+  requestAnimationFrame(frame);
+})();
+</script>

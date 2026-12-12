@@ -429,7 +429,11 @@ function RecordingCard({ upload, phase, name }: { upload: ReturnType<typeof useU
         </div>
       )}
 
-      <p className="mt-4 text-xs text-ink-3">No recording? Playback is generated from the score and the Sync step is skipped.</p>
+      <p className="mt-4 text-xs text-ink-3">
+        {phase === "done"
+          ? "Next, Sync lines the recording up with the score, bar by bar."
+          : "No recording? Playback is generated from the score and the Sync step is skipped."}
+      </p>
       <input
         ref={inputRef}
         type="file"

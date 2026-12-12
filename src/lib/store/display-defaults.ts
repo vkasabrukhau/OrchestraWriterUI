@@ -2,6 +2,7 @@ import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { DEFAULT_SECTION_COLORS } from "@/shared/sections";
 import { defaultPositions } from "@/lib/visualizer/seating";
+import { detectArrangement } from "@/lib/visualizer/arrangements";
 
 /**
  * Display settings for a freshly parsed score: every part visible on the
@@ -19,5 +20,6 @@ export function defaultDisplay(infoMap: InfoMap): DisplaySettings {
     labelMode: "sections",
     reducedMotion: false,
     glowScale: 1,
+    layout: { style: "standard", preset: detectArrangement(infoMap.instruments), confirmed: false },
   };
 }

@@ -1,22 +1,40 @@
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
+import { colorKey, sectionColorsOf } from "@/lib/visualizer/scene";
 import type { InfoMap } from "@/shared/info-map";
+import type { MotifMap } from "@/shared/motifs";
 import type { DisplaySettings } from "@/shared/project-file";
 import type { MeasureAlignment } from "@/shared/sync";
-import { recordingToScoreTime } from "@/shared/sync";
+import { recordingToScoreTime, scoreToRecordingTime } from "@/shared/sync";
 import {
   BRAVURA_SAMPLE,
-  Canvas2DGlowRenderer,
-  FrameEngine,
-  buildScene,
+  EMPTY_EFFECT_LAYERS,
+  buildEffectFx,
+  buildEffectLayers,
+  drawEffects,
+  effectSprites,
+  hasEffects,
+  shadeOf,
   computeLabels,
+  partColor,
+  trailKeyItems,
+  bandKeyItems,
+  motifKeyAt,
+  drawMotifKey,
+  motifKeyBounds,
   drawCaption,
+  drawGuides,
   drawLabels,
   drawLegend,
+  drawLegendNotes,
   legendBounds,
+  measureAtScoreTime,
   placeLabels,
   resolveLabelStyle,
+  resolveStagePalette,
+  retargetLeaders,
   visibleSections,
 } from "@/lib/visualizer";
+import { composeFrame, displayLayer, GlowTrack, legendNotes, prepareEvents, WebGLGlowRenderer, type AudioDrive } from "@/lib/visualizer/glow";
 import {
   AUDIO_BITRATE,
   AUDIO_CHUNK_FRAMES,
@@ -48,6 +66,12 @@ export interface RenderMp4Options {
   aligned: MeasureAlignment[];
   /** uploaded recording or renderScoreToAudioBuffer() output; null = silent video */
   audio: AudioBuffer | null;
+  /**
+   * Recording-wide intensity for the scene: features of the uploaded recording
+   * (featuresFor), or NEUTRAL_DRIVE for generated playback. Never analyze the
+   * synthesized audio.
+   */
+  drive: AudioDrive;
   /** seconds of video (recording time when aligned, else score time) */
   durationSec: number;
   resolution: ExportResolution;
@@ -64,6 +88,8 @@ export interface RenderMp4Options {
   caption?: boolean;
   /** draw the pp → fff legend (and a section color key when labels are off) top-left (default true) */
   legend?: boolean;
+  /** kept motifs draw rings, particles and a key (ADR 0035), unless display.showMotifs is off */
+  motifs?: MotifMap | null;
 }
 
 export interface RenderMp4Result {
@@ -89,9 +115,14 @@ export function mp4ExportUnsupportedReason(): string | null {
 }
 
 /**
- * Render the visual frame by frame with the same Canvas2DGlowRenderer and
- * FrameEngine as Preview, draw labels and a caption on the canvas, encode
- * with WebCodecs and mux to MP4 with mp4-muxer.
+ * Render the visual frame by frame with the same scene evaluator and
+ * WebGLGlowRenderer as Preview, copy each WebGL frame into a 2D canvas, draw
+ * the stage guides, labels, legend and caption over it, encode with
+ * WebCodecs and mux to MP4 with mp4-muxer.
+ *
+ * Every input is captured when the job starts: the score, display, timing
+ * (applied alignment for an uploaded recording, score timing otherwise) and
+ * the recording features. Edits made while it runs do not reach this video.
  */
 export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Result> {
   const unsupported = mp4ExportUnsupportedReason();
@@ -115,24 +146,12 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
   const lw = EXPORT_LOGICAL.width;
   const lh = EXPORT_LOGICAL.height;
 
-  // A real <canvas> (not OffscreenCanvas): the renderer relies on ctx.filter.
-  // mount/resize read the stage tokens from document.documentElement, so the
-  // video uses the same --stage* colors (Direction A or B) as Preview.
-  const canvas = document.createElement("canvas");
-  const renderer = new Canvas2DGlowRenderer({ maxDpr: dpr });
-  renderer.mount(canvas);
-  renderer.resize(lw, lh, dpr);
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width;
-    canvas.height = height;
-  }
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Could not create a canvas for the export.");
+  // the guides use the same --stage* tokens (Direction A or B) as Preview
+  const palette = resolveStagePalette();
 
   const bitrate = options.videoBitrate ?? defaultVideoBitrate(resolution, frameRate);
   const video = await pickVideoConfig(resolution, width, height, frameRate, bitrate);
   if (!video) {
-    renderer.destroy();
     throw new Error(`This browser cannot encode ${RESOLUTIONS[resolution].label} video. Try a lower resolution.`);
   }
   if (muxCodecFor(video.codec) !== "avc") {
@@ -164,12 +183,36 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
     if (encodeError) throw new Error(`Encoding failed: ${encodeError.message}`);
   };
 
+  // The glow renders in WebGL at the output size; each frame is copied into the
+  // 2D canvas the encoder reads, under the guides, labels, legend and caption.
+  // Created after the encoder probes, so nothing can throw between here and
+  // the finally that releases the context.
+  const glCanvas = document.createElement("canvas");
+  const renderer = new WebGLGlowRenderer({ preserveDrawingBuffer: true, releaseContext: true });
+  const canvas = document.createElement("canvas");
+  let lost: string | null = null;
   try {
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) throw new Error("Could not create a canvas for the export.");
+    renderer.mount(glCanvas);
+    renderer.resize(width, height);
+    if (!renderer.ready) throw new Error("The graphics context is unavailable, so the visualizer cannot render. Try again.");
+    glCanvas.addEventListener("webglcontextlost", () => (lost = "The graphics context was lost during the export. Try again."));
     videoEncoder.configure(video);
 
-    const engine = new FrameEngine(infoMap);
+    // effects (ADR 0039): built once, sampled at score time per frame, drawn over the copied glow frame
+    const motifFx = display.showMotifs !== false ? buildEffectFx(infoMap, display, options.motifs) : null;
+    const effectLayers = display.showMotifs !== false ? buildEffectLayers(infoMap, display) : EMPTY_EFFECT_LAYERS;
+    const effectSrc = { fx: motifFx, layers: effectLayers };
+    const showMotifs = display.showMotifs !== false && hasEffects(effectSrc);
+    const trailColor = (id: string) => partColor(infoMap, display, id);
+    // the same events Preview builds: note endpoints through the applied alignment, or score timing
+    const events = prepareEvents(infoMap, aligned.length > 0 ? (s) => scoreToRecordingTime(infoMap, aligned, s) : null);
+    const track = new GlowTrack(events, options.drive, { maxBlocks: 3 });
+    const layer = displayLayer(infoMap, display);
     const total = exportFrameCount(options.durationSec, frameRate);
-    const dtMs = 1000 / frameRate;
     const mode = display.showLabels ? display.labelMode : null;
     const totalMeasures = infoMap.measures.length;
     const showCaption = options.caption ?? true;
@@ -179,15 +222,30 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
         : {
             width: lw,
             height: lh,
-            sectionColors: display.sectionColors,
+            sectionColors: sectionColorsOf(display),
             // with labels off, the video still needs to say which color is which section
             sectionsPresent: display.showLabels ? [] : visibleSections(infoMap, display),
+            // once parts were regrouped, the key names the color groups instead
+            ...(display.groups && !display.showLabels ? { key: colorKey(infoMap, display) } : {}),
             style,
           };
     const legend = legendOptions ? legendBounds(ctx, legendOptions) : null;
+    // rule and transform lines go under the legend; labels keep clear of the most there can be, so they don't jump
+    const notesY = legend && legend.height > 0 ? legend.y + legend.height + 8 : 16;
+    const allNotes = drawLegendNotes(ctx, 16, notesY, legendNotes(infoMap, display, 0, true), style, false);
+    const avoidRight = Math.max(legend ? legend.x + legend.width : 0, allNotes.width > 0 ? allNotes.x + allNotes.width : 0);
+    const avoidBottom = Math.max(legend ? legend.y + legend.height : 0, allNotes.height > 0 ? allNotes.y + allNotes.height : 0);
+    // the motif key sits under the legend and its notes; sized with every statement counted, so it never grows mid-video
+    const motifKeyAt0 = { x: 16, y: Math.max(16, avoidBottom > 0 ? avoidBottom + 8 : 16) };
+    const motifKeyBox =
+      showMotifs && options.legend !== false
+        ? motifKeyBounds(ctx, { ...motifKeyAt0, items: [...(motifFx ? motifKeyAt(motifFx.index, Infinity) : []), ...trailKeyItems(effectLayers, null, trailColor), ...bandKeyItems(effectLayers.bands, null)], style })
+        : null;
+    const keyRight = motifKeyBox && motifKeyBox.width > 0 ? motifKeyBox.x + motifKeyBox.width : 0;
+    const keyBottom = motifKeyBox && motifKeyBox.height > 0 ? motifKeyBox.y + motifKeyBox.height : 0;
     const placeOptions = {
       bottomInset: showCaption ? 22 : 0,
-      avoidTopLeft: legend ? { right: legend.x + legend.width, bottom: legend.y + legend.height } : undefined,
+      avoidTopLeft: Math.max(avoidRight, keyRight) > 0 ? { right: Math.max(avoidRight, keyRight), bottom: Math.max(avoidBottom, keyBottom) } : undefined,
     };
     const keyEvery = options.keyframeIntervalSec ?? 2;
 
@@ -195,17 +253,29 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
     for (let i = 0; i < total; i++) {
       checkAbort();
       throwIfFailed();
-      const tRecording = frameTimeSec(i, frameRate);
-      const tScore = aligned.length > 0 ? recordingToScoreTime(infoMap, aligned, tRecording) : tRecording;
-      // first frame snaps (no fade-in from black); afterwards the envelope runs in video time
-      const frame = engine.compute(tScore, i === 0 ? 1000 : dtMs, display.reducedMotion);
-      renderer.render(buildScene(infoMap, display, frame, { showSeating: true, showConductor: true }));
+      if (lost) throw new Error(lost);
+      // transport time drives the scene; score time only names the bar
+      const tTransport = frameTimeSec(i, frameRate);
+      const tScore = aligned.length > 0 ? recordingToScoreTime(infoMap, aligned, tTransport) : tTransport;
+      const composed = composeFrame(events, options.drive, track, layer, { time: tTransport, scoreTime: tScore, reducedMotion: display.reducedMotion });
+      const sprites = showMotifs ? effectSprites(infoMap, display, effectSrc, composed, { time: tScore, reducedMotion: display.reducedMotion }) : null;
+      composed.frame.shade = sprites ? shadeOf(sprites.spotlights) : undefined;
+      renderer.render(composed.frame);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(glCanvas, 0, 0, width, height);
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const layout = mode ? placeLabels(computeLabels(infoMap, display, frame.parts, mode), lw, lh, placeOptions) : [];
-      drawLabels(ctx, layout, { width: lw, height: lh, showConductor: true, style });
+      if (sprites) drawEffects(ctx, sprites, { w: lw, h: lh });
+      // the rhythm line takes the conductor point's place while it shows
+      const conductorFade = sprites?.conductorFade ?? 0;
+      drawGuides(ctx, { width: lw, height: lh, palette, seating: true, conductor: true, conductorOpacity: 1 - conductorFade });
+      const rendered = new Map(composed.rendered.map((r) => [r.id, r]));
+      const layout = mode ? retargetLeaders(placeLabels(computeLabels(infoMap, display, composed.activity, mode, false, composed.remapped, composed.colors), lw, lh, placeOptions), rendered, lw, lh) : [];
+      drawLabels(ctx, layout, { width: lw, height: lh, showConductor: conductorFade <= 0.5, style });
       if (legendOptions) drawLegend(ctx, legendOptions);
-      if (showCaption) drawCaption(ctx, { title: options.title, detail: captionDetail(frame.measure, totalMeasures) }, { width: lw, height: lh, style });
+      drawLegendNotes(ctx, 16, notesY, legendNotes(infoMap, display, tScore), style);
+      if (motifKeyBox) drawMotifKey(ctx, { ...motifKeyAt0, items: [...(motifFx ? motifKeyAt(motifFx.index, tScore) : []), ...trailKeyItems(effectLayers, tScore, trailColor), ...bandKeyItems(effectLayers.bands, tScore)], style });
+      if (showCaption) drawCaption(ctx, { title: options.title, detail: captionDetail(measureAtScoreTime(infoMap, tScore), totalMeasures) }, { width: lw, height: lh, style });
 
       const vf = new VideoFrame(canvas, { timestamp: frameTimestampUs(i, frameRate), duration: frameDurationUs(frameRate) });
       try {
@@ -280,6 +350,8 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
     renderer.destroy();
     canvas.width = 0;
     canvas.height = 0;
+    glCanvas.width = 0;
+    glCanvas.height = 0;
   }
 }
 

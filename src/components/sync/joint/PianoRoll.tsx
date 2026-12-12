@@ -1,5 +1,6 @@
 "use client";
 
+import { sectionColorsOf } from "@/lib/visualizer/scene";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
@@ -180,7 +181,7 @@ export function PianoRoll({
     }
 
     // notes, colored by section
-    const colors = display?.sectionColors ?? {};
+    const colors: Record<string, string> = sectionColorsOf(display);
     const h = Math.max(2, Math.min(10, pxPerSemi - 1));
     const notes = queryWindow(index, view.t0, view.t1);
     const dense = notes.length > plotW * 4;

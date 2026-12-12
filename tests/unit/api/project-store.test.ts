@@ -67,6 +67,7 @@ function dto(overrides: Partial<ProjectDto> = {}): ProjectDto {
     parseJobId: null,
     sync: null,
     display: null,
+    motifs: null,
     ...overrides,
   };
 }

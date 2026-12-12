@@ -19,7 +19,7 @@ Append-only. Newest entry at the bottom. Written by `/handoff`.
   the sync rules.
 
 **Decisions**
-- 0027 marker guide (proposed).
+- 0042 marker guide (proposed).
 
 **Open questions / blockers**
 - The owner asked for the guide to be "a critical part" of setup. It opens by

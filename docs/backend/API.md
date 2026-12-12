@@ -126,7 +126,7 @@ Browsers report an empty type for `.mxl` and sometimes `.musicxml`; send
 |---|---|---|---|
 | GET | `/api/projects` | | `{ projects: ProjectSummary[] }`, most recently updated first |
 | POST | `/api/projects` | `ProjectCreate` `{ title? }` (or empty) | 201 `{ project: ProjectDto }`; title defaults to `Untitled project` |
-| GET | `/api/projects/:id` | | `{ project: ProjectDto }` (includes `sync`, `display`, `audioPeaks`) |
+| GET | `/api/projects/:id` | | `{ project: ProjectDto }` (includes `sync`, `display`, `motifs`, `audioPeaks`) |
 | PATCH | `/api/projects/:id` | `ProjectPatch` `{ title?, subtitle?, composer?, movement?, stage?, programIds? }` | `{ project }`. `programIds` replaces the project's program memberships (new ones go to the end of that program's running order); every id must be your program (else 404). |
 | DELETE | `/api/projects/:id` | | 204. Deletes the project, its jobs, exports, activity, running-order entries, its recording row, and every S3 object under `users/<uid>/projects/<pid>/`. |
 | POST | `/api/projects/:id/score` | `RegisterScoreRequest` `{ key, filename }` | 202 `RegisterScoreResponse` `{ project, job }`; starts the parse-score job (below) |
@@ -135,6 +135,7 @@ Browsers report an empty type for `.mxl` and sometimes `.musicxml`; send
 | GET | `/api/projects/:id/urls` | | `ProjectUrls` `{ score, audio, infoMap, expiresInSeconds: 900 }` (presigned GETs; `null` when absent) |
 | PUT | `/api/projects/:id/sync` | `SyncState` | `{ project }`. Checked: `method` string, `averageConfidence` 0–100, `auto[]` of `{ n, startSec, confidence }`, `manual[]` of `{ id, measure, startSec }` (≤ 20 000 each). Logs a `sync` activity line. |
 | PUT | `/api/projects/:id/display` | `DisplaySettings` | `{ project }`. Checked: `visibleParts` string[], `positions`/`colors`/`sectionColors`/`sections` objects, `sections` values are sections, `showLabels`/`reducedMotion` booleans, `labelMode` `sections`/`parts`, `glowScale` 0.6–1.4. Logs an `edit` line at most once per 10 minutes per project. |
+| PUT | `/api/projects/:id/motifs` | `MotifMap` (`src/shared/motifs/types.ts`, ADR 0035) | `{ project }`. Checked by the shared `parseMotifMap`: `version` 1, `params` in range, ≤ 200 motifs, ≤ 2000 occurrences each, statuses `suggested`/`accepted`/`rejected`, note indices non-negative integers; unknown keys dropped. Logs an `edit` line at most once per 10 minutes per project. |
 | GET | `/api/projects/:id/exports` | | `{ exports: ExportDto[] }`, newest first |
 | POST | `/api/projects/:id/exports` | `RegisterExportRequest` `{ kind, filename, key, bytes, resolution?, frameRate? }` | 201 `{ export: ExportDto }`. `bytes` is read from S3 regardless of what is sent. Logs an `export` line. |
 
@@ -171,8 +172,9 @@ server process:
 If the parser returns `{ ok: false, error }`, the job fails with that error and
 the project's status becomes `failed` with the same detail. An unexpected
 exception is logged; the user sees a generic message. Registering a different
-score replaces the old one: its object and info map are deleted, `sync` and
-`display` are cleared, and a still-running older job discards its result.
+score replaces the old one: its object and info map are deleted, `sync`,
+`display` and `motifs` are cleared (motif occurrences point at the old
+notes), and a still-running older job discards its result.
 
 To read the information map: `GET /api/projects/:id/urls`, then `fetch(urls.infoMap)` (JSON `InfoMap`).
 

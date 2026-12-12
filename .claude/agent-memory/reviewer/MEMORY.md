@@ -5,3 +5,7 @@
 - [Sync revamp traps](project_sync_revamp_traps.md): marker bounds vs merge floor, chroma DTW pinned ends, range splice leaks, OSMD stamp vs seconds
 - [Owner intent priority](project_owner_intent_priority.md): criterion G (owner words) beats other criteria; watch fixes that trade owner asks away
 - [Integrated aligner traps](project_integrated_aligner_traps.md): slope jump-detect vs anchor warp, per-bar wedge stops, filterbank 190 MB, review in a worktree
+- [Customize revamp traps](project_customize_revamp_traps.md): seeded confirmed; parseDisplay; gesture; a11y; 12-07 fixes: "original" preset breaks Reset, solo chain, narrow scroll mid-drag
+- [Color groups plan traps](project_color_groups_plan_traps.md): legend misses flat recolors + group key, strict parseDisplay fails autosave, stale tick loop, dead group targets
+- [Orchestra Glow traps](project_orchestra_glow_traps.md): export GL leak, lost-context mount, drag drift, URL-keyed features; ADR 0032 drag registry order, layer session, ⌘[ back
+- [Color ranges + palettes traps](project_color_ranges_palettes_traps.md): ADR 0034: L/C blend skips legend, achromatic ends, hueTurned chroma ratchet, whole-prefs PUT

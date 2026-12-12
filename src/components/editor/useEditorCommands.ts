@@ -4,6 +4,13 @@ import { useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { buildCommands, clampPosition, matchesShortcut, NUDGE_STEP, type Commands } from "@/lib/editor/commands";
 import { useEditor } from "@/lib/store/editor";
+import { useClipUi } from "@/lib/store/effect-clips";
+import { useEditorLayout } from "@/lib/store/editor-layout";
+import { useCustomizeUi } from "@/lib/store/customize-ui";
+import { useProjectTiming } from "@/lib/store/useProjectTiming";
+import { setMaximized } from "@/lib/editor/dock";
+import { cancelActiveDrag, dragActive } from "@/lib/editor/drag";
+import { layerActions, timelineSelection } from "@/lib/editor/layer-actions";
 import { useProject } from "@/lib/store/project";
 import { usePlayback } from "@/lib/store/playback";
 import { usePreferences } from "@/lib/store/preferences";
@@ -19,7 +26,7 @@ export function useEditorCommands(projectId: string): Commands {
   const display = useProject((s) => s.display);
   const partCount = useProject((s) => s.infoMap?.instruments.length ?? 0);
   const selectedId = useEditor((s) => s.selectedId);
-  const panels = useEditor((s) => s.panels);
+  const hidden = useEditorLayout((s) => s.dock.hidden);
   const showSeating = useEditor((s) => s.showSeating);
   const showLegend = useEditor((s) => s.showLegend);
   const locked = useEditor((s) => s.locked);
@@ -28,6 +35,11 @@ export function useEditorCommands(projectId: string): Commands {
   const muted = usePlayback((s) => s.muted);
   const rate = usePlayback((s) => s.rate);
   const theme = usePreferences((s) => s.theme);
+  const picking = useCustomizeUi((s) => s.picking);
+  const context = useCustomizeUi((s) => s.context);
+  const clipboard = useCustomizeUi((s) => s.clipboard);
+  const maximized = useEditorLayout((s) => s.dock.maximized);
+  const projectClock = useProjectTiming().clock;
 
   return useMemo(() => {
     const p = useProject.getState();
@@ -45,7 +57,9 @@ export function useEditorCommands(projectId: string): Commands {
       selectedHasColor: sel ? Boolean(display?.colors[sel]) : false,
       soloed: visible.length === 1 ? visible[0] : null,
       allVisible: visible.length >= partCount,
-      panels,
+      escapable: Boolean(picking || maximized || context.kind !== "global"),
+      layer: timelineSelection(display, sel ? { kind: "global" } : context, Boolean(clipboard)),
+      panels: { editor: !hidden.includes("editor"), timeline: !hidden.includes("timeline"), score: !hidden.includes("score"), playback: !hidden.includes("playback") },
       showLabels: display?.showLabels ?? true,
       labelMode: display?.labelMode ?? "sections",
       showSeating,
@@ -70,14 +84,33 @@ export function useEditorCommands(projectId: string): Commands {
           router.push(`/projects/${projectId}/export`);
         },
         openDialog: editor.openDialog,
-        undo: p.undo,
-        redo: p.redo,
-        focusSearch: editor.focusSearch,
+        // during a drag, ⌘Z cancels the drag (no extra step) and redo waits
+        undo: () => {
+          if (!cancelActiveDrag()) p.undo();
+        },
+        redo: () => {
+          if (!dragActive()) p.redo();
+        },
+        escape: () => {
+          const ui = useCustomizeUi.getState();
+          if (ui.picking) return ui.setPicking(null);
+          const lay = useEditorLayout.getState();
+          if (lay.dock.maximized) return lay.setDock(setMaximized(lay.dock, null));
+          if (useEditor.getState().selectedId) return editor.select(null);
+          if (ui.context.kind === "effect") return useClipUi.getState().select(null);
+          if (ui.context.kind !== "global") ui.setContext({ kind: "global" });
+        },
+        insertEffect: () => {
+          useEditorLayout.getState().showPanel("timeline");
+          editor.requestInsertEffect();
+        },
+        layer: layerActions({ clock: projectClock }, () => useProject.getState().infoMap),
         select: editor.select,
         resetPart: p.resetPart,
         resetPositions: p.resetPositions,
         resetColors: p.resetColors,
-        togglePanel: editor.togglePanel,
+        togglePanel: (id) => useEditorLayout.getState().togglePanel(id),
+        resetLayout: () => useEditorLayout.getState().resetLayout(),
         setShowLabels: p.setShowLabels,
         setLabelMode: p.setLabelMode,
         setShowSeating: editor.setShowSeating,
@@ -102,13 +135,19 @@ export function useEditorCommands(projectId: string): Commands {
           s.endGesture();
         },
         clearPartColor: (id) => p.setPartColor(id, null),
+        addTransform: () => useEditor.getState().requestAddTransform(),
         continueToPreview: () => {
           p.setStage("preview");
           router.push(`/projects/${projectId}/preview`);
         },
       },
     });
-  }, [router, projectId, ready, dirty, canUndo, canRedo, display, partCount, selectedId, panels, showSeating, showLegend, locked, playing, loop, muted, rate, theme]);
+  }, [router, projectId, ready, dirty, canUndo, canRedo, display, partCount, selectedId, hidden, picking, context, clipboard, maximized, projectClock, showSeating, showLegend, locked, playing, loop, muted, rate, theme]);
+}
+
+function hasTextSelection(): boolean {
+  const sel = typeof window !== "undefined" ? window.getSelection() : null;
+  return Boolean(sel && !sel.isCollapsed && sel.toString().trim());
 }
 
 function isTyping(el: Element | null): boolean {
@@ -139,12 +178,21 @@ export function useEditorShortcuts(commands: Commands) {
       if (active?.closest('[role="dialog"], [role="menu"], [role="alertdialog"]')) return;
       const typing = isTyping(active);
       const withMod = e.metaKey || e.ctrlKey;
+      // a focused pitch-trail head handle moves itself with the arrow keys
+      if (active?.hasAttribute("data-trail-head") && e.key.startsWith("Arrow")) return;
+
+      // a drag in progress comes first: Esc cancels it (⌘Z does too, in edit.undo)
+      if (e.key === "Escape" && cancelActiveDrag()) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
 
       // arrow-key nudging, scoped to the focused stage
       if (!typing && !withMod && !e.altKey && active?.hasAttribute("data-editor-stage") && e.key.startsWith("Arrow")) {
         const { selectedId, locked } = useEditor.getState();
         const display = useProject.getState().display;
-        if (selectedId && !locked && display) {
+        if (selectedId && !locked && display && display.visibleParts.includes(selectedId)) {
           const f = e.shiftKey ? NUDGE_STEP.bigFactor : 1;
           const dx = e.key === "ArrowLeft" ? -NUDGE_STEP.x : e.key === "ArrowRight" ? NUDGE_STEP.x : 0;
           const dy = e.key === "ArrowUp" ? -NUDGE_STEP.y : e.key === "ArrowDown" ? NUDGE_STEP.y : 0;
@@ -159,6 +207,8 @@ export function useEditorShortcuts(commands: Commands) {
 
       for (const c of Object.values(ref.current)) {
         if (!c.shortcut || c.shortcutElsewhere || !matchesShortcut(e, c.shortcut)) continue;
+        // the browser's keys (copy, paste, back…) stay the browser's whenever this can't act
+        if (c.passThrough && (!c.enabled || typing || hasTextSelection())) continue;
         // while typing, only modifier shortcuts (and not ⌘Z, which belongs to the field)
         if (typing && (!c.shortcut.mod || c.id === "edit.undo" || c.id === "edit.redo")) return;
         if (!c.enabled) {

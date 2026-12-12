@@ -1,4 +1,4 @@
-import { DEMO, buildProject, expect, open, projectIdFrom, stepUrl, test } from "./helpers";
+import { DEMO, buildProject, expect, open, openSectionGroup, projectIdFrom, stepUrl, test } from "./helpers";
 
 test("a saved .ovproj opens as a new project with its markers and colors", async ({ page, account }, testInfo) => {
   void account;
@@ -42,7 +42,7 @@ test("a saved .ovproj opens as a new project with its markers and colors", async
   await test.step("Customize shows the restored Strings color", async () => {
     await page.getByRole("button", { name: "Continue to Customize" }).click();
     await expect(page).toHaveURL(stepUrl("customize"));
-    await expect(page.getByRole("region", { name: "Section colors" }).getByLabel("Strings color")).toHaveValue(COLOR);
+    await expect(await openSectionGroup(page, "Strings").then((r) => r.getByLabel("Hue color", { exact: true }))).toHaveValue(COLOR);
   });
 
   await test.step("the empty placeholder project was dropped from the library", async () => {

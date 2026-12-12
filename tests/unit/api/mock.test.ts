@@ -24,6 +24,7 @@ const METHODS: Record<keyof ApiClient, true> = {
   fetchScoreXml: true,
   saveSync: true,
   saveDisplay: true,
+  saveMotifs: true,
   startAlignment: true,
   loadRecordingPeaks: true,
   loadRecordingBuffer: true,
@@ -109,7 +110,7 @@ describe("mockApi", () => {
     expect(synced?.sync?.auto.length).toBe(502);
     expect(synced?.status).toBe("ready");
 
-    const saved = await mockApi.saveDisplay(created.id, { ...(synced!.display ?? {}), visibleParts: ["P1"], positions: {}, colors: {}, sectionColors: { Strings: "#fff", Woodwinds: "#fff", Brass: "#fff", Percussion: "#fff", Other: "#fff" }, sections: {}, showLabels: true, labelMode: "parts", reducedMotion: false, glowScale: 1 });
+    const saved = await mockApi.saveDisplay(created.id, { ...(synced!.display ?? {}), visibleParts: ["P1"], positions: {}, colors: {}, sectionColors: { Strings: "#ffffff", Woodwinds: "#ffffff", Brass: "#ffffff", Percussion: "#ffffff", Other: "#ffffff" }, sections: {}, showLabels: true, labelMode: "parts", reducedMotion: false, glowScale: 1 });
     expect(saved.display?.visibleParts).toEqual(["P1"]);
 
     const mp4 = await waitForJob<{ filename: string; exportId?: string }>((await mockApi.exportMp4({ projectId: created.id, filename: "sym", resolution: "1080p", frameRate: 60, audio: "uploaded" })).id);

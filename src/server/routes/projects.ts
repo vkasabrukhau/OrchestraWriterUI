@@ -1,20 +1,19 @@
 // /api/projects: the signed-in user's projects, their score/recording
-// registration, sync and display settings, presigned URLs and exports.
+// registration, sync, display settings and motifs, presigned URLs and exports.
 // Every service call passes userId; a project that is not the caller's is a 404.
 import { Hono } from "hono";
 import type { ProjectStage } from "@/shared/domain";
 import type { DisplaySettings } from "@/shared/project-file";
-import { SECTIONS } from "@/shared/sections";
 import { parseSyncState, SyncShapeError, type SyncState } from "@/shared/sync";
+import { MotifShapeError, parseMotifMap, type MotifMap } from "@/shared/motifs";
+import { DisplayShapeError, parseDisplay as parseSharedDisplay } from "@/shared/display";
 import { ValidationError } from "../errors";
 import * as exportsService from "../services/exports";
 import * as projects from "../services/projects";
 import { requireUser, type AuthEnv } from "./session";
 import {
-  bool,
   idList,
   idParam,
-  isPlainObject,
   jsonBody,
   nullableStr,
   num,
@@ -135,36 +134,36 @@ projectsRoutes.put("/:id/sync", async (c) => {
   return c.json({ project: await projects.saveSync(c.get("userId"), id, sync) });
 });
 
-/** Loose shape check of DisplaySettings (see parseSync). */
+/** DisplaySettings from the request, through the shared strict reader (unknown keys dropped). */
 function parseDisplay(body: Record<string, unknown>): DisplaySettings {
-  if (!Array.isArray(body.visibleParts) || !body.visibleParts.every((p) => typeof p === "string")) {
-    throw new ValidationError("visibleParts must be an array of part ids");
+  try {
+    return parseSharedDisplay(body);
+  } catch (e) {
+    if (e instanceof DisplayShapeError) throw new ValidationError(e.message);
+    throw e;
   }
-  for (const field of ["positions", "colors", "sectionColors", "sections"] as const) {
-    if (!isPlainObject(body[field])) throw new ValidationError(`${field} must be an object`);
-  }
-  bool(body.showLabels, "showLabels");
-  bool(body.reducedMotion, "reducedMotion");
-  oneOf(body.labelMode, "labelMode", ["sections", "parts"] as const);
-  num(body.glowScale, "glowScale", { min: 0.6, max: 1.4 });
-  for (const section of Object.values(body.sections as Record<string, unknown>)) {
-    oneOf(section, "sections[*]", SECTIONS);
-  }
-  // Colors are injected into inline styles and canvas fills: hex only.
-  for (const field of ["colors", "sectionColors"] as const) {
-    for (const [key, value] of Object.entries(body[field] as Record<string, unknown>)) {
-      if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) {
-        throw new ValidationError(`${field}.${key} must be a hex color like #e2b04c`);
-      }
-    }
-  }
-  return body as unknown as DisplaySettings;
 }
 
 projectsRoutes.put("/:id/display", async (c) => {
   const id = projectId(c);
   const display = parseDisplay(await jsonBody(c));
   return c.json({ project: await projects.saveDisplay(c.get("userId"), id, display) });
+});
+
+/** MotifMap from the request, through the shared validator (unknown keys dropped). */
+function parseMotifs(body: Record<string, unknown>): MotifMap {
+  try {
+    return parseMotifMap(body);
+  } catch (e) {
+    if (e instanceof MotifShapeError) throw new ValidationError(e.message);
+    throw e;
+  }
+}
+
+projectsRoutes.put("/:id/motifs", async (c) => {
+  const id = projectId(c);
+  const motifs = parseMotifs(await jsonBody(c));
+  return c.json({ project: await projects.saveMotifs(c.get("userId"), id, motifs) });
 });
 
 projectsRoutes.get("/:id/exports", async (c) => {

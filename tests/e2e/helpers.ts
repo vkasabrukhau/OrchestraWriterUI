@@ -14,7 +14,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { test as base, expect, type APIRequestContext, type APIResponse, type BrowserContext, type Page } from "@playwright/test";
+import { test as base, expect, type APIRequestContext, type APIResponse, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import type { DisplaySettings } from "@/shared/project-file";
 import type { ProjectDto, UploadTarget } from "@/shared/api";
 import type { SyncState } from "@/shared/sync";
@@ -148,6 +148,17 @@ export async function prepareContext(context: BrowserContext, clientIp: string):
   await context.route("**/api/auth/**", async (route) => {
     await route.continue({ headers: { ...(await route.request().allHeaders()), "x-forwarded-for": clientIp } });
   });
+  // The dev server's indicator badge sits over the bottom-left corner, where
+  // Customize's setup puts Back (ADR 0027); `next start` (CI) has no badge.
+  await context.addInitScript(() => {
+    const hide = () => {
+      const style = document.createElement("style");
+      style.textContent = "nextjs-portal { display: none !important; }";
+      document.head.appendChild(style);
+    };
+    if (document.head) hide();
+    else document.addEventListener("DOMContentLoaded", hide, { once: true });
+  });
 }
 
 interface Fixtures {
@@ -173,7 +184,7 @@ export const test = base.extend<Fixtures>({
   account: async ({ page, clientIp }, provide) => {
     const account = newCredentials();
     await signUpViaApi(page.request, account, clientIp);
-    // A new account gets the marker walkthrough on its first visit to Sync (ADR 0027).
+    // A new account gets the marker walkthrough on its first visit to Sync (ADR 0042).
     // Tests start past it; the walkthrough's own test turns it back on with showMarkerGuide.
     await setMarkerGuideDone(page.request, true);
     await provide(account);
@@ -275,10 +286,16 @@ export async function buildProject(
   let project = await client.uploadScore(created.id);
   if (options.recording) project = await client.uploadAudio(project.id);
   if (options.recording && options.markers) project = await client.putSync(project.id, fixtureSync(options.markers));
-  if (options.stringsColor) {
+  // a project built past Customize has been through its setup (ADR 0027)
+  const customized = Boolean(options.stringsColor) || options.stage === "preview" || options.stage === "export";
+  if (customized) {
     const display = project.display;
     if (!display) throw new Error("the parse job left no display settings");
-    project = await client.putDisplay(project.id, { ...display, sectionColors: { ...display.sectionColors, Strings: options.stringsColor } });
+    project = await client.putDisplay(project.id, {
+      ...display,
+      sectionColors: { ...display.sectionColors, ...(options.stringsColor ? { Strings: options.stringsColor } : {}) },
+      layout: display.layout ? { ...display.layout, confirmed: true } : display.layout,
+    });
   }
   const patch: Record<string, unknown> = {};
   if (options.title) patch.title = options.title;
@@ -330,7 +347,7 @@ export async function previewBar(page: Page): Promise<number> {
  * prototype setter (React tracks the instance one), then input and change.
  */
 export async function pickColor(page: Page, label: string, hex: string, scope = page.locator("body")): Promise<void> {
-  await scope.getByLabel(label).evaluate((el, value) => {
+  await scope.getByLabel(label, { exact: true }).evaluate((el, value) => {
     const input = el as HTMLInputElement;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -346,4 +363,27 @@ export async function pickColor(page: Page, label: string, hex: string, scope = 
  */
 export async function startSync(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Start sync" }).click();
+}
+
+/**
+ * A new project's first visit to Customize opens setup (ADR 0027): pick
+ * Standard, then Confirm the suggested arrangement. Waits for the editor.
+ */
+export async function passCustomizeSetup(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Standard" }).click();
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByRole("heading", { name: "Customize the display", level: 1 })).toBeAttached();
+  // the chosen seating is on the server before a test reads it back
+  await expect(page.getByText("Unsaved changes")).toBeHidden({ timeout: 15_000 });
+}
+
+/**
+ * Open a section's color group in the Customize panel (ADR 0030) and return
+ * its Color rule region; its "Hue color" input is the section's base color.
+ */
+export async function openSectionGroup(page: Page, section: string): Promise<Locator> {
+  await page.getByRole("list", { name: "Color groups" }).getByRole("button", { name: new RegExp(`^${section}\\b`) }).click();
+  const rule = page.getByRole("region", { name: "Color rule" });
+  await rule.waitFor();
+  return rule;
 }

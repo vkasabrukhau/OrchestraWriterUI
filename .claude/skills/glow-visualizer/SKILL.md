@@ -13,6 +13,40 @@ description: How the orchestra glow visualizer encodes playing state, written dy
 
 Everything else (pitch, articulation, ramps, look-ahead) is later phase.
 
+Pending scope agreement (ADR 0035, `feat/motif-detection`): **motif rings
+and particles** in a separate motif palette (`src/shared/motif-effects.ts`)
+around a part's glow while it plays a kept motif, with a motif key under the
+dynamics legend. The look follows the motif's character, never loudness.
+They must never change brightness, hue, size or position of the glow, and
+particles dim inside other playing glows.
+
+Effect clips (ADR 0036, same branch): with `display.motifMode: "clips"` the
+same ring and particles show only inside effect clips, for the parts each
+clip lists, phrase by phrase on any notes (no motif needed). Clips are bar +
+beat spans with edge fades, a look and per-part overrides
+(`src/shared/effect-clips.ts`, `src/lib/visualizer/effect-clips.ts`); the
+later clip in the list wins where two overlap on a part, cross-fading over
+its fade-in and fade-out (`ClipEnvelope.yieldTo`). The stage key lists
+clips by name.
+
+Adding an effect type (ADR 0037): add it to `EFFECT_TYPES`, give it one entry
+in `src/lib/effects/registry.ts` (name, category, description, keywords,
+target, default bars, `create`) and an icon in `EffectIcon`, then build its
+renderer and settings. Quick insert (E), the Effects library and the track
+drop all read the registry and call `insertEffect`. Only built effects go in
+the registry. "Later wins" applies to clips of the same type on the same part;
+clips of different types at the same time layer.
+
+Spotlight, rhythm line and pitch trail (ADR 0038): `EffectClip` is a tagged
+union on `effect`. Their drawing lives in `src/lib/visualizer/effect-layers.ts`
+(`buildEffectLayers` once, then `spotlightAt`, `rhythmLineAt`, `pitchTrailsAt`
+per frame, all pure functions of score time). `buildScene` takes them as
+`effectLayers`, and the renderer draws the spotlight under the glow composite
+and the particles over the motif particles. The rhythm line replaces the
+conductor point (`conductorFade`); its beat accent widens flashes, never
+brightens them. Pitch trails stay under a shared particle cap and get a key
+row each.
+
 ## Layout
 - Default: labeled orchestra seating plan, conductor at bottom center.
   Strings front, woodwinds behind, brass behind them, percussion at the back.

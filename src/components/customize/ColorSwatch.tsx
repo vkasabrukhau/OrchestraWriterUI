@@ -10,6 +10,7 @@ export function ColorSwatch({
   label,
   className,
   shape = "round",
+  disabled,
 }: {
   value: string;
   onChange: (hex: string) => void;
@@ -17,11 +18,13 @@ export function ColorSwatch({
   label: string;
   className?: string;
   shape?: "round" | "square";
+  disabled?: boolean;
 }) {
-  const s = size === "sm" ? "h-4 w-4" : size === "lg" ? "h-9 w-9" : shape === "square" ? "h-5 w-5" : "h-6 w-6";
+  const s = size === "sm" ? "h-4 w-4" : size === "lg" ? "h-9 w-9" : "h-6 w-6";
   return (
     <span
-      className={cx("relative inline-flex shrink-0 ring-1 ring-black/10 shadow-sm", shape === "round" ? "rounded-full" : "rounded-[3px]", s, className)}
+      // the input is invisible, so the swatch shows its keyboard focus
+      className={cx("relative inline-flex shrink-0 ring-1 ring-black/10 shadow-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brass", disabled && "opacity-45", shape === "round" ? "rounded-full" : "rounded-[3px]", s, className)}
       style={{ background: value }}
     >
       <input
@@ -29,7 +32,8 @@ export function ColorSwatch({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-label={label}
-        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        disabled={disabled}
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
       />
     </span>
   );
