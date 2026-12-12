@@ -110,13 +110,13 @@ export function ScoreRuler({
               <span className="ml-0.5 rounded-[2px] border border-ink-3/60 bg-paper px-[3px] text-[9.5px] font-semibold leading-[13px] text-ink-2">{l.text}</span>
             </span>
           ) : (
-            <span key={i} className="absolute bottom-0 h-2 w-px bg-brass-3/70" style={{ left: pct(m.startTime) }} title={l.text} aria-hidden />
+            <span key={i} className="absolute bottom-0 h-2 w-px bg-accent-3/70" style={{ left: pct(m.startTime) }} title={l.text} aria-hidden />
           );
         })}
         {markers?.map((mk, i) => {
           const m = ms[mk.measure - 1];
           if (!m) return null;
-          return <span key={`mk${i}`} className="absolute -top-px h-2.5 w-[2px] rounded-b-sm bg-brass" style={{ left: pct(m.startTime + mk.position * m.duration) }} aria-hidden />;
+          return <span key={`mk${i}`} className="absolute -top-px h-2.5 w-[2px] rounded-b-sm bg-accent" style={{ left: pct(m.startTime + mk.position * m.duration) }} aria-hidden />;
         })}
         {cue && ms[cue.measure - 1] && (
           <span

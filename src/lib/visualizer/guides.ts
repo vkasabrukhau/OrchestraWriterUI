@@ -1,4 +1,5 @@
-import { CONDUCTOR } from "./seating";
+import { hexToRgb } from "@/lib/utils/color";
+import { ARC_RADIUS, CONDUCTOR } from "./seating";
 
 /**
  * Stage guides drawn over the glow: the seating-plan arcs, the conductor's
@@ -7,40 +8,44 @@ import { CONDUCTOR } from "./seating";
  * export canvas after the glow is copied in), never under it.
  */
 
-/** Stage colors read from the design tokens (Direction A or B). */
+/** Stage colors read from the design tokens (ADR 0048: the stage is paper, its marks are ink). */
 export interface StagePalette {
-  /** lit floor near the conductor (--stage-3) */
-  floor: string;
-  /** middle of the stage (--stage-2) */
-  mid: string;
-  /** outer edge (--stage) */
-  edge: string;
+  /** the stage's paper (--stage); the renderer lays the glows' ink on it */
+  paper: string;
   /** seating-plan arcs and spokes (--stage-line) */
   line: string;
-  /** vignette color (--stage-vignette, when defined) */
-  vignette: string;
+  /** the conductor's mark and Customize's selection ring (--stage-text) */
+  ink: string;
 }
 
-/** Used when there is no DOM or the stylesheet lacks a token (unit tests, headless harnesses). */
+/** Used when there is no DOM or the stylesheet lacks a token (unit tests, headless harnesses). Mirrors globals.css. */
 export const FALLBACK_STAGE_PALETTE: StagePalette = {
-  floor: "#161b22",
-  mid: "#0e1217",
-  edge: "#070a0d",
-  line: "rgba(255, 255, 255, 0.08)",
-  vignette: "rgba(0, 0, 0, 0.55)",
+  paper: "#fbfbfa",
+  line: "rgba(22, 23, 26, 0.07)",
+  ink: "#16171a",
 };
 
 const STAGE_TOKENS: Record<keyof StagePalette, string> = {
-  floor: "--stage-3",
-  mid: "--stage-2",
-  edge: "--stage",
+  paper: "--stage",
   line: "--stage-line",
-  vignette: "--stage-vignette",
+  ink: "--stage-text",
 };
 
 /** Seating arcs and spokes as a fraction of --stage-line. */
-const SEATING_ARC_ALPHA = 0.625;
-const SEATING_SPOKE_ALPHA = 0.4375;
+const SEATING_ARC_ALPHA = 1;
+const SEATING_SPOKE_ALPHA = 0.7;
+/** The conductor's mark and the selection ring, as fractions of the stage ink. */
+const CONDUCTOR_FILL_ALPHA = 0.05;
+const CONDUCTOR_LINE_ALPHA = 0.3;
+const SELECTION_ALPHA = 0.6;
+
+/** `#rrggbb` (or `#rgb`) as 0–1 RGB; null for any other CSS color. */
+export function hexToUnitRgb(color: string): [number, number, number] | null {
+  const c = color.trim();
+  if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c)) return null;
+  const [r, g, b] = hexToRgb(c);
+  return [r / 255, g / 255, b / 255];
+}
 
 /** Read the stage tokens from the document. Empty or invalid values fall back per token. */
 export function resolveStagePalette(root?: Element): StagePalette {
@@ -93,7 +98,8 @@ export function drawGuides(ctx: GuideCtx, o: DrawGuidesOptions) {
     ctx.strokeStyle = o.palette.line;
     ctx.globalAlpha = SEATING_ARC_ALPHA;
     ctx.lineWidth = 1;
-    for (const r of [0.3, 0.46, 0.58, 0.72]) {
+    // the default plan's rings, so a seated part sits on its arc
+    for (const r of [ARC_RADIUS.Strings, ARC_RADIUS.Woodwinds, ARC_RADIUS.Brass, ARC_RADIUS.Percussion]) {
       ctx.beginPath();
       ctx.ellipse(cx, cy, r * w, r * w * (16 / 9) * 0.78, 0, Math.PI * 1.08, Math.PI * 1.92);
       ctx.stroke();
@@ -111,12 +117,13 @@ export function drawGuides(ctx: GuideCtx, o: DrawGuidesOptions) {
   if (o.conductor && conductorOpacity > 0) {
     const r = Math.max(6, Math.min(w, h) * 0.018);
     ctx.save();
-    ctx.globalAlpha = conductorOpacity;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    ctx.fillStyle = o.palette.ink;
+    ctx.globalAlpha = conductorOpacity * CONDUCTOR_FILL_ALPHA;
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.28)";
+    ctx.strokeStyle = o.palette.ink;
+    ctx.globalAlpha = conductorOpacity * CONDUCTOR_LINE_ALPHA;
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.restore();
@@ -125,7 +132,8 @@ export function drawGuides(ctx: GuideCtx, o: DrawGuidesOptions) {
     ctx.save();
     ctx.beginPath();
     ctx.ellipse(s.x * w, s.y * h, s.r * w, s.r * w, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(255,255,255,0.55)";
+    ctx.strokeStyle = o.palette.ink;
+    ctx.globalAlpha = SELECTION_ALPHA;
     ctx.setLineDash([4, 6]);
     ctx.lineWidth = 1.2;
     ctx.stroke();

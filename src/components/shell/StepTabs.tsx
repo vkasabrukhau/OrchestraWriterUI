@@ -55,19 +55,21 @@ export function useSteps(projectId: string): StepState[] {
   });
 }
 
-/** One step link, as shown in the workflow header. */
-export function Step({ step: s, projectId }: { step: StepState; projectId: string }) {
+/**
+ * One step link, as shown in the workflow header. `raised` gives the open
+ * step the thumb's look itself (before the rail's sliding thumb is measured).
+ */
+export function Step({ step: s, projectId, raised }: { step: StepState; projectId: string; raised?: boolean }) {
   const cls = cx(
-    "relative flex items-center gap-1.5 px-2.5 py-2 text-[13.5px] transition-colors lg:px-3",
-    s.active ? "font-medium text-ink" : s.enabled ? "text-ink-2 hover:text-ink" : "text-ink-4",
+    "press focus-round relative z-10 flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium lg:px-3.5",
+    s.active ? cx("text-ink", raised && "bg-paper-2 shadow-sm") : s.enabled ? "text-ink-3 hover:text-ink" : "text-ink-4",
     s.skipped && "line-through decoration-ink-4",
   );
   const inner = (
     <>
-      {s.done && <Check size={12} className="text-brass" aria-hidden />}
+      {s.done && <Check size={12} strokeWidth={2.5} className="text-ink-3" aria-hidden />}
       {s.label}
       {s.done && <span className="sr-only"> (done)</span>}
-      {s.active && <span className="absolute inset-x-3 -bottom-[13px] h-0.5 rounded-full bg-brass" aria-hidden />}
     </>
   );
   if (!s.enabled) {

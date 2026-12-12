@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawEffects } from "@/lib/visualizer/effects-draw";
+import { drawEffects, EFFECTS_BLEND, effectInk } from "@/lib/visualizer/effects-draw";
 import { NO_EFFECTS, type MotifRingSprite } from "@/lib/visualizer/effects-frame";
 import type { BandSprite } from "@/lib/visualizer/doubling-bands";
 
@@ -66,14 +66,24 @@ const ring: MotifRingSprite = {
 } as MotifRingSprite;
 
 describe("effects overlay (ADR 0039)", () => {
-  it("draws the ring in the motif color, with a white-hot core on energetic motifs, additively", () => {
+  it("turns effect colors into ink for the paper stage (ADR 0048)", () => {
+    // deepened: every channel falls or holds, the strongest channel holds, so the hue reads darker on paper
+    expect(effectInk("#6fe0ff")).toEqual([76, 211, 255]);
+    // the models' white-hot color is the stage's ink
+    expect(effectInk("#ffffff")).toEqual([22, 23, 26]);
+    expect(EFFECTS_BLEND).toBe("multiply");
+  });
+
+  it("draws the ring in the motif color as ink, with an ink core on energetic motifs, multiplied on", () => {
     const f = fakeContext();
     drawEffects(f.ctx, { ...NO_EFFECTS, rings: [ring] }, size);
     expect(f.strokes.length).toBeGreaterThan(5);
-    // every stroke is the motif color or white: nothing in a section color, nothing that changes the glow
-    expect(f.strokes.every((c) => c.startsWith("rgba(111,224,255,") || c.startsWith("rgba(255,255,255,"))).toBe(true);
-    expect(f.strokes.some((c) => c.startsWith("rgba(255,255,255,"))).toBe(true);
-    expect(f.ops.every((op) => op === "lighter")).toBe(true);
+    // every stroke is the motif color (deepened for paper) or the stage ink: nothing in a section color, nothing that changes the glow
+    const motif = `rgba(${effectInk("#6fe0ff").join(",")},`;
+    const hot = `rgba(${effectInk("#ffffff").join(",")},`;
+    expect(f.strokes.every((c) => c.startsWith(motif) || c.startsWith(hot))).toBe(true);
+    expect(f.strokes.some((c) => c.startsWith(hot))).toBe(true);
+    expect(f.ops.every((op) => op === EFFECTS_BLEND)).toBe(true);
     // the context comes back as it was
     expect(f.raw.globalCompositeOperation).toBe("source-over");
   });
@@ -81,7 +91,7 @@ describe("effects overlay (ADR 0039)", () => {
   it("draws particles, and nothing without rings or particles", () => {
     const f = fakeContext();
     drawEffects(f.ctx, { ...NO_EFFECTS, particles: [{ shape: "streak", x: 0.5, y: 0.5, x0: 0.48, y0: 0.5, size: 0.002, rotation: 0, alpha: 0.8, color: "#c6f24e" }] }, size);
-    expect(f.strokes).toEqual(["rgba(198,242,78,0.800)"]);
+    expect(f.strokes).toEqual([`rgba(${effectInk("#c6f24e").join(",")},0.800)`]);
     const empty = fakeContext();
     drawEffects(empty.ctx, NO_EFFECTS, size);
     expect(empty.strokes).toHaveLength(0);
@@ -159,19 +169,19 @@ describe("doubling bands on the overlay (ADR 0041)", () => {
     return f;
   };
 
-  it("draws a soft body and a core, additively, plus a bead per pulse", () => {
+  it("draws a soft body and a core, multiplied on, plus a bead per pulse", () => {
     const f = draw(band);
     expect(f.strokes).toHaveLength(2);
     expect(f.fills).toHaveLength(2);
-    expect(f.ops.every((o) => o === "lighter")).toBe(true);
+    expect(f.ops.every((o) => o === EFFECTS_BLEND)).toBe(true);
   });
 
   it("blends from one part's color to the other's, along the whole band even while it grows", () => {
     const f = draw({ ...band, reach: 0.4 });
     expect(f.gradients.length).toBeGreaterThan(0);
     for (const g of f.gradients) {
-      expect(g.stops[0]).toMatch(/^rgba\(92,186,154,/);
-      expect(g.stops[1]).toMatch(/^rgba\(226,176,76,/);
+      expect(g.stops[0].startsWith(`rgba(${effectInk("#5cba9a").join(",")},`)).toBe(true);
+      expect(g.stops[1].startsWith(`rgba(${effectInk("#e2b04c").join(",")},`)).toBe(true);
       expect(g.from).toEqual([0.2 * size.w, 0.6 * size.h]);
       expect(g.to).toEqual([0.6 * size.w, 0.6 * size.h]);
     }

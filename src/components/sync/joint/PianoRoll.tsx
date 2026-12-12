@@ -514,7 +514,7 @@ export function PianoRoll({
       </div>
       <div
         ref={wrapRef}
-        className="relative min-h-0 flex-1 outline-none focus-visible:ring-2 focus-visible:ring-brass"
+        className="relative min-h-0 flex-1 outline-none focus-visible:ring-2 focus-visible:ring-accent"
         tabIndex={0}
         role="group"
         aria-roledescription="piano roll"
@@ -566,7 +566,7 @@ export function PianoRoll({
           aria-label="Resize the piano roll and the waveform"
           aria-valuenow={Math.round(WAVE)}
           tabIndex={0}
-          className="absolute inset-x-0 z-10 cursor-row-resize outline-none hover:bg-brass/25 focus-visible:bg-brass/40"
+          className="absolute inset-x-0 z-10 cursor-row-resize outline-none hover:bg-accent/25 focus-visible:bg-accent/40"
           style={{ top: waveTop - 3, height: 7 }}
           onPointerDown={(e) => {
             e.preventDefault();

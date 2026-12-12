@@ -19,7 +19,9 @@ describe("color helpers", () => {
   it("normalizes hex input", () => {
     expect(normalizeHex("D97A68")).toBe("#d97a68");
     expect(normalizeHex(" #D97A68 ")).toBe("#d97a68");
-    expect(normalizeHex("#fff")).toBeNull();
+    expect(normalizeHex("#fff")).toBe("#ffffff");
+    expect(normalizeHex("AbC")).toBe("#aabbcc");
+    expect(normalizeHex("#abcd")).toBeNull();
     expect(normalizeHex("zzzzzz")).toBeNull();
   });
 

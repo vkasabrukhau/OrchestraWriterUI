@@ -13,8 +13,11 @@ this team has already agreed on, and add new ones you find.
 Review against, in this order:
 1. **Scope** – does the change build anything from the later-phase column in
    `CLAUDE.md`? If yes, that's the first finding.
-2. **Design principles** – brightness from the written dynamic only; plain
-   names and a legend; sections still readable when many parts are bright.
+2. **Design principles** – the depth of a glow's color comes from the written
+   dynamic only (ADR 0048); plain names and a legend; sections still readable
+   when many parts are loud. For interface changes, also the rules for every
+   screen in ADR 0048 (one heading, less text with nothing lost, touch,
+   motion, little input, the stage is the hero).
 3. **Data flow** – does anything read raw MusicXML instead of the info map?
    Does hiding a part touch audio? Do manual markers survive re-alignment?
 4. **Project file** – does the change add state that isn't saved in the

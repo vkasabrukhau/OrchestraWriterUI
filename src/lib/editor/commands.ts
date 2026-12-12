@@ -8,6 +8,8 @@
  * `src/components/editor/useEditorCommands.ts`.
  */
 
+import { clampToStage } from "@/lib/visualizer/seating";
+
 export interface Shortcut {
   /** `KeyboardEvent.key`, case-insensitive (with Alt, also the digit/letter of `KeyboardEvent.code`) */
   key: string;
@@ -70,8 +72,6 @@ export type CommandId =
   | "view.legend"
   | "view.lock"
   | "view.fullscreen"
-  | "view.themeLight"
-  | "view.themeDark"
   | "view.reducedMotion"
   | "play.toggle"
   | "play.start"
@@ -117,7 +117,6 @@ export interface CommandContext {
   showSeating: boolean;
   showLegend: boolean;
   locked: boolean;
-  theme: "program" | "stage";
   reducedMotion: boolean;
   playing: boolean;
   loop: boolean;
@@ -142,7 +141,6 @@ export interface CommandContext {
     setShowLegend: (v: boolean) => void;
     setLocked: (v: boolean) => void;
     fullscreen: () => void;
-    setTheme: (t: "program" | "stage") => void;
     setReducedMotion: (v: boolean) => void;
     togglePlay: () => void;
     seek: (t: number) => void;
@@ -217,8 +215,6 @@ export function buildCommands(c: CommandContext): Commands {
     cmd("view.legend", "Dynamics legend", () => a.setShowLegend(!c.showLegend), { checked: c.showLegend }),
     cmd("view.lock", "Lock layout", () => a.setLocked(!c.locked), { checked: c.locked, shortcut: { key: "l" } }),
     cmd("view.fullscreen", "Full screen stage", a.fullscreen, { shortcut: { key: "f" } }),
-    cmd("view.themeLight", "Light", () => a.setTheme("program"), { checked: c.theme === "program" }),
-    cmd("view.themeDark", "Dark", () => a.setTheme("stage"), { checked: c.theme === "stage" }),
     cmd("view.reducedMotion", "Reduced motion", () => a.setReducedMotion(!c.reducedMotion), { checked: c.reducedMotion, enabled: c.ready }),
 
     cmd("play.toggle", c.playing ? "Pause" : "Play", a.togglePlay, { shortcut: { key: " " }, shortcutElsewhere: true }),
@@ -303,9 +299,9 @@ export function matchesShortcut(e: Pick<KeyboardEvent, "key" | "code" | "metaKey
 /** Keyboard nudge step as a fraction of the stage (Shift = bigger). */
 export const NUDGE_STEP = { x: 0.01, y: 0.015, bigFactor: 5 };
 
-/** Clamp the same way Stage clamps a drag. */
+/** Clamp the same way Stage clamps a drag: into the stage's safe area (STAGE_SAFE). */
 export function clampPosition(p: { x: number; y: number }): { x: number; y: number } {
-  return { x: Math.min(0.97, Math.max(0.03, p.x)), y: Math.min(0.9, Math.max(0.05, p.y)) };
+  return clampToStage(p);
 }
 
 /**

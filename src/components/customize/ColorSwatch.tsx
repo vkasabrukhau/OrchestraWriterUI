@@ -24,7 +24,7 @@ export function ColorSwatch({
   return (
     <span
       // the input is invisible, so the swatch shows its keyboard focus
-      className={cx("relative inline-flex shrink-0 ring-1 ring-black/10 shadow-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brass", disabled && "opacity-45", shape === "round" ? "rounded-full" : "rounded-[3px]", s, className)}
+      className={cx("relative inline-flex shrink-0 ring-1 ring-black/10 shadow-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent", disabled && "opacity-45", shape === "round" ? "rounded-full" : "rounded-[3px]", s, className)}
       style={{ background: value }}
     >
       <input

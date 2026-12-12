@@ -252,11 +252,11 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
                   key={layer.id}
                   role="listitem"
                   aria-label={`${layer.name}${off ? " (off)" : ""}, ${ts.length} transform${ts.length === 1 ? "" : "s"}`}
-                  className={cx("relative flex border-b border-line/70", selected && "bg-brass-soft/40", reorder?.id === layer.id && "opacity-60")}
+                  className={cx("relative flex border-b border-line/70", selected && "bg-accent-soft/40", reorder?.id === layer.id && "opacity-60")}
                   style={{ height: ROW }}
                 >
                   {reorder && reorder.id !== layer.id && dropRow === row && (
-                    <span aria-hidden className={cx("pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-brass", reorder.to > stack.findIndex((x) => x.layer.id === reorder.id) ? "top-0" : "bottom-0")} />
+                    <span aria-hidden className={cx("pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-accent", reorder.to > stack.findIndex((x) => x.layer.id === reorder.id) ? "top-0" : "bottom-0")} />
                   )}
                   <LayerHeader layer={layer} index={index} count={stack.length} selected={selected} onSelect={() => selectLayer(layer.id)} onReorder={setReorder} />
                   <div
@@ -310,7 +310,7 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
           <span
             className={cx(
               "pointer-events-none absolute inset-x-0.5 inset-y-1 flex items-center rounded-[var(--radius-xs)] border px-2 text-[10.5px] font-medium",
-              wholePiece ? "border-brass-3 bg-brass text-[#1d1a16]" : "border-line-strong bg-paper-2 text-ink-2",
+              wholePiece ? "border-accent bg-accent text-paper" : "border-line-strong bg-paper-2 text-ink-2",
             )}
           >
             {transforms.length === 0 && !range ? "The whole piece. Drag across bars, or press T, to change a passage." : "The whole piece"}
@@ -333,8 +333,8 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
 
       {/* the marked passage and the playhead, across every row, over the plot column */}
       <div className="pointer-events-none absolute inset-y-0 right-0 overflow-hidden" style={{ left: LABEL + 1 }} aria-hidden>
-        {range && <div className="absolute inset-y-0 border-x border-brass/70 bg-brass-soft" style={{ left: xOf(range.start), width: Math.max(2, xOf(range.end) - xOf(range.start)) }} />}
-        <div ref={headRef} className="absolute inset-y-0 left-0 w-px bg-brass" style={{ opacity: 0 }} />
+        {range && <div className="absolute inset-y-0 border-x border-accent/70 bg-accent-soft" style={{ left: xOf(range.start), width: Math.max(2, xOf(range.end) - xOf(range.start)) }} />}
+        <div ref={headRef} className="absolute inset-y-0 left-0 w-px bg-accent" style={{ opacity: 0 }} />
       </div>
     </section>
   );
@@ -770,7 +770,7 @@ function TransformBlock({
         className={cx(
           "absolute inset-0 flex cursor-grab items-center gap-1 overflow-hidden rounded-[var(--radius-xs)] border px-1.5 text-[10.5px] font-medium active:cursor-grabbing",
           off && "border-dashed",
-          selected ? "border-brass-3 bg-brass text-[#1d1a16]" : "border-brass/60 bg-brass-soft text-ink hover:border-brass",
+          selected ? "border-accent bg-accent text-paper" : "border-accent/60 bg-accent-soft text-ink hover:border-accent",
         )}
       >
         {/* fades as ramps at the ends */}
@@ -796,7 +796,7 @@ function TransformBlock({
             }}
             title="Drag to fade in"
             aria-hidden
-            className={cx("absolute -top-px z-10 h-2 w-2 -translate-x-1/2 cursor-ew-resize rounded-full border border-brass-3 bg-paper", selected ? "" : "hidden group-hover/clip:block")}
+            className={cx("absolute -top-px z-10 h-2 w-2 -translate-x-1/2 cursor-ew-resize rounded-full border border-accent-3 bg-paper", selected ? "" : "hidden group-hover/clip:block")}
             style={{ left: Math.max(4, fadeIn) }}
           />
           <span
@@ -807,7 +807,7 @@ function TransformBlock({
             }}
             title="Drag to fade out"
             aria-hidden
-            className={cx("absolute -top-px z-10 h-2 w-2 translate-x-1/2 cursor-ew-resize rounded-full border border-brass-3 bg-paper", selected ? "" : "hidden group-hover/clip:block")}
+            className={cx("absolute -top-px z-10 h-2 w-2 translate-x-1/2 cursor-ew-resize rounded-full border border-accent-3 bg-paper", selected ? "" : "hidden group-hover/clip:block")}
             style={{ right: Math.max(4, fadeOut) }}
           />
         </>

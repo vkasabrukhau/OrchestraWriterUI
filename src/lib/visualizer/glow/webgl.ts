@@ -1,13 +1,17 @@
 import { BG_FRAG, BG_VERT, FINISH_FRAG, FINISH_VERT, LINE_FRAG, LINE_VERT, ORB_FRAG, ORB_VERT, SHADE_FRAG, SHADE_MAX_HOLES, SHADE_VERT } from "./shaders";
-import type { GlowFrame } from "./frame";
+import type { GlowFrame, Vec3 } from "./frame";
 import type { GlowRenderer } from "../renderer";
 
 /**
  * WebGL2 port of Orchestra Glow's OpenGLRenderer (renderers.py): background,
- * additive links and orbs into a half-float scene buffer, then the tone-map
- * and dither "finish" pass onto the canvas. Same passes, blend modes and
- * draw order as the library, plus one of ours: the spotlight shade (ADR 0039)
- * between the background and the links, skipped when a frame has none.
+ * additive links and orbs into a half-float scene buffer, then the "finish"
+ * pass onto the canvas. Same passes and draw order as the library, plus one
+ * of ours: the spotlight shade (ADR 0039) between the background and the
+ * links, skipped when a frame has none.
+ *
+ * The stage is paper (ADR 0048): what adds up in the scene buffer is ink
+ * (absorbance), and the finish pass lays it on `paper`. Colors are converted
+ * on the way in by `inkOf`.
  *
  * Failures (no WebGL2, no float color buffers, shader errors, lost context)
  * surface through `onError`; there is no fallback renderer.
@@ -24,7 +28,26 @@ export interface WebGLGlowRendererOptions {
    * mounted again (React re-running effects) would get the lost context back.
    */
   releaseContext?: boolean;
+  /** the stage's paper, 0–1 RGB (default `STAGE_PAPER`); `setPaper` changes it later */
+  paper?: Vec3;
 }
+
+/** The stage's paper when the page gives none: `--stage` in globals.css. */
+export const STAGE_PAPER: Vec3 = [0xfb / 255, 0xfb / 255, 0xfa / 255];
+
+/**
+ * A 0–1 RGB color as ink: the absorbance that, laid on white paper once,
+ * shows that color (−ln c). The gain deepens every hue a little so a full
+ * glow reads on paper, and the floor keeps a near-white color visible (on a
+ * dark stage white was the brightest glow; on paper it would be no ink).
+ */
+export function inkOf(r: number, g: number, b: number): Vec3 {
+  const a = (c: number) => -Math.log(Math.min(1, Math.max(INK_MIN_CHANNEL, c))) * INK_GAIN + INK_FLOOR;
+  return [a(r), a(g), a(b)];
+}
+const INK_MIN_CHANNEL = 0.05;
+const INK_GAIN = 1.12;
+const INK_FLOOR = 0.07;
 
 interface Program {
   program: WebGLProgram;
@@ -44,6 +67,7 @@ export class WebGLGlowRenderer implements GlowRenderer {
   private width = 0;
   private height = 0;
   private lost = false;
+  private paper: Vec3;
   private readonly onLost = (e: Event) => {
     e.preventDefault();
     this.lost = true;
@@ -64,7 +88,14 @@ export class WebGLGlowRenderer implements GlowRenderer {
     }
   };
 
-  constructor(private readonly options: WebGLGlowRendererOptions = {}) {}
+  constructor(private readonly options: WebGLGlowRendererOptions = {}) {
+    this.paper = options.paper ?? STAGE_PAPER;
+  }
+
+  /** The paper the ink is laid on, 0–1 RGB (the page's `--stage`). */
+  setPaper(paper: Vec3) {
+    this.paper = paper;
+  }
 
   /** Throws GlowRendererError when WebGL2 or float render targets are unavailable. */
   mount(canvas: HTMLCanvasElement | OffscreenCanvas) {
@@ -166,6 +197,7 @@ export class WebGLGlowRenderer implements GlowRenderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sceneFbo);
     gl.viewport(0, 0, width, height);
     gl.disable(gl.BLEND);
+    // no ink
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
@@ -175,13 +207,16 @@ export class WebGLGlowRenderer implements GlowRenderer {
     this.set1(p.bg, "level", frame.level);
     this.set1(p.bg, "background", s.background);
     this.set2(p.bg, "swells", frame.swells[0], frame.swells[1]);
-    this.set3(p.bg, "tint", frame.tint[0], frame.tint[1], frame.tint[2]);
+    const tint = inkOf(frame.tint[0], frame.tint[1], frame.tint[2]);
+    this.set3(p.bg, "tint", tint[0], tint[1], tint[2]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    // spotlight shade: darkens what is drawn so far (the stage), never the glows
+    // everything from here adds ink
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+
+    // spotlight shade: a wash on the paper around the holes
     if (frame.shade?.length) {
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
       this.use(p.shade);
       for (const sh of frame.shade) {
         if (!(sh.alpha > 0)) continue;
@@ -193,9 +228,6 @@ export class WebGLGlowRenderer implements GlowRenderer {
       }
     }
 
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE);
-
     // links
     if (frame.links.length) {
       this.use(p.line);
@@ -204,7 +236,8 @@ export class WebGLGlowRenderer implements GlowRenderer {
         if (!(l.strength > 0)) continue;
         this.set2(p.line, "a", l.a[0], l.a[1]);
         this.set2(p.line, "b", l.b[0], l.b[1]);
-        this.set3(p.line, "color", l.color[0], l.color[1], l.color[2]);
+        const ink = inkOf(l.color[0], l.color[1], l.color[2]);
+        this.set3(p.line, "color", ink[0], ink[1], ink[2]);
         this.set1(p.line, "strength", l.strength);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 66);
       }
@@ -221,7 +254,8 @@ export class WebGLGlowRenderer implements GlowRenderer {
       this.set2(p.orb, "center", o.center[0], o.center[1]);
       this.set2(p.orb, "halo_center", o.halo[0], o.halo[1]);
       this.set1(p.orb, "extent", o.haloRadius * 2.7);
-      this.set3(p.orb, "color", o.color[0], o.color[1], o.color[2]);
+      const ink = inkOf(o.color[0], o.color[1], o.color[2]);
+      this.set3(p.orb, "color", ink[0], ink[1], ink[2]);
       this.set1(p.orb, "radius", o.radius);
       this.set1(p.orb, "halo_radius", o.haloRadius);
       this.set1(p.orb, "opacity", o.opacity);
@@ -235,7 +269,7 @@ export class WebGLGlowRenderer implements GlowRenderer {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
-    // finish: tone map + dither onto the canvas
+    // finish: the ink onto the paper, dithered
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, width, height);
     gl.disable(gl.BLEND);
@@ -243,6 +277,7 @@ export class WebGLGlowRenderer implements GlowRenderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.sceneTex);
     gl.uniform1i(this.loc(p.finish, "scene"), 0);
+    this.set3(p.finish, "paper", this.paper[0], this.paper[1], this.paper[2]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 

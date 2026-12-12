@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/Button";
 
 export default function NotFound() {
   return (
-    <main className="relative grid flex-1 place-items-center overflow-hidden grain">
+    <main className="relative grid flex-1 place-items-center overflow-hidden">
       <Aurora />
       <div className="relative z-10 px-6 text-center">
         <div className="mb-8 flex justify-center">

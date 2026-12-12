@@ -193,7 +193,7 @@ export function MarkerDetails({ infoMap, marker, onClose }: { infoMap: InfoMap; 
         {pendingItem ? (
           <>
             <p className="text-ink">
-              <span className="font-medium text-brass-3">Pending:</span> recompute to apply
+              <span className="font-medium text-accent-3">Pending:</span> recompute to apply
               {landing !== null && <span className="text-ink-3"> (now plays at {formatTime(landing, true)})</span>}
             </p>
             {ranges.length > 0 && (

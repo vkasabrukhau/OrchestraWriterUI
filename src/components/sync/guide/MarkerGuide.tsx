@@ -67,7 +67,6 @@ export function MarkerGuideDialogs() {
       <Dialog
         open={phase === "intro"}
         onClose={later}
-        eyebrow="Before you continue"
         title={GUIDE_INTRO.title}
         description={GUIDE_INTRO.lead}
         footer={
@@ -96,7 +95,6 @@ export function MarkerGuideDialogs() {
         open={phase === "reference"}
         onClose={() => useMarkerGuide.setState({ phase: "idle" })}
         width="lg"
-        eyebrow="Sync"
         title="Marker guide"
         description={GUIDE_INTRO.lead}
         footer={
@@ -183,9 +181,9 @@ export function GuideCoach() {
   };
 
   return (
-    <section aria-label="Marker guide walkthrough" data-testid="marker-guide-coach" className="scroll-thin max-h-[46vh] overflow-y-auto rounded-md border border-brass bg-brass-soft p-2.5 text-[12.5px] leading-relaxed text-ink-2">
+    <section aria-label="Marker guide walkthrough" data-testid="marker-guide-coach" className="scroll-thin max-h-[46vh] overflow-y-auto rounded-md border border-accent bg-accent-soft p-2.5 text-[12.5px] leading-relaxed text-ink-2">
       <div className="flex items-center gap-2">
-        <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-brass-3">
+        <p className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-accent-3">
           Marker guide · <span className="tnum">step {index + 1} of {GUIDE_STEPS.length}</span>
         </p>
         <button type="button" className="ml-auto text-[11px] text-ink-3 hover:text-ink hover:underline" onClick={later}>
@@ -194,7 +192,7 @@ export function GuideCoach() {
       </div>
       <div className="mt-1.5 flex gap-1" aria-hidden>
         {GUIDE_STEPS.map((s, i) => (
-          <span key={s.id} className={cx("h-1 flex-1 rounded-full", i < index || completed.includes(s.id) ? "bg-brass" : i === index ? "bg-brass-3" : "bg-line-strong")} />
+          <span key={s.id} className={cx("h-1 flex-1 rounded-full", i < index || completed.includes(s.id) ? "bg-accent" : i === index ? "bg-accent-3" : "bg-line-strong")} />
         ))}
       </div>
       <h3 className="mt-2 font-serif text-[1.05rem] leading-snug text-ink">{step.title}</h3>
@@ -204,7 +202,7 @@ export function GuideCoach() {
         </p>
       ))}
       <p className="mt-2 flex items-start gap-1.5 rounded bg-paper px-2 py-1.5 text-ink" role="status">
-        {done ? <CheckCircle2 size={14} className="mt-[3px] shrink-0 text-[var(--conf-high)]" aria-hidden /> : <Circle size={14} className="mt-[3px] shrink-0 text-brass-3" aria-hidden />}
+        {done ? <CheckCircle2 size={14} className="mt-[3px] shrink-0 text-[var(--conf-high)]" aria-hidden /> : <Circle size={14} className="mt-[3px] shrink-0 text-accent-3" aria-hidden />}
         <span>
           {done ? <span className="font-medium">Done. </span> : <span className="font-medium">Do this: </span>}
           {done ? step.doneText : step.action}

@@ -143,10 +143,10 @@ function PartsFilter({ infoMap }: { infoMap: InfoMap }) {
         <Popover.Content className="card z-50 w-64 p-2 text-[12px]" sideOffset={6} align="start">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a part" className="mb-1.5 h-7 w-full rounded border border-line bg-paper px-2" aria-label="Find a part" />
           <div className="mb-1 flex gap-2">
-            <button type="button" className="text-brass-3 hover:underline" onClick={() => setUi({ hiddenParts: new Set() })}>
+            <button type="button" className="text-accent-3 hover:underline" onClick={() => setUi({ hiddenParts: new Set() })}>
               Show all
             </button>
-            <button type="button" className="text-brass-3 hover:underline" onClick={() => setUi({ hiddenParts: new Set(infoMap.instruments.map((i) => i.id)) })}>
+            <button type="button" className="text-accent-3 hover:underline" onClick={() => setUi({ hiddenParts: new Set(infoMap.instruments.map((i) => i.id)) })}>
               Hide all
             </button>
           </div>

@@ -32,7 +32,8 @@ export function HexInput({ id, value, onCommit }: { id: string; value: string; o
         }}
         aria-label="Hex color"
         spellCheck={false}
-        className={cx(bareInput, "tnum uppercase")}
+        // a fixed width (six digits), so the row fits a narrow Editor panel
+        className={cx(bareInput, "tnum w-[7ch] flex-none uppercase")}
       />
     </>
   );

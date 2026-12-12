@@ -203,7 +203,7 @@ function ClipEditor({
         {typeHidden && (
           <p className="rounded-[var(--radius-sm)] bg-paper-3 px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-2">
             Every {effectName.toLowerCase()} is hidden on the stage.{" "}
-            <button type="button" className="font-semibold text-brass-3 hover:underline" onClick={() => useProject.getState().setEffectHidden(clip.effect, false)}>
+            <button type="button" className="font-semibold text-accent-3 hover:underline" onClick={() => useProject.getState().setEffectHidden(clip.effect, false)}>
               Show {effectName.toLowerCase()}
             </button>
           </p>
@@ -483,7 +483,7 @@ function PartsPicker({ clip, infoMap, edit }: { clip: EffectClip; infoMap: InfoM
                 {section}
                 <button
                   type="button"
-                  className="text-[10.5px] font-medium text-brass-3 hover:underline"
+                  className="text-[10.5px] font-medium text-accent-3 hover:underline"
                   onClick={() => setParts(all ? clip.parts.filter((id) => !parts.some((p) => p.id === id)) : [...clip.parts, ...parts.map((p) => p.id)])}
                 >
                   {all ? "None" : "All"}
@@ -493,9 +493,9 @@ function PartsPicker({ clip, infoMap, edit }: { clip: EffectClip; infoMap: InfoM
                 {parts.map((p) => (
                   <li key={p.id}>
                     <label className={cx("flex cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-1 py-0.5 text-[11.5px] text-ink hover:bg-paper-3", !visible.has(p.id) && "text-ink-3")}>
-                      <input type="checkbox" checked={chosen.has(p.id)} onChange={(e) => toggle(p.id, e.target.checked)} className="accent-[var(--color-brass)]" />
+                      <input type="checkbox" checked={chosen.has(p.id)} onChange={(e) => toggle(p.id, e.target.checked)} className="accent-[var(--color-accent)]" />
                       <span className="truncate">{p.name}</span>
-                      {isNoteRings(clip) && clip.partLooks[p.id] && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brass" title="Has its own look" aria-label="has its own look" />}
+                      {isNoteRings(clip) && clip.partLooks[p.id] && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" title="Has its own look" aria-label="has its own look" />}
                       {!visible.has(p.id) && <span className="ml-auto text-[10px]">Hidden</span>}
                     </label>
                   </li>
@@ -610,7 +610,7 @@ function LookFields({
             />
           ))}
           {look.color && (
-            <button type="button" className="ml-1 text-[10.5px] text-brass-3 hover:underline" onClick={() => onChange({ color: undefined })}>
+            <button type="button" className="ml-1 text-[10.5px] text-accent-3 hover:underline" onClick={() => onChange({ color: undefined })}>
               {inherit ? "Same as clip" : "Auto"}
             </button>
           )}

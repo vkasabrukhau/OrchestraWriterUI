@@ -11,6 +11,7 @@ import { useEditor, usePartActivity } from "@/lib/store/editor";
 import { useCustomizeUi } from "@/lib/store/customize-ui";
 import { PARTS_SEARCH_THRESHOLD, partsListModel } from "@/lib/editor/parts-list";
 import { cx } from "@/lib/utils/format";
+import { nextFreeName } from "@/lib/utils/names";
 import { Dyn } from "@/components/music/Dyn";
 import { FieldBox, bareInput } from "@/components/editor/parts";
 import { toast } from "@/components/ui/toast";
@@ -48,7 +49,7 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
     if (!ids.length) return;
     const { groups, groupOf } = groupsOf(infoMap, display);
     const from = [...new Set(ids.map((id) => groups.find((g) => g.id === groupOf[id])?.name).filter(Boolean))];
-    const name = (naming ?? "").trim() || `Group ${groups.filter((g) => !g.section).length + 1}`;
+    const name = (naming ?? "").trim() || nextFreeName("Group", groups.map((g) => g.name));
     const id = useProject.getState().createGroup(name, ids);
     if (!id) return;
     const names = ids.map((x) => infoMap.instruments.find((i) => i.id === x)?.name).filter(Boolean);
@@ -104,7 +105,7 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
           {selecting ? `${checked.length} ticked` : hidden === 0 ? `All ${total} parts shown` : `${hidden} of ${total} hidden`}
         </span>
         {!selecting && hidden > 0 && (
-          <button type="button" onClick={showAll} className="font-medium text-brass-3 hover:underline">
+          <button type="button" onClick={showAll} className="font-medium text-accent-3 hover:underline">
             Show all
           </button>
         )}
@@ -115,7 +116,7 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
             setNaming(null);
           }}
           aria-pressed={selecting}
-          className="font-medium text-brass-3 hover:underline"
+          className="font-medium text-accent-3 hover:underline"
         >
           {selecting ? "Done" : "Select"}
         </button>
@@ -179,7 +180,7 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
                   aria-label={`Tick all ${g.section}`}
                   checked={g.parts.every((p) => checked.includes(p.id))}
                   onChange={(e) => tickMany(g.parts.map((p) => p.id), e.target.checked)}
-                  className="mr-1.5 h-3.5 w-3.5 accent-brass"
+                  className="mr-1.5 h-3.5 w-3.5 accent-ink"
                 />
               ) : (
                 <EyeButton visible={g.shown > 0} label={`${g.shown > 0 ? "Hide" : "Show"} all ${g.section}`} onClick={() => setSectionVisible(g.section, g.shown === 0)} />
@@ -196,7 +197,7 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
                         aria-label={`Tick ${p.name}`}
                         checked={checked.includes(p.id)}
                         onChange={(e) => tick(p.id, e.target.checked)}
-                        className="ml-1.5 h-3.5 w-3.5 shrink-0 accent-brass"
+                        className="ml-1.5 h-3.5 w-3.5 shrink-0 accent-ink"
                       />
                     )}
                     <button

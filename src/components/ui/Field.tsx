@@ -4,7 +4,7 @@ import { forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAt
 import { cx } from "@/lib/utils/format";
 
 const control =
-  "w-full rounded-[var(--radius)] border border-line bg-paper-2 px-3.5 text-sm text-ink placeholder:text-ink-4 transition focus:border-brass focus:shadow-[var(--focus)] focus:outline-none disabled:opacity-50";
+  "w-full rounded-[var(--radius)] border border-line bg-paper-2 px-3.5 text-sm text-ink placeholder:text-ink-4 transition-[border-color,box-shadow,background-color] duration-150 hover:border-line-strong focus:border-ink focus:shadow-[0_0_0_3px_var(--accent-soft)] focus:outline-none disabled:opacity-50";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { leading?: ReactNode }>(function Input(
   { className, leading, ...rest },

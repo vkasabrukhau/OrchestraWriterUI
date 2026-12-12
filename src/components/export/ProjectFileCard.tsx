@@ -43,7 +43,7 @@ export function ProjectFileCard({ projectId, defaultName, onExported }: { projec
 
       <div className="mt-6">
         {!job && !startError && (
-          <Button variant="brass" leading={<Package size={15} />} onClick={run} disabled={!filename.trim()}>
+          <Button variant="primary" leading={<Package size={15} />} onClick={run} disabled={!filename.trim()}>
             Save project file
           </Button>
         )}

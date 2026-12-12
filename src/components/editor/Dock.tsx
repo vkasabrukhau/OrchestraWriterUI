@@ -394,7 +394,7 @@ function DropMarker({ drop, height }: { drop: NonNullable<ReturnType<typeof drop
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute z-30 rounded-full bg-brass shadow-[0_0_0_3px_rgba(0,0,0,0.08)]"
+      className="pointer-events-none absolute z-30 rounded-full bg-accent shadow-[0_0_0_3px_rgba(0,0,0,0.08)]"
       style={{ left: m.x, top: m.y, width: m.w, height: Number.isFinite(m.h) ? m.h : height }}
     />
   );

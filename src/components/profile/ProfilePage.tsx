@@ -79,7 +79,7 @@ export function ProfilePage() {
                     <Link href={`/programs/${pr.id}`} className="group flex items-center gap-3 py-3">
                       <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SECTION_TOKEN[pr.color] }} aria-hidden />
                       <span className="min-w-0 flex-1">
-                        <span className="block font-serif text-[1.05rem] text-ink transition-colors group-hover:text-brass-3">{pr.name}</span>
+                        <span className="block font-serif text-[1.05rem] text-ink transition-colors group-hover:text-accent-3">{pr.name}</span>
                         <span className="block text-xs text-ink-3 tnum">
                           {formatProgramDate(pr.date)} · {plural(pr.projectIds.length, "piece")}
                           {pieces.length > 0 && ` · ${formatDuration(total)}`}
@@ -121,7 +121,7 @@ export function ProfilePage() {
 
 function HeroFrame({ children }: { children: ReactNode }) {
   return (
-    <section className="relative overflow-hidden rounded-[var(--radius-xl)] border border-line bg-paper-2 grain fade-up">
+    <section className="relative overflow-hidden rounded-[var(--radius-xl)] border border-line bg-paper-2 fade-up">
       <Aurora subtle />
       <div className="relative z-10 flex flex-col gap-6 p-6 md:flex-row md:items-end md:justify-between md:p-10">{children}</div>
     </section>
@@ -155,7 +155,7 @@ function Hero({ user, onEdit }: { user: ProfileDto; onEdit: () => void }) {
           {user.bio && <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-ink-2">{user.bio}</p>}
           <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-3">
             {user.website && (
-              <a href={websiteHref(user.website)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-brass-3 hover:underline">
+              <a href={websiteHref(user.website)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-accent-3 hover:underline">
                 <Globe size={13} aria-hidden />
                 {websiteLabel(user.website)}
               </a>

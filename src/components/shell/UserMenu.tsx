@@ -32,7 +32,7 @@ export function UserMenu({ onStage, size = "md" }: { onStage?: boolean; size?: "
       align="end"
       className="w-64"
       trigger={
-        <button type="button" className="focus-round shrink-0 rounded-full" aria-label="Account menu">
+        <button type="button" className="press focus-round shrink-0 rounded-full" aria-label="Account menu">
           <Avatar initials={user.initials} size={size === "sm" ? "sm" : "md"} />
         </button>
       }

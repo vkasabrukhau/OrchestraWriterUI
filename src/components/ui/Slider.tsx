@@ -45,13 +45,14 @@ export function Slider({
       disabled={disabled}
       className={cx("relative flex h-8 w-full touch-none select-none items-center data-[disabled]:cursor-not-allowed data-[disabled]:opacity-45", className)}
     >
-      <RadixSlider.Track className={cx("relative h-1.5 grow overflow-hidden rounded-full", onStage ? "bg-white/15" : "bg-paper-4")}>
-        <RadixSlider.Range className="brass-gradient absolute h-full rounded-full" />
+      <RadixSlider.Track className={cx("relative h-1 grow overflow-hidden rounded-full", onStage ? "bg-ink/10" : "bg-paper-4")}>
+        <RadixSlider.Range className="absolute h-full rounded-full bg-accent" />
       </RadixSlider.Track>
       <RadixSlider.Thumb
         aria-label={ariaLabel}
         aria-valuetext={formatValue?.(value)}
-        className="focus-round block h-4 w-4 cursor-grab rounded-full border-2 border-brass bg-white shadow-sm transition-transform duration-150 ease-out hover:scale-110 active:cursor-grabbing"
+        // the thumb swells under the pointer and a little more while held
+        className="focus-round block h-4 w-4 cursor-grab rounded-full bg-white shadow-[0_0_0_1px_var(--line-strong),0_2px_6px_-1px_rgba(22,23,26,0.25)] transition-transform duration-200 ease-spring hover:scale-125 active:scale-150 active:cursor-grabbing"
       />
     </RadixSlider.Root>
   );

@@ -30,7 +30,7 @@ export function StatusChip({ project, className }: { project: ProjectSummary; cl
       );
     case "exported":
       return (
-        <Chip tone="brass" className={className}>
+        <Chip tone="accent" className={className}>
           Exported
         </Chip>
       );

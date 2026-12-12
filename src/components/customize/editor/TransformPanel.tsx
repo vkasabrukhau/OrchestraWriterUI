@@ -39,7 +39,7 @@ export function MovementSettings({ infoMap, display }: { infoMap: InfoMap; displ
       {m.pull && (
         <div className="pl-5">
           {!some ? (
-            <button type="button" onClick={() => setSome(true)} className="text-[12px] font-medium text-brass-3 hover:underline">
+            <button type="button" onClick={() => setSome(true)} className="text-[12px] font-medium text-accent-3 hover:underline">
               Only some parts…
             </button>
           ) : (
@@ -148,7 +148,7 @@ export function TransformContext({ infoMap, display, clip }: { infoMap: InfoMap;
                 useEditor.getState().select(null);
                 useCustomizeUi.getState().setContext({ kind: "layer", id: myLayer });
               }}
-              className="shrink-0 text-[12px] font-medium text-brass-3 hover:underline"
+              className="shrink-0 text-[12px] font-medium text-accent-3 hover:underline"
             >
               Layer settings
             </button>
@@ -189,7 +189,7 @@ export function TransformContext({ infoMap, display, clip }: { infoMap: InfoMap;
         <label className={cx("flex min-h-7 items-center gap-2 text-[12px]", clip.targets.kind === "all" || plainCount === 0 ? "text-ink-3" : "text-ink")}>
           <input
             type="checkbox"
-            className="accent-brass"
+            className="accent-ink"
             checked={Boolean(clip.invert)}
             disabled={(clip.targets.kind === "all" || plainCount === 0) && !clip.invert}
             onChange={(e) => update({ invert: e.target.checked || undefined })}

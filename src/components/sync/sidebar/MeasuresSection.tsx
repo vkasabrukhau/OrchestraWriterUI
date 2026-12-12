@@ -135,7 +135,7 @@ export function MeasuresSection({ infoMap, current }: { infoMap: InfoMap; curren
       {rowCount === 0 ? (
         <p className="text-[12px] text-ink-3">
           No measures match.{" "}
-          <button type="button" className="text-brass-3 underline" onClick={() => setUi({ bands: new Set(), barFrom: null, barTo: null })}>
+          <button type="button" className="text-accent-3 underline" onClick={() => setUi({ bands: new Set(), barFrom: null, barTo: null })}>
             Clear filters
           </button>
         </p>
@@ -148,7 +148,7 @@ export function MeasuresSection({ infoMap, current }: { infoMap: InfoMap; curren
           tabIndex={0}
           aria-activedescendant={rows[activeRow] ? `measure-row-${rows[activeRow].n}-${active.cell}` : undefined}
           data-local-keys="ArrowUp ArrowDown ArrowLeft ArrowRight Enter Home End"
-          className="scroll-thin max-h-72 overflow-y-auto rounded border border-line outline-none focus-visible:ring-2 focus-visible:ring-brass"
+          className="scroll-thin max-h-72 overflow-y-auto rounded border border-line outline-none focus-visible:ring-2 focus-visible:ring-accent"
           onKeyDown={(e) => {
             let handled = true;
             if (e.key === "ArrowDown") activate(Math.min(rowCount - 1, activeRow + 1), active.cell);
@@ -217,12 +217,12 @@ const MeasureRow = memo(function MeasureRow({
 }) {
   const band = confidenceBand(a.confidence);
   return (
-    <div role="row" aria-rowindex={index + 1} className={cx("flex items-center border-b border-line/50 last:border-b-0", current && "bg-brass-soft")}>
+    <div role="row" aria-rowindex={index + 1} className={cx("flex items-center border-b border-line/50 last:border-b-0", current && "bg-accent-soft")}>
       <div
         role="gridcell"
         id={`measure-row-${a.n}-0`}
         aria-selected={active === 0}
-        className={cx("flex-1 cursor-pointer px-2 py-1 text-[12px]", active === 0 && "outline outline-2 -outline-offset-2 outline-brass/60")}
+        className={cx("flex-1 cursor-pointer px-2 py-1 text-[12px]", active === 0 && "outline outline-2 -outline-offset-2 outline-accent/60")}
         onClick={onJump}
         data-confidence={a.confidence}
         data-pending={pending ? "true" : undefined}
@@ -232,9 +232,9 @@ const MeasureRow = memo(function MeasureRow({
           <span className="h-2 w-2 rounded-full" style={{ background: band.token }} aria-hidden />
           {a.confidence}% {band.label}
         </span>
-        {pending && <span className="ml-2 text-[11px] text-brass-3">pending</span>}
+        {pending && <span className="ml-2 text-[11px] text-accent-3">pending</span>}
       </div>
-      <div role="gridcell" id={`measure-row-${a.n}-1`} aria-selected={active === 1} className={cx("flex w-12 items-center justify-end gap-0.5 px-1.5", active === 1 && "outline outline-2 -outline-offset-2 outline-brass/60")}>
+      <div role="gridcell" id={`measure-row-${a.n}-1`} aria-selected={active === 1} className={cx("flex w-12 items-center justify-end gap-0.5 px-1.5", active === 1 && "outline outline-2 -outline-offset-2 outline-accent/60")}>
         {markers?.map((d) => (
           <MarkerIcon
             key={`${d.marker.id}:${d.state}`}

@@ -248,7 +248,7 @@ function StageSettings({ display }: { display: DisplaySettings }) {
         <SwitchRow label="Lock positions" hint="Click selects; dragging is off (L)" checked={locked} onChange={(v) => useEditor.getState().setLocked(v)} />
       </Group>
 
-      <button type="button" onClick={resetPositions} className="text-[12px] font-medium text-brass-3 hover:underline">
+      <button type="button" onClick={resetPositions} className="text-[12px] font-medium text-accent-3 hover:underline">
         Reset all positions
       </button>
     </div>
@@ -302,7 +302,7 @@ function PartContext({ infoMap, display, id }: { infoMap: InfoMap; display: Disp
       </p>
       <Row label="Shown">
         <Toggle size="sm" checked={on} onChange={(v) => setVisible(id, v)} ariaLabel={`Show ${inst.name}`} />
-        <button type="button" onClick={() => soloPart(id)} className="ml-auto text-[12px] font-medium text-brass-3 hover:underline">
+        <button type="button" onClick={() => soloPart(id)} className="ml-auto text-[12px] font-medium text-accent-3 hover:underline">
           {soloed ? "Show the other parts" : "Show only this part"}
         </button>
       </Row>
@@ -329,13 +329,13 @@ function PartContext({ infoMap, display, id }: { infoMap: InfoMap; display: Disp
           <button type="button" onClick={() => {
               useEditor.getState().select(null);
               useCustomizeUi.getState().setContext({ kind: "group", id: group.id });
-            }} className="shrink-0 text-[12px] font-medium text-brass-3 hover:underline">
+            }} className="shrink-0 text-[12px] font-medium text-accent-3 hover:underline">
             Edit
           </button>
         )}
       </Row>
       <Row label="Color">
-        <FieldBox className="flex-1">
+        <FieldBox className="min-w-0 flex-1">
           <PaletteColor value={color} onChange={(c) => setPartColor(id, c, { merge: `color:${id}` })} onPick={(c) => setPartColor(id, c)} label={`${inst.name} color`} />
           <HexInput id="part-hex" value={color} onCommit={(hex) => setPartColor(id, hex)} />
         </FieldBox>
@@ -346,7 +346,7 @@ function PartContext({ infoMap, display, id }: { infoMap: InfoMap; display: Disp
           type="button"
           onClick={() => setPartColor(id, null)}
           disabled={!custom}
-          className="text-brass-3 hover:underline disabled:cursor-default disabled:text-ink-2 disabled:no-underline"
+          className="text-accent-3 hover:underline disabled:cursor-default disabled:text-ink-2 disabled:no-underline"
         >
           {custom ? `Use the ${group?.name ?? section} color again` : `Uses the ${group?.name ?? section} color`}
         </button>
@@ -369,7 +369,7 @@ function PartContext({ infoMap, display, id }: { infoMap: InfoMap; display: Disp
                     useEditor.getState().select(null);
                     useCustomizeUi.getState().setContext({ kind: "transform", id: t.id });
                   }}
-                  className="text-[12px] text-brass-3 hover:underline"
+                  className="text-[12px] text-accent-3 hover:underline"
                 >
                   {t.name} · bars {bar(t.start)}–{bar(t.end - 1e-3)}
                 </button>

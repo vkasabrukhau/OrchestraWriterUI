@@ -28,21 +28,21 @@ const styles = {
     listWrap: "max-w-full overflow-x-auto scroll-thin",
     list: "inline-flex items-center rounded-full bg-paper-3 p-0.5",
     trigger:
-      "focus-round inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-medium text-ink-3 transition-colors hover:text-ink data-[state=active]:bg-paper-2 data-[state=active]:text-ink data-[state=active]:shadow-sm",
+      "press focus-round inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-medium text-ink-3 hover:text-ink data-[state=active]:bg-paper-2 data-[state=active]:text-ink data-[state=active]:shadow-sm",
   },
   vertical: {
     root: "flex items-start gap-8",
     listWrap: "sticky top-24 w-60 shrink-0 self-start",
     list: "flex flex-col gap-1",
     trigger:
-      "group flex w-full flex-col items-start rounded-md border border-transparent px-3.5 py-2.5 text-left transition-colors hover:bg-paper-3/60 data-[state=active]:border-line data-[state=active]:bg-paper-2 data-[state=active]:shadow-sm",
+      "press group flex w-full flex-col items-start rounded-md px-3.5 py-2.5 text-left hover:bg-paper-3/60 data-[state=active]:bg-paper-3",
   },
   responsive: {
     root: "flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8",
     listWrap: "max-w-full overflow-x-auto scroll-thin lg:sticky lg:top-24 lg:w-60 lg:shrink-0 lg:self-start lg:overflow-visible",
     list: "inline-flex items-center rounded-full bg-paper-3 p-0.5 lg:flex lg:flex-col lg:items-stretch lg:gap-1 lg:rounded-none lg:bg-transparent lg:p-0",
     trigger:
-      "group inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-medium text-ink-3 transition-colors hover:text-ink data-[state=active]:bg-paper-2 data-[state=active]:text-ink data-[state=active]:shadow-sm lg:h-auto lg:w-full lg:flex-col lg:items-start lg:rounded-md lg:border lg:border-transparent lg:py-2.5 lg:text-left lg:font-normal lg:hover:bg-paper-3/60 lg:data-[state=active]:border-line",
+      "press group inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-medium text-ink-3 hover:text-ink data-[state=active]:bg-paper-2 data-[state=active]:text-ink data-[state=active]:shadow-sm lg:h-auto lg:w-full lg:flex-col lg:items-start lg:rounded-md lg:py-2.5 lg:text-left lg:font-normal lg:hover:bg-paper-3/60 lg:data-[state=active]:bg-paper-3 lg:data-[state=active]:shadow-none",
   },
 } as const;
 

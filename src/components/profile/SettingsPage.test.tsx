@@ -58,7 +58,8 @@ describe("SettingsPage", () => {
     expect(screen.getByText("3 scores")).toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /^Appearance/ }));
-    expect(screen.getByRole("radio", { name: /Concert program/ })).toBeChecked();
+    // one light theme (ADR 0048): nothing to choose
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Reduced motion" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
 

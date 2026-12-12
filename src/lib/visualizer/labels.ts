@@ -1,8 +1,9 @@
 import type { InfoMap } from "@/shared/info-map";
+import { hexToUnitRgb } from "./guides";
 import type { DisplaySettings } from "@/shared/project-file";
 import { BRAVURA_DYNAMICS, DYNAMICS, louder, type Dynamic } from "@/shared/dynamics";
 import { SECTION_ORDER, type Section } from "@/shared/sections";
-import { mix } from "@/lib/utils/color";
+import { rgbToHex } from "@/lib/utils/color";
 import type { MotifKeyItem } from "./motif-rings";
 import type { MotifParticlePreset } from "@/shared/motif-effects";
 import { MIXED_COLOR, membersColor, partColor } from "./scene";
@@ -38,6 +39,13 @@ export interface PlacedLabel extends StageLabel {
   ly: number;
   /** leader line points in px, from the label toward the glow */
   line: Array<[number, number]>;
+  /**
+   * name and dynamic on one line (glyph after the name, COMPACT_BLOCK_HEIGHT
+   * tall), for a side column too crowded for two-line blocks
+   */
+  compact?: boolean;
+  /** widest the name may draw, px; longer names end in an ellipsis */
+  maxWidth: number;
 }
 
 export interface LabelPart {
@@ -59,6 +67,18 @@ export const LABEL_TOP_INSET = 12;
 export const LABEL_BLOCK_HEIGHT = 34;
 /** Horizontal padding kept between a top label and its neighbors or the side columns, px. */
 const TOP_LABEL_PAD = 16;
+/** Height of a compact label (name and dynamic on one line), px. */
+export const COMPACT_BLOCK_HEIGHT = 16;
+/** Preferred distance between compact label centers, px. */
+export const COMPACT_MIN_GAP = 22;
+/** A label is at most this wide, px, and never more than LABEL_MAX_FRACTION of the stage width. */
+export const LABEL_MAX_WIDTH = 150;
+export const LABEL_MAX_FRACTION = 0.22;
+
+/** Widest a label block may be on a stage `w` px wide. */
+export function labelMaxWidth(w: number): number {
+  return Math.min(LABEL_MAX_WIDTH, w * LABEL_MAX_FRACTION);
+}
 
 /** Typography of a label block, in logical px. Mirrors the DOM overlay classes in Stage.tsx. */
 export const LABEL_METRICS = {
@@ -71,7 +91,26 @@ export const LABEL_METRICS = {
   conductorSize: 9,
   /** 0.2em tracking */
   conductorTracking: 1.8,
+  /** compact labels: the dynamic after the name, in a fixed slot so the name doesn't move as it changes */
+  compactDynSize: 15,
+  compactDynGap: 5,
+  compactDynSlot: 22,
 } as const;
+
+/**
+ * Scripts whose letters join (Arabic, Syriac, Thaana, N'Ko) or that have no
+ * case and read right to left (Hebrew). Letter-spacing breaks the joins and
+ * uppercasing does nothing useful, so labels in them are drawn as written.
+ */
+export function isJoiningScript(text: string): boolean {
+  return JOINING.test(text);
+}
+const JOINING = /[\u0590-\u05FF\u0600-\u06FF\u0700-\u074F\u0750-\u077F\u0780-\u07BF\u07C0-\u07FF\u0860-\u086F\u0870-\u089F\u08A0-\u08FF\uFB1D-\uFB4F\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
+/** The name as a label shows it: uppercase, except in joining scripts. */
+export function labelText(text: string): string {
+  return isJoiningScript(text) ? text : text.toUpperCase();
+}
 
 /** Strings get their own labels; other sections are labeled as a group with their loudest dynamic. */
 export function computeLabels(
@@ -154,40 +193,52 @@ export function placeLabels(labels: StageLabel[], w: number, h: number, options:
   const top = LABEL_TOP_INSET + LABEL_BLOCK_HEIGHT / 2;
   const bottom = Math.max(top, h - 30 - (options.bottomInset ?? 0));
   const margin = w * 0.045;
+  const cap = labelMaxWidth(w);
+  const m = LABEL_METRICS;
+  const compactName = Math.max(0, cap - m.compactDynGap - m.compactDynSlot);
   const out: PlacedLabel[] = [];
   const colWidth = { left: 0, right: 0 };
   const avoid = options.avoidTopLeft;
+  const tops = labels.filter((l) => l.side === "top").sort((a, b) => a.x - b.x);
+  // side columns start below the top (percussion) band when there is one
+  const bandTop = tops.length > 0 ? LABEL_TOP_INSET + LABEL_BLOCK_HEIGHT + 8 : 0;
   for (const side of ["left", "right"] as const) {
     const col = labels.filter((l) => l.side === side).sort((a, b) => a.y - b.y);
     if (col.length === 0) continue;
-    colWidth[side] = Math.max(...col.map((l) => labelWidthEstimate(l.text)));
     // the left column starts below a top-left box (it shares the column's x range)
-    const colTop = side === "left" && avoid && avoid.right > margin ? Math.max(top, avoid.bottom + 8 + LABEL_BLOCK_HEIGHT / 2) : top;
+    const edge = Math.max(bandTop, side === "left" && avoid && avoid.right > margin ? avoid.bottom + 8 : 0);
+    // two-line blocks when they fit at full height; otherwise name and dynamic on one line
+    const fullTop = Math.max(top, edge + LABEL_BLOCK_HEIGHT / 2);
+    const compact = col.length > 1 && (bottom - fullTop) / (col.length - 1) < Math.min(minGap, LABEL_BLOCK_HEIGHT + 2);
+    const blockH = compact ? COMPACT_BLOCK_HEIGHT : LABEL_BLOCK_HEIGHT;
+    const colTop = Math.max(LABEL_TOP_INSET + blockH / 2, edge + blockH / 2);
+    const nameMax = compact ? compactName : cap;
+    const blockW = (l: StageLabel) => (compact ? Math.min(cap, labelWidthEstimate(l.text, nameMax) + m.compactDynGap + m.compactDynSlot) : labelWidthEstimate(l.text, nameMax));
+    colWidth[side] = Math.max(...col.map(blockW));
     const ys = spread(
       col.map((l) => h * l.y),
       colTop,
-      bottom,
-      col.map(() => minGap),
+      Math.max(colTop, bottom),
+      col.map(() => (compact ? Math.min(minGap, COMPACT_MIN_GAP) : minGap)),
     );
     col.forEach((l, i) => {
       const ly = ys[i];
       const bx = w * l.x;
       const by = h * l.y;
       const lx = side === "left" ? margin : w - margin;
-      const labelW = labelWidthEstimate(l.text);
+      const labelW = blockW(l);
       const start: [number, number] = side === "left" ? [lx + labelW + 8, ly] : [lx - labelW - 8, ly];
       const reach = side === "left" ? bx - w * 0.07 : bx + w * 0.07;
       const bend: [number, number] = [
         side === "left" ? Math.max(start[0] + 8, reach - Math.abs(by - ly) * 0.9) : Math.min(start[0] - 8, reach + Math.abs(by - ly) * 0.9),
         ly,
       ];
-      out.push({ ...l, lx, ly, line: [start, bend, [reach, by]] });
+      out.push({ ...l, lx, ly, line: [start, bend, [reach, by]], compact, maxWidth: nameMax });
     });
   }
 
-  const tops = labels.filter((l) => l.side === "top").sort((a, b) => a.x - b.x);
   if (tops.length > 0) {
-    const widths = tops.map((l) => labelWidthEstimate(l.text));
+    const widths = tops.map((l) => labelWidthEstimate(l.text, cap));
     // keep clear of the side columns' whole x range, not just the labels at the same height
     let left = colWidth.left ? margin + colWidth.left + TOP_LABEL_PAD : margin;
     if (avoid && avoid.bottom > LABEL_TOP_INSET) left = Math.max(left, avoid.right + TOP_LABEL_PAD);
@@ -205,7 +256,7 @@ export function placeLabels(labels: StageLabel[], w: number, h: number, options:
       const lx = xs[i];
       // aim just above the glow center, but never back up into the label
       const end: [number, number] = [w * l.x, Math.max(lineTop + 6, h * l.y - h * 0.05)];
-      out.push({ ...l, lx, ly, line: [[lx, lineTop], end] });
+      out.push({ ...l, lx, ly, line: [[lx, lineTop], end], maxWidth: cap });
     });
   }
   return out;
@@ -239,11 +290,14 @@ function spread(desired: number[], lo: number, hi: number, gaps: number[]): numb
  * Width of a label name in px: uppercase, 10 px semibold, 0.18em tracking.
  * Per-character classes because wide capitals (W, M) and narrow ones (I)
  * differ by 2× at this size; within ~10 % of measureText for orchestra names.
+ * Capped at `maxWidth` (default LABEL_MAX_WIDTH), where drawing ellipsizes.
  */
-export function labelWidthEstimate(text: string): number {
+export function labelWidthEstimate(text: string, maxWidth: number = LABEL_MAX_WIDTH): number {
   let px = 0;
-  for (const ch of text.toUpperCase()) px += NARROW.test(ch) ? 5 : WIDE.test(ch) ? 11.5 : 9;
-  return Math.min(150, Math.max(60, px));
+  // joining scripts: no tracking, no uppercase
+  if (isJoiningScript(text)) px = [...text].length * 6.5;
+  else for (const ch of text.toUpperCase()) px += NARROW.test(ch) ? 5 : WIDE.test(ch) ? 11.5 : 9;
+  return Math.min(maxWidth, Math.max(Math.min(60, maxWidth), px));
 }
 const NARROW = /[I1.,:;'’()\-/ ]/;
 const WIDE = /[MW]/;
@@ -266,7 +320,7 @@ export interface LabelStyle {
   textStrong: string;
   /** conductor caption color (--stage-text-3) */
   textMuted: string;
-  /** legend ladder accent (--brass-2) */
+  /** legend ladder ink (--stage-text) */
   accent: string;
 }
 
@@ -278,13 +332,13 @@ export const FALLBACK_LABEL_STYLE: LabelStyle = {
   sans: "Inter, ui-sans-serif, system-ui, sans-serif",
   serif: "Lora, 'Iowan Old Style', Georgia, serif",
   bravura: false,
-  text: "rgba(236, 230, 218, 0.62)",
-  textStrong: "#ece6da",
-  textMuted: "rgba(236, 230, 218, 0.38)",
-  accent: "#d7ae55",
+  text: "rgba(22, 23, 26, 0.66)",
+  textStrong: "#16171a",
+  textMuted: "rgba(22, 23, 26, 0.42)",
+  accent: "#16171a",
 };
 
-/** Read the stage tokens (--stage-text*, --brass-2, --font-inter, --font-lora) and whether Bravura Text is loaded. */
+/** Read the stage tokens (--stage-text*, --font-inter, --font-lora) and whether Bravura Text is loaded. */
 export function resolveLabelStyle(root?: Element): LabelStyle {
   if (typeof document === "undefined" || typeof getComputedStyle === "undefined") return FALLBACK_LABEL_STYLE;
   const el = root ?? document.documentElement;
@@ -299,7 +353,7 @@ export function resolveLabelStyle(root?: Element): LabelStyle {
     text: v("--stage-text-2") || FALLBACK_LABEL_STYLE.text,
     textStrong: v("--stage-text") || FALLBACK_LABEL_STYLE.textStrong,
     textMuted: v("--stage-text-3") || FALLBACK_LABEL_STYLE.textMuted,
-    accent: v("--brass-2") || FALLBACK_LABEL_STYLE.accent,
+    accent: v("--stage-text") || FALLBACK_LABEL_STYLE.accent,
   };
 }
 
@@ -358,7 +412,7 @@ export function drawLabels(ctx: LabelCtx, layout: PlacedLabel[], options: DrawLa
   for (const l of layout) {
     if (l.line.length < 2) continue;
     ctx.globalAlpha = clamp01(0.25 + l.level * 0.5);
-    ctx.strokeStyle = l.color;
+    ctx.strokeStyle = labelInk(l.color);
     ctx.beginPath();
     ctx.moveTo(l.line[0][0], l.line[0][1]);
     for (let i = 1; i < l.line.length; i++) ctx.lineTo(l.line[i][0], l.line[i][1]);
@@ -366,17 +420,47 @@ export function drawLabels(ctx: LabelCtx, layout: PlacedLabel[], options: DrawLa
   }
 
   // text blocks
-  ctx.textBaseline = "top";
   for (const l of layout) {
     ctx.globalAlpha = clamp01(0.4 + l.level * 0.6);
+    const font = `600 ${m.textSize}px ${style.sans}`;
+    ctx.font = font;
+    ctx.fillStyle = style.text;
+    const joining = isJoiningScript(l.text);
+    const tracking = joining ? 0 : m.tracking;
+    const name = fitLabelText(ctx, labelText(l.text), l.maxWidth, tracking, font);
+    const drawName = (x: number, y: number) => (tracking ? withTracking(ctx, tracking, () => ctx.fillText(name, x, y)) : ctx.fillText(name, x, y));
+
+    if (l.compact) {
+      // one line: name, then the dynamic in a fixed slot (right side: the slot at the edge)
+      ctx.textBaseline = "middle";
+      const slotX = l.side === "right" ? l.lx - m.compactDynSlot : 0;
+      let glyphX: number;
+      if (l.side === "right") {
+        ctx.textAlign = "right";
+        drawName(slotX - m.compactDynGap, l.ly);
+        glyphX = slotX;
+      } else {
+        ctx.textAlign = "left";
+        drawName(l.lx, l.ly);
+        glyphX = l.lx + measureTracked(ctx, name, tracking) + m.compactDynGap;
+      }
+      if (!l.dynamic) continue;
+      ctx.fillStyle = labelInk(l.color);
+      ctx.textAlign = "left";
+      // the glyph's baseline on the name's baseline (10 px caps, centered on ly)
+      ctx.textBaseline = "alphabetic";
+      setDynFont(ctx, style, m.compactDynSize);
+      ctx.fillText(dynGlyph(style, l.dynamic), glyphX, l.ly + m.textSize * 0.36);
+      continue;
+    }
+
+    ctx.textBaseline = "top";
     ctx.textAlign = l.side === "right" ? "right" : l.side === "top" ? "center" : "left";
     const top = l.side === "top" ? l.ly : l.ly - blockH / 2;
-    ctx.font = `600 ${m.textSize}px ${style.sans}`;
-    ctx.fillStyle = style.text;
-    withTracking(ctx, m.tracking, () => ctx.fillText(l.text.toUpperCase(), l.lx, top));
+    drawName(l.lx, top);
     // a silent group keeps its name (dimmed by level) and draws no glyph
     if (!l.dynamic) continue;
-    ctx.fillStyle = l.color;
+    ctx.fillStyle = labelInk(l.color);
     const dynTop = top + m.textSize + m.dynGap;
     setDynFont(ctx, style, m.dynSize);
     ctx.fillText(dynGlyph(style, l.dynamic), l.lx, dynTop);
@@ -391,6 +475,39 @@ export function drawLabels(ctx: LabelCtx, layout: PlacedLabel[], options: DrawLa
     withTracking(ctx, m.conductorTracking, () => ctx.fillText("CONDUCTOR", options.width / 2, options.height * 0.975));
   }
   ctx.restore();
+}
+
+/** Width of `text` as drawn with `tracking` px letter-spacing. */
+function measureTracked(ctx: LabelCtx, text: string, tracking: number): number {
+  let w = 0;
+  if (tracking) withTracking(ctx, tracking, () => (w = ctx.measureText(text).width));
+  else w = ctx.measureText(text).width;
+  return w;
+}
+
+const fitCache = new Map<string, string>();
+
+/** `text`, cut to fit `maxWidth` px with an ellipsis. Cached per font, width and text (labels repeat every frame). */
+export function fitLabelText(ctx: LabelCtx, text: string, maxWidth: number, tracking: number, font: string): string {
+  const key = `${font}|${tracking}|${Math.round(maxWidth)}|${text}`;
+  const hit = fitCache.get(key);
+  if (hit !== undefined) return hit;
+  let out = text;
+  if (measureTracked(ctx, text, tracking) > maxWidth) {
+    const chars = [...text];
+    let lo = 0;
+    let hi = chars.length;
+    // the longest prefix that fits with the ellipsis
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (measureTracked(ctx, chars.slice(0, mid).join("").trimEnd() + "…", tracking) <= maxWidth) lo = mid;
+      else hi = mid - 1;
+    }
+    out = lo > 0 ? chars.slice(0, lo).join("").trimEnd() + "…" : "…";
+  }
+  if (fitCache.size > 1000) fitCache.clear();
+  fitCache.set(key, out);
+  return out;
 }
 
 /** Bottom-left caption for exported video: "Title · bar N of M". */
@@ -448,10 +565,10 @@ export const LEGEND_METRICS = {
 } as const;
 
 /** .stage-glass in globals.css has no token yet; these mirror it. */
-const GLASS_FILL = "rgba(10, 13, 17, 0.55)";
-const GLASS_LINE = "rgba(255, 255, 255, 0.08)";
-/** LadderDots mixes the accent with this dark brass: color-mix(in srgb, var(--brass-2) 30–100 %, #3a3221). */
-const LADDER_DARK = "#3a3221";
+const GLASS_FILL = "rgba(255, 255, 255, 0.78)";
+const GLASS_LINE = "rgba(22, 23, 26, 0.08)";
+/** The ladder's dots, pp → fff: the stage ink from a faint wash to full depth (LadderDots uses the same two numbers). */
+export const LADDER_ALPHA = { from: 0.1, to: 0.92 } as const;
 const LEGEND_CAPTION = "SOFTEST TO LOUDEST";
 
 export interface DrawLegendOptions {
@@ -489,8 +606,8 @@ export function legendBounds(ctx: LegendCtx, options: DrawLegendOptions): Legend
 }
 
 /**
- * The pp → fff brightness ladder in the top-left corner (seven dots, dim to
- * bright, the dynamic below each, "Softest to loudest"), plus a section
+ * The pp → fff ladder in the top-left corner (seven dots, a faint wash to
+ * full depth, the dynamic below each, "Softest to loudest"), plus a section
  * color key under it when `sectionsPresent` is non-empty. Matches the
  * on-stage LadderDots so exported video carries a visible legend.
  */
@@ -512,17 +629,8 @@ export function drawLegend(ctx: LegendCtx, options: DrawLegendOptions): LegendBo
     const t = i / (DYNAMICS.length - 1);
     const colW = lay.colWidths[i];
     const x = cx + colW / 2;
-    // soft glow (box-shadow 0 0 4–16px in LadderDots)
-    const reach = m.dot / 2 + 4 + t * 12;
-    const glow = ctx.createRadialGradient(x, dotY, 0, x, dotY, reach);
-    glow.addColorStop(0, withAlpha(style.accent, 0.1 + t * 0.6));
-    glow.addColorStop(m.dot / 2 / reach, withAlpha(style.accent, (0.1 + t * 0.6) * 0.6));
-    glow.addColorStop(1, withAlpha(style.accent, 0));
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(x, dotY, reach, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = isHex(style.accent) ? mix(LADDER_DARK, style.accent, 0.3 + t * 0.7) : style.accent;
+    // ink, a faint wash to full depth (as in LadderDots)
+    ctx.fillStyle = withAlpha(style.accent, LADDER_ALPHA.from + t * (LADDER_ALPHA.to - LADDER_ALPHA.from));
     ctx.beginPath();
     ctx.arc(x, dotY, m.dot / 2, 0, Math.PI * 2);
     ctx.fill();
@@ -775,11 +883,35 @@ function dynGlyph(style: LabelStyle, d: Dynamic) {
   return style.bravura ? BRAVURA_DYNAMICS[d] : d;
 }
 
+/** Relative luminance a label's ink may have at most: about 4.2:1 against the stage's paper. */
+const LABEL_INK_LUMINANCE = 0.19;
+
+/**
+ * A part's color as ink for text and hairlines on the paper stage: the same
+ * hue, darkened until it reads against the paper. A glow may be pale (gold,
+ * a tint); its name, dynamic and leader line must still be legible. Colors
+ * that are dark enough, and anything that is not a hex color, pass through.
+ */
+export function labelInk(color: string): string {
+  const rgb = hexToUnitRgb(color);
+  if (!rgb) return color;
+  const lin = rgb.map((c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
+  const luminance = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  if (luminance <= LABEL_INK_LUMINANCE) return color;
+  // scale the linear channels together: hue and saturation hold
+  const f = LABEL_INK_LUMINANCE / luminance;
+  const [r, g, b] = lin.map((c) => {
+    const l = c * f;
+    return (l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055) * 255;
+  });
+  return rgbToHex(r, g, b);
+}
+
 function isHex(c: string) {
   return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c.trim());
 }
 
-/** Accent at a given alpha; non-hex tokens fall back to the default brass. */
+/** The ladder ink at a given alpha; non-hex tokens fall back to the default ink. */
 function withAlpha(c: string, a: number) {
   const hex = isHex(c) ? c.trim() : FALLBACK_LABEL_STYLE.accent;
   const full = hex.length === 4 ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}` : hex;

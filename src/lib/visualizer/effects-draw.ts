@@ -5,14 +5,23 @@ import type { BandSprite } from "./doubling-bands";
 
 /**
  * The effects overlay (ADR 0039): doubling bands, motif rings, motif
- * particles, the rhythm line and pitch trails, drawn additively ('lighter') with Canvas 2D over the
+ * particles, the rhythm line and pitch trails, drawn with Canvas 2D over the
  * WebGL glow frame. Stage and MP4 export both call this, so preview and video
  * match. The spotlight is not drawn here: it is the renderer's shade pass.
  *
+ * The stage is paper (ADR 0048), so effects are ink like the glows: they
+ * multiply onto what is under them ('multiply'), every color is deepened
+ * (`deepen`) so a pale neon reads on paper, and what was a white-hot core is
+ * the stage's ink (`HOT`). The effect models are unchanged: a particle whose
+ * color is "#ffffff" is still "the hot one".
+ *
  * Kept behind this one function so a WebGL version can replace it without
- * touching the effect models. Known differences from the glows: no tone
- * mapping, so strong effects over a loud tutti clip to white sooner.
+ * touching the effect models. Known difference from the glows: no shoulder,
+ * so strong effects over a loud tutti go dark sooner.
  */
+
+/** How effects combine with the stage and with each other. */
+export const EFFECTS_BLEND = "multiply" as const;
 
 /** Motif ring line widths in CSS px at a 1280 px stage; they scale with the stage. */
 export const MOTIF_TRACK_WIDTH = 1.6;
@@ -21,12 +30,27 @@ export const MOTIF_TRACK_ALPHA = 0.15;
 
 type Rgb = [number, number, number];
 
+/** The stage's ink (`--stage-text`): what a white-hot core becomes on paper. */
+const HOT: Rgb = [22, 23, 26];
+
+/** A channel raised to this power: the hue holds while the color gains the depth it needs on paper. */
+const DEEPEN = 1.45;
+
+/** An effect color as ink on paper: deepened; pure white (the models' "hot" color) is the stage's ink. */
+export function effectInk(hex: string): [number, number, number] {
+  return hexRgb(hex);
+}
+
 function hexRgb(hex: string): Rgb {
   const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  if (r === 255 && g === 255 && b === 255) return HOT;
+  const deep = (c: number) => Math.round(255 * Math.pow(c / 255, DEEPEN));
+  return [deep(r), deep(g), deep(b)];
 }
 const rgbaOf = (rgb: Rgb, a: number) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
-const WHITE: Rgb = [255, 255, 255];
 
 /**
  * Draw `sprites` onto `ctx` over a `w` × `h` stage (in the context's current
@@ -40,7 +64,7 @@ export function drawEffects(ctx: CanvasRenderingContext2D, sprites: EffectSprite
 }
 
 /**
- * A motif ring: a faint track of every note, the played part in neon, a
+ * A motif ring: a faint track of every note, the played part in full color, a
  * marker at each note's start (diamonds on corner rings), the beam head with
  * a tail that stretches as it speeds up, the hit at the corner it just
  * reached, and afterimages of strong hits. Clockwise from 12 o'clock.
@@ -76,7 +100,7 @@ export function drawMotifRing(ctx: CanvasRenderingContext2D, ring: MotifRingSpri
     const en = unitPoint(ring, i, s1);
     ctx.lineTo(cx + en[0] * r, cy + en[1] * r);
   };
-  // neon: a wide soft glow, the line, and a white-hot core on energetic motifs
+  // a wide soft wash, the line, and an ink core on energetic motifs
   const neon = (build: () => void, alpha: number, width: number, hot: number) => {
     if (alpha <= 0.005) return;
     ctx.beginPath();
@@ -88,7 +112,7 @@ export function drawMotifRing(ctx: CanvasRenderingContext2D, ring: MotifRingSpri
     ctx.lineWidth = width;
     ctx.stroke();
     if (hot > 0) {
-      ctx.strokeStyle = rgbaOf(WHITE, alpha * hot);
+      ctx.strokeStyle = rgbaOf(HOT, alpha * hot);
       ctx.lineWidth = Math.max(0.6, width * 0.4);
       ctx.stroke();
     }
@@ -98,7 +122,7 @@ export function drawMotifRing(ctx: CanvasRenderingContext2D, ring: MotifRingSpri
   };
 
   ctx.save();
-  ctx.globalCompositeOperation = "lighter";
+  ctx.globalCompositeOperation = EFFECTS_BLEND;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   for (const g of ring.ghosts) neon(whole(R0 * g.scale), g.alpha * op, 1.3 * k, 0);
@@ -112,13 +136,13 @@ export function drawMotifRing(ctx: CanvasRenderingContext2D, ring: MotifRingSpri
     ring.energy >= 0.45 ? 0.65 : 0.3,
   );
 
-  // a marker at each note's start: dim ahead, white once reached
+  // a marker at each note's start: faint ahead, ink once reached
   for (let i = 0; i < n; i++) {
     const [ux, uy] = unitPoint(ring, i, 0);
     const x = cx + ux * R;
     const y = cy + uy * R;
     const sz = (ring.shape === "corners" ? 3.4 : 2.4) * k;
-    ctx.fillStyle = i < ring.reached ? rgbaOf(WHITE, 0.9 * op) : rgbaOf(rgb, 0.4 * op);
+    ctx.fillStyle = i < ring.reached ? rgbaOf(HOT, 0.9 * op) : rgbaOf(rgb, 0.4 * op);
     ctx.beginPath();
     if (ring.shape === "corners") {
       ctx.moveTo(x, y - sz);
@@ -146,7 +170,7 @@ export function drawMotifRing(ctx: CanvasRenderingContext2D, ring: MotifRingSpri
     const hy = cy + uy * R;
     const hr = (6 + 5 * Math.min(2, speed) * (0.4 + ring.energy)) * k;
     const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, hr);
-    g.addColorStop(0, rgbaOf(WHITE, 0.95 * op));
+    g.addColorStop(0, rgbaOf(HOT, 0.95 * op));
     g.addColorStop(0.35, rgbaOf(rgb, 0.75 * op));
     g.addColorStop(1, rgbaOf(rgb, 0));
     ctx.fillStyle = g;
@@ -165,7 +189,7 @@ export function drawMotifRing(ctx: CanvasRenderingContext2D, ring: MotifRingSpri
     if (ring.shape === "corners") {
       const len = (8 + 18 * ring.energy) * k * size * (1 - easeOutCubic(phase));
       const half = 4 * k * size;
-      ctx.fillStyle = rgbaOf(WHITE, (1 - phase) * op);
+      ctx.fillStyle = rgbaOf(HOT, (1 - phase) * op);
       ctx.beginPath();
       ctx.moveTo(x + Math.cos(dir) * len, y + Math.sin(dir) * len);
       ctx.lineTo(x + Math.cos(dir + Math.PI / 2) * half, y + Math.sin(dir + Math.PI / 2) * half);
@@ -182,13 +206,13 @@ export function drawMotifRing(ctx: CanvasRenderingContext2D, ring: MotifRingSpri
   ctx.restore();
 }
 
-/** Particles, additive so they read as light; positions are 0–1 of the stage, sizes a share of its width. */
+/** Particles, multiplied on so they read as ink; positions are 0–1 of the stage, sizes a share of its width. */
 export function drawParticles(ctx: CanvasRenderingContext2D, particles: MotifParticle[], { w, h }: { w: number; h: number }): void {
   ctx.save();
-  ctx.globalCompositeOperation = "lighter";
+  ctx.globalCompositeOperation = EFFECTS_BLEND;
   ctx.lineCap = "round";
   let color = "";
-  let rgb: Rgb = WHITE;
+  let rgb: Rgb = HOT;
   for (const p of particles) {
     if (p.color !== color) {
       color = p.color;
@@ -278,7 +302,7 @@ export function drawBand(ctx: CanvasRenderingContext2D, band: BandSprite, { w, h
     ctx.stroke();
   };
   ctx.save();
-  ctx.globalCompositeOperation = "lighter";
+  ctx.globalCompositeOperation = EFFECTS_BLEND;
   ctx.lineCap = "round";
   // soft body
   strand(0, lw * 2.6, band.alpha * 0.22);
@@ -298,7 +322,7 @@ export function drawBand(ctx: CanvasRenderingContext2D, band: BandSprite, { w, h
     ctx.beginPath();
     ctx.arc(px, py, lw * 2.2, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = rgbaOf(WHITE, a * 0.8);
+    ctx.fillStyle = rgbaOf(HOT, a * 0.8);
     ctx.beginPath();
     ctx.arc(px, py, lw * 0.75, 0, Math.PI * 2);
     ctx.fill();

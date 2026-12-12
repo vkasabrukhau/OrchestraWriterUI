@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Popover } from "radix-ui";
 import { ChevronDown, Plus, X } from "lucide-react";
 import { MAX_PALETTES, MAX_PALETTE_COLORS, PRESET_PALETTES, allPalettes, type Palette } from "@/shared/palettes";
-import { usePreferences } from "@/lib/store/preferences";
+import { nextPaletteName, usePreferences } from "@/lib/store/preferences";
 import { useProject } from "@/lib/store/project";
 import { useCustomizeUi } from "@/lib/store/customize-ui";
 import { groupsOf } from "@/lib/visualizer/scene";
@@ -66,7 +66,7 @@ export function SwatchRow({ colors, value, onPick, name }: { colors: string[]; v
             aria-label={c.toUpperCase()}
             aria-pressed={on}
             title={c.toUpperCase()}
-            className={cx("h-6 w-6 rounded-[3px] ring-1 ring-black/10 shadow-sm hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass", on && "outline-2 outline-offset-1 outline-ink")}
+            className={cx("h-6 w-6 rounded-[3px] ring-1 ring-black/10 shadow-sm hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent", on && "outline-2 outline-offset-1 outline-ink")}
             style={{ background: c }}
           />
         );
@@ -150,7 +150,7 @@ export function Palettes({ infoMap, display }: { infoMap: InfoMap; display: Disp
 
   const fromGroups = () => {
     const colors = [...new Set(groups.map((g) => g.rule.hue.base.toLowerCase()))].slice(0, MAX_PALETTE_COLORS);
-    prefs().addPalette(`My palette ${mine.length + 1}`, colors);
+    prefs().addPalette(nextPaletteName(mine), colors);
   };
   const copy = () => prefs().addPalette(`${palette.name} copy`, palette.colors);
 

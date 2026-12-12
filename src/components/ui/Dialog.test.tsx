@@ -17,7 +17,6 @@ function Harness({ onClose }: { onClose?: () => void }) {
           onClose?.();
           setOpen(false);
         }}
-        eyebrow="New program"
         title="Plan a concert"
         footer={<button type="button">Create</button>}
       >

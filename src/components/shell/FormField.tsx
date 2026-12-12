@@ -63,7 +63,7 @@ export function FormField({
 export function FormError({ children, className }: { children: ReactNode; className?: string }) {
   if (!children) return null;
   return (
-    <p role="alert" className={cx("rounded-[var(--radius-sm)] border border-danger/30 bg-danger/5 px-3.5 py-2.5 text-[13px] text-danger", className)}>
+    <p role="alert" className={cx("rounded-[var(--radius-sm)] bg-danger/[0.07] px-3.5 py-2.5 text-[13px] text-danger", className)}>
       {children}
     </p>
   );

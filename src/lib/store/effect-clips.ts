@@ -1,5 +1,6 @@
 "use client";
 
+import { nextFreeName } from "@/lib/utils/names";
 import { create } from "zustand";
 import { clipSpan, scorePosAt, type EffectClip, type EffectType } from "@/shared/effect-clips";
 import type { InfoMap } from "@/shared/info-map";
@@ -59,10 +60,7 @@ function clipId(): string {
 
 /** "Effect 3": the lowest number not already used. */
 export function nextClipName(clips: EffectClip[]): string {
-  const used = new Set(clips.map((c) => /^Effect (\d+)$/.exec(c.name)?.[1]).filter(Boolean).map(Number));
-  let n = 1;
-  while (used.has(n)) n++;
-  return `Effect ${n}`;
+  return nextFreeName("Effect", clips.map((c) => c.name));
 }
 
 export function updateClip(id: string, fn: (clip: EffectClip) => EffectClip, opts?: EditOptions): void {
@@ -81,7 +79,7 @@ export function lastUsedEffect(): EffectType {
 /**
  * Score seconds [start, end) for a new clip. A point snaps back to the start
  * of its bar and covers `bars` bars (fewer at the end of the score); a span
- * is ordered and kept inside the score.
+ * is ordered and kept inside the score, and is at least one bar long.
  */
 export function clipSpanFor(infoMap: InfoMap, place: ClipPlace, bars: number): { start: number; end: number } {
   if ("at" in place) {
@@ -93,10 +91,16 @@ export function clipSpanFor(infoMap: InfoMap, place: ClipPlace, bars: number): {
     const last = ms[Math.min(ms.length - 1, i + Math.max(1, bars) - 1)];
     return { start: first.startTime, end: last.startTime + last.duration };
   }
-  return {
-    start: Math.max(0, Math.min(place.from, place.to)),
-    end: Math.min(infoMap.duration, Math.max(place.from, place.to)),
-  };
+  let start = Math.max(0, Math.min(place.from, place.to));
+  let end = Math.min(infoMap.duration, Math.max(place.from, place.to));
+  // a span shorter than a bar (a click or a tiny drag) grows to one bar, like a transform
+  const bar = infoMap.measures[Math.max(0, infoMap.measures.findLastIndex((m) => m.startTime <= start + 1e-9))];
+  const barLength = bar?.duration ?? 0;
+  if (barLength > 0 && end - start < barLength - 1e-9) {
+    end = Math.min(infoMap.duration, start + barLength);
+    start = Math.max(0, end - barLength);
+  }
+  return { start, end };
 }
 
 /**

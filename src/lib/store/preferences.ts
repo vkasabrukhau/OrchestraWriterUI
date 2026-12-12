@@ -5,8 +5,7 @@ import { DEFAULT_PREFERENCES, type Preferences } from "@/shared/api";
 import { DEFAULT_PALETTE_ID, MAX_PALETTES, MAX_PALETTE_COLORS, readPalettes, type Palette } from "@/shared/palettes";
 import { api } from "@/lib/api";
 import { cleanRecentEffects, type EffectType } from "@/shared/effect-clips";
-
-export type ThemeId = Preferences["theme"];
+import { nextFreeName } from "@/lib/utils/names";
 
 /** Debounce for PUT /api/me { preferences } after a change. */
 export const PREFERENCES_SAVE_DEBOUNCE_MS = 600;
@@ -14,7 +13,6 @@ export const PREFERENCES_SAVE_DEBOUNCE_MS = 600;
 interface PreferencesState extends Preferences {
   /** true once a signed-in profile seeded the values; changes persist only then */
   hydrated: boolean;
-  setTheme: (t: ThemeId) => void;
   setReducedMotion: (v: boolean) => void;
   setShowLabelsDefault: (v: boolean) => void;
   setExportResolution: (v: Preferences["exportResolution"]) => void;
@@ -35,6 +33,11 @@ interface PreferencesState extends Preferences {
   reset: () => void;
 }
 
+/** "My palette 2": the lowest number none of your palettes uses. */
+export function nextPaletteName(palettes: Palette[]): string {
+  return nextFreeName("My palette", palettes.map((p) => p.name));
+}
+
 export function pickPreferences(s: Preferences): Preferences {
   return {
     theme: s.theme,
@@ -53,6 +56,7 @@ export function pickPreferences(s: Preferences): Preferences {
 function sanitize(prefs: Partial<Preferences> | null | undefined): Preferences {
   const p = prefs ?? {};
   return {
+    // no longer offered (ADR 0048): the stored value is carried, never applied
     theme: p.theme === "stage" ? "stage" : "program",
     reducedMotion: typeof p.reducedMotion === "boolean" ? p.reducedMotion : DEFAULT_PREFERENCES.reducedMotion,
     showLabelsDefault: typeof p.showLabelsDefault === "boolean" ? p.showLabelsDefault : DEFAULT_PREFERENCES.showLabelsDefault,
@@ -105,7 +109,6 @@ export const usePreferences = create<PreferencesState>((set, get) => {
   return {
     ...DEFAULT_PREFERENCES,
     hydrated: false,
-    setTheme: (theme) => update({ theme }),
     setReducedMotion: (reducedMotion) => update({ reducedMotion }),
     setShowLabelsDefault: (showLabelsDefault) => update({ showLabelsDefault }),
     setExportResolution: (exportResolution) => update({ exportResolution }),

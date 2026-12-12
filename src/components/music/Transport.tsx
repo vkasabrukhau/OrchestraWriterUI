@@ -233,7 +233,7 @@ export function Transport({
               aria-label={range ? "Stop repeating the passage" : "Loop"}
               aria-pressed={loop || !!range}
               onClick={() => (range ? setRange(null) : toggleLoop())}
-              className={loop || range ? "text-brass" : ""}
+              className={loop || range ? "text-accent" : ""}
             >
               <Repeat size={15} />
             </Button>
@@ -329,7 +329,7 @@ export function EditorTransport({
         </button>
       </Tooltip>
       <Tooltip label="Loop">
-        <button type="button" className={cx(icon, loop && "bg-brass-soft text-brass-3")} aria-label="Loop" aria-pressed={loop} onClick={toggleLoop}>
+        <button type="button" className={cx(icon, loop && "bg-accent-soft text-accent-3")} aria-label="Loop" aria-pressed={loop} onClick={toggleLoop}>
           <Repeat size={14} />
         </button>
       </Tooltip>
