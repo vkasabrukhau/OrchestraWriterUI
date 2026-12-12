@@ -301,7 +301,10 @@ describe("transform layer keys (ADR 0032)", () => {
 
   it("a cancelled gesture drag leaves the display and the undo history as they were", async () => {
     const { startGestureDrag, cancelActiveDrag } = await import("@/lib/editor/drag");
-    useProject.setState({ canUndo: false });
+    // the store's history is module-level: earlier tests leave steps in it, and a cancel recomputes
+    // `canUndo` from it. Drain it (undo is a no-op once empty), then put the fixture display back.
+    for (let i = 0; i < 100; i++) useProject.getState().undo();
+    useProject.setState({ display, dirty: false, canUndo: false, canRedo: false });
     const stop = vi.fn();
     const end = startGestureDrag(stop);
     useProject.getState().setPosition("P1", { x: 0.2, y: 0.2 });
