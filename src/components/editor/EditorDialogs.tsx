@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Kbd } from "@/components/ui/Kbd";
 import { DynamicLegend } from "@/components/music/DynamicLegend";
@@ -8,7 +9,7 @@ import { formatShortcut, isMacPlatform, type CommandId, type Commands } from "@/
 import { useEditor } from "@/lib/store/editor";
 import { useProject } from "@/lib/store/project";
 import { useProjectTiming } from "@/lib/store/useProjectTiming";
-import { EditorButton, FieldBox, bareInput } from "./parts";
+import { FieldBox, bareInput } from "./parts";
 
 /** Rename, Go to bar, Keyboard shortcuts and "How the display works". */
 export function EditorDialogs({ commands }: { commands: Commands }) {
@@ -49,15 +50,11 @@ function RenameDialog({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       title="Rename project"
       width="sm"
+      // one action; the dialog's own close button (and Esc) is the way out
       footer={
-        <>
-          <EditorButton variant="ghost" onClick={onClose}>
-            Cancel
-          </EditorButton>
-          <EditorButton variant="primary" onClick={() => void submit()} disabled={busy || !title.trim()}>
-            Rename
-          </EditorButton>
-        </>
+        <Button size="sm" onClick={() => void submit()} disabled={busy || !title.trim()}>
+          Rename
+        </Button>
       }
     >
       <form
@@ -66,7 +63,7 @@ function RenameDialog({ onClose }: { onClose: () => void }) {
           void submit();
         }}
       >
-        <label htmlFor="rename-title" className="mb-1.5 block text-[12px] text-ink-2">
+        <label htmlFor="rename-title" className="sr-only">
           Title
         </label>
         <FieldBox>
@@ -96,14 +93,9 @@ function GoToBarDialog({ onClose }: { onClose: () => void }) {
       title="Go to bar"
       width="sm"
       footer={
-        <>
-          <EditorButton variant="ghost" onClick={onClose}>
-            Cancel
-          </EditorButton>
-          <EditorButton variant="primary" onClick={go} disabled={!valid}>
-            Go
-          </EditorButton>
-        </>
+        <Button size="sm" onClick={go} disabled={!valid}>
+          Go
+        </Button>
       }
     >
       <form
@@ -112,11 +104,21 @@ function GoToBarDialog({ onClose }: { onClose: () => void }) {
           go();
         }}
       >
-        <label htmlFor="goto-bar" className="mb-1.5 block text-[12px] text-ink-2">
+        {/* the title names the field; the range is its placeholder */}
+        <label htmlFor="goto-bar" className="sr-only">
           Bar (1–{total}, in playback order)
         </label>
         <FieldBox>
-          <input id="goto-bar" className={bareInput} inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value.replace(/\D/g, ""))} autoFocus />
+          <input
+            id="goto-bar"
+            className={bareInput}
+            inputMode="numeric"
+            placeholder={`1–${total}`}
+            title="Bars are counted in playback order"
+            value={value}
+            onChange={(e) => setValue(e.target.value.replace(/\D/g, ""))}
+            autoFocus
+          />
         </FieldBox>
       </form>
     </Dialog>
@@ -139,7 +141,7 @@ function ShortcutsDialog({ open, onClose, commands }: { open: boolean; onClose: 
       <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
         {SHORTCUT_GROUPS.map((g) => (
           <section key={g.title} aria-label={g.title}>
-            <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">{g.title}</h3>
+            <h3 className="mb-1.5 text-[12px] font-medium text-ink-3">{g.title}</h3>
             <dl className="space-y-1">
               {g.ids.map((id) => {
                 const c = commands[id];
@@ -151,7 +153,7 @@ function ShortcutsDialog({ open, onClose, commands }: { open: boolean; onClose: 
           </section>
         ))}
         <section aria-label="Stage">
-          <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">Stage (when focused)</h3>
+          <h3 className="mb-1.5 text-[12px] font-medium text-ink-3">Stage (when focused)</h3>
           <dl className="space-y-1">
             <Row label="Previous / next part" keys="[ ]" />
             <Row label="Move selected part" keys="← → ↑ ↓" />
@@ -166,8 +168,8 @@ function ShortcutsDialog({ open, onClose, commands }: { open: boolean; onClose: 
 
 function Row({ label, keys }: { label: string; keys: string }) {
   return (
-    <div className="flex items-center justify-between gap-4 text-[12.5px]">
-      <dt className="text-ink-2">{label}</dt>
+    <div className="flex items-center justify-between gap-4 text-[13px]">
+      <dt className="text-ink">{label}</dt>
       <dd>{keys && <Kbd>{keys}</Kbd>}</dd>
     </div>
   );
@@ -177,15 +179,13 @@ function AboutDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
   return (
     <Dialog open={open} onClose={onClose} title="How the display works" width="md">
       <div className="space-y-4 text-[13px] leading-relaxed text-ink-2">
-        <p>
-          Each glow is one part from the score. It lights up while the part plays, and goes dark when the part rests.
-        </p>
+        <p>Each glow is one part from the score: filled with color while the part plays, an empty ring while it rests.</p>
         <DynamicLegend />
         <p>
           <strong className="font-semibold text-ink">Color shows the section.</strong> Strings, woodwinds, brass and percussion each have their own color. You can change any of
           them, or give a single part its own color.
         </p>
-        <p>The light follows what the score says, not how loud the recording is. Hiding a part changes the picture only; the audio stays the same.</p>
+        <p>The depth follows what the score says, not how loud the recording is. Hiding a part changes the picture only; the audio stays the same.</p>
       </div>
     </Dialog>
   );

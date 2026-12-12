@@ -7,6 +7,10 @@ import { cx } from "@/lib/utils/format";
  * A drag-and-drop target. The parent owns the hidden `<input type="file">`
  * and passes `onOpen` so the same picker serves the dropzone and any
  * "Replace" / "Choose another file" buttons.
+ *
+ * It is a sheet of paper that rises to the pointer (`lift`). While a file is
+ * held over it, it sinks to a well with a dashed outline, and children can
+ * answer too through `group-data-[over]:`.
  */
 export function Dropzone({
   label,
@@ -52,9 +56,11 @@ export function Dropzone({
       onDragOver={onDrag}
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
+      data-over={over || undefined}
       className={cx(
-        "relative overflow-hidden rounded-[var(--radius-lg)] border border-dashed transition-colors duration-150 cursor-pointer select-none",
-        over ? "border-accent bg-accent-soft" : "border-line-strong hover:border-ink-4",
+        // `lift` sets the shadow on focus as well as on hover; the ink ring has to win there
+        "group lift relative cursor-pointer select-none overflow-hidden rounded-[var(--radius-lg)] shadow-sm outline-2 -outline-offset-[10px] outline-dashed focus-visible:shadow-[var(--focus)]!",
+        over ? "bg-paper-3 outline-ink-3" : "bg-paper-2 outline-transparent",
         className,
       )}
     >

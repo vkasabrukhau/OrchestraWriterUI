@@ -346,6 +346,10 @@ button,
   transform: translateY(-2px);
   box-shadow: var(--shadow);
 }
+/* keyboard focus keeps its ring on top of the lift */
+.lift:focus-visible {
+  box-shadow: var(--focus), var(--shadow);
+}
 .lift:active {
   transform: translateY(0) scale(0.985);
   transition-duration: 60ms;

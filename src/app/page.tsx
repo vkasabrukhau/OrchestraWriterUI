@@ -10,7 +10,7 @@ export default function Home() {
     <>
       <meta httpEquiv="refresh" content="0; url=/library" />
       <main className="flex min-h-screen items-center justify-center p-6">
-        <a href="/library" className="underline">
+        <a href="/library" className="text-[13px] text-ink-3 underline underline-offset-4 hover:text-ink">
           Open your library
         </a>
       </main>

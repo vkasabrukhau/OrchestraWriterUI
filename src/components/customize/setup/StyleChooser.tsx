@@ -9,6 +9,9 @@ import { cx } from "@/lib/utils/format";
  * and Standard, each with a sample visual that plays on hover. The samples
  * are placeholders for now; Abstract is on hold, so it is shown but can't be
  * picked.
+ *
+ * Standard is a tile (ADR 0048): it rises to the pointer and to the keyboard
+ * focus it opens with, and settles when pressed.
  */
 export function StyleChooser({ onStandard }: { onStandard: () => void }) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -22,7 +25,7 @@ export function StyleChooser({ onStandard }: { onStandard: () => void }) {
   return (
     <div className="grid flex-1 place-items-center p-4">
       <h1 className="sr-only">Choose a style</h1>
-      <div className="grid w-full max-w-[880px] gap-4 rounded-[20px] bg-card p-4 shadow-lg sm:grid-cols-2 sm:p-5" role="group" aria-label="Style" onKeyDown={onKeyDown}>
+      <div className="fade-up grid w-full max-w-[880px] gap-4 rounded-[20px] bg-paper-2 p-4 shadow-md sm:grid-cols-2 sm:p-5" role="group" aria-label="Style" onKeyDown={onKeyDown}>
         <StyleCard cardRef={(el) => void (refs.current[0] = el)} label="Abstract" disabled sample={<AbstractSample />} />
         <StyleCard cardRef={(el) => void (refs.current[1] = el)} label="Standard" onPick={onStandard} sample={<StandardSample />} autoFocus />
       </div>
@@ -54,15 +57,17 @@ function StyleCard({
       onClick={disabled ? undefined : onPick}
       autoFocus={autoFocus}
       data-style-card={label.toLowerCase()}
+      // no `focus-round`: the focus must follow the tile's own corners. `lift` raises the focused tile and
+      // gives it a soft shadow in place of the global ring; the border darkens to a calm ring around it.
       className={cx(
-        "group focus-round flex flex-col overflow-hidden rounded-[14px] border border-line text-left transition-[border-color,box-shadow]",
-        disabled ? "cursor-default opacity-50" : "hover:border-line-strong hover:shadow-md",
+        "group flex flex-col overflow-hidden rounded-[14px] border border-line bg-paper text-left",
+        disabled ? "cursor-default opacity-50" : "lift hover:border-line-strong focus-visible:border-ink-3",
       )}
     >
       <span className="setup-sample relative block aspect-video w-full overflow-hidden bg-stage">{sample}</span>
       <span className="block px-3 py-2.5 text-center text-[13px] font-medium text-ink">
         {label}
-        {disabled && <span className="ml-1.5 text-[12px] font-normal text-ink-2">· Coming later</span>}
+        {disabled && <span className="ml-1.5 text-[12px] font-normal text-ink-3">· Coming later</span>}
       </span>
     </button>
   );

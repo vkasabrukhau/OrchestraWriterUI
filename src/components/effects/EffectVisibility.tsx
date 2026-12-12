@@ -22,9 +22,7 @@ export function EffectVisibility({ types = EFFECT_TYPES, size, className }: { ty
         const def = effectDef(type);
         return (
           <div key={type} className="flex items-center gap-2">
-            <span className="grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] bg-stage" aria-hidden>
-              <EffectIcon type={type} size={18} />
-            </span>
+            <EffectIcon type={type} size={18} />
             <Toggle
               size={size}
               label={`Show ${def.name.toLowerCase()}`}

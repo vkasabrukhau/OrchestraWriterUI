@@ -58,7 +58,8 @@ export function CustomizeEditor({ infoMap, display, hasRecording }: { infoMap: I
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    // enters with opacity only (`fade-in`, not `fade-up`): the dock's panels are measured as soon as they mount
+    <div className="fade-in flex min-h-0 flex-1 flex-col">
       <h1 className="sr-only">Customize the display</h1>
       <PlaybackClock />
       <PlaybackShortcuts />

@@ -158,7 +158,7 @@ test("Customize: setup, then the Viewer, Editor panel and Timeline", async ({ pa
 
   await test.step("dragging across the ruler marks bars; Add transform makes a clip", async () => {
     const timeline = page.getByRole("region", { name: "Timeline" });
-    await expect(timeline.getByText("The whole piece. Drag across bars, or press T, to change a passage.")).toBeVisible();
+    await expect(timeline.getByText("Drag across bars, or press T, to change a passage")).toBeVisible();
     const ruler = (await timeline.getByTitle(/Click to go there/).boundingBox())!;
     await page.mouse.move(ruler.x + ruler.width * 0.2, ruler.y + ruler.height / 2);
     await page.mouse.down();

@@ -79,7 +79,7 @@ export function BandGlyph({ kind, color, size = 14 }: { kind: "unison" | "octave
 
 /**
  * The key for motif colors on the stage: each kept motif's particle shape,
- * color and name, lit while it plays, with how many times it has started.
+ * color and name, in full ink while it plays, with how many times it has started.
  */
 export function MotifKey({ items, reducedMotion, className }: { items: MotifKeyItem[]; reducedMotion?: boolean; className?: string }) {
   if (items.length === 0) return null;

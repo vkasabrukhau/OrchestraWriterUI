@@ -84,7 +84,7 @@ export interface StageProps {
   locked?: boolean;
   /** accessible name; with `interactive` the stage is focusable so the editor can scope arrow-key nudging to it */
   ariaLabel?: string;
-  /** steady arrangement view: every visible part lit at 0.55 at its base position (Customize when paused) */
+  /** steady arrangement view: every visible part inked at 0.55 at its base position (Customize when paused) */
   previewAll?: boolean;
   showLegend?: boolean;
   showSeating?: boolean;
@@ -152,7 +152,7 @@ export function Stage({
   const [conductorHidden, setConductorHidden] = useState(false);
   // labels with the rendered centers they were computed against (leader lines end at the drawn glow)
   const [labels, setLabels] = useState<{ list: StageLabel[]; rendered: ReadonlyMap<string, RenderedPart> }>({ list: [], rendered: new Map() });
-  // legend lines for rules and transforms that change what color or brightness means (ADR 0030)
+  // legend lines for rules and transforms that change what color or depth means (ADR 0030)
   const [notes, setNotes] = useState<string[]>([]);
   const [size, setSize] = useState({ w: 0, h: 0 });
   // the on-stage legend's corner box, so the left label column starts below it (as in export)
@@ -658,7 +658,8 @@ export function Stage({
         <div className="absolute inset-0 z-10 grid place-items-center p-4" onPointerDown={(e) => e.stopPropagation()}>
           <div role="status" className="stage-glass flex flex-col items-center gap-2.5 rounded-[var(--radius)] px-5 py-4 text-center">
             <p className="text-[13px] text-stage-text">All parts are hidden</p>
-            <Button variant="primary" size="sm" onClick={onShowAll}>
+            {/* not `primary`: each view has one, and it moves the project forward (ADR 0048) */}
+            <Button variant="secondary" size="sm" onClick={onShowAll}>
               Show all
             </Button>
           </div>

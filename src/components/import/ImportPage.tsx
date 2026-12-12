@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, ArrowRight, AudioLines, FolderOpen, Music2, RefreshCw, Sparkles, Upload } from "lucide-react";
+import { AlertTriangle, ArrowRight, AudioLines, Check, FolderOpen, Music2, RefreshCw, Sparkles } from "lucide-react";
 import type { AudioUploadResult, Job, OpenProjectResult, ParseScoreResult } from "@/shared/jobs";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/auth/session";
@@ -10,11 +10,12 @@ import { useProject } from "@/lib/store/project";
 import { usePlayback } from "@/lib/store/playback";
 import { cx, formatBytes, formatTime } from "@/lib/utils/format";
 import { Aurora } from "@/components/brand/Aurora";
-import { PageHeader, Dot } from "@/components/shell/PageHeader";
+import { PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { Waveform } from "@/components/music/Waveform";
-import { JobLine, ProgressLine } from "@/components/export/shared";
+import { InfoTip, JobLine, ProgressLine } from "@/components/export/shared";
 import { Dropzone, hasExtension } from "./Dropzone";
 import { forgetJob, isRunning, useProjectJob } from "./projectJobs";
 
@@ -202,27 +203,11 @@ export function ImportPage({ projectId }: { projectId: string }) {
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Add the score and recording"
-        meta={
-          facts ? (
-            <>
-              <span>{facts.title}</span>
-              {facts.composer && (
-                <>
-                  <Dot />
-                  <span>{facts.composer}</span>
-                </>
-              )}
-            </>
-          ) : undefined
-        }
-      />
+    <div className="fade-up mx-auto max-w-[960px]">
+      {/* the step rail names the page, and the score tile carries the piece's name */}
+      <PageHeader title="Add the score and recording" quiet />
 
-      {sampleEnabled && <SampleFilesCard onUse={fillWithSample} busy={scorePhase === "processing" || audioPhase === "processing"} />}
-
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid gap-5 md:grid-cols-2">
         <ScoreCard
           upload={score}
           phase={scorePhase}
@@ -234,13 +219,16 @@ export function ImportPage({ projectId }: { projectId: string }) {
         <RecordingCard upload={audio} phase={audioPhase} name={audio.file?.name ?? summary?.recordingName ?? ""} />
       </div>
 
-      <OpenProjectCard projectId={projectId} placeholderIsEmpty={!hasScore && !summary?.hasRecording} />
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
-        <Button variant="ghost" href="/library" leading={<ArrowLeft size={14} />}>
-          Back to library
-        </Button>
-        <Button variant="primary" onClick={goNext} disabled={!canContinue} trailing={<ArrowRight size={14} />}>
+      <div className="mt-6 flex flex-wrap items-center gap-x-1 gap-y-3">
+        <OpenProject projectId={projectId} placeholderIsEmpty={!hasScore && !summary?.hasRecording} />
+        {sampleEnabled && (
+          <SampleFiles
+            onUse={fillWithSample}
+            busy={scorePhase === "processing" || audioPhase === "processing"}
+            replaces={hasScore || Boolean(summary?.hasRecording)}
+          />
+        )}
+        <Button variant="primary" className="ml-auto" onClick={goNext} disabled={!canContinue} trailing={<ArrowRight size={14} />}>
           Continue to {hasRecording ? "Sync" : "Customize"}
         </Button>
       </div>
@@ -251,6 +239,9 @@ export function ImportPage({ projectId }: { projectId: string }) {
 /* ------------------------------------------------------------------ */
 /* Score                                                                */
 /* ------------------------------------------------------------------ */
+
+const SCORE_INFO =
+  "Required: a MusicXML file (.musicxml, .xml or .mxl). Up to 64 parts. Repeats are expanded; D.C. and D.S. jumps are reported, not followed.";
 
 function ScoreCard({
   upload,
@@ -271,37 +262,28 @@ function ScoreCard({
   const pick = () => inputRef.current?.click();
   const job = upload.job;
   const busy = phase === "processing";
+  const icon = <Music2 size={14} />;
 
   return (
-    <section className="card flex flex-col p-5" aria-labelledby="score-card-title">
-      <CardHeader
-        id="score-card-title"
-        title="Score"
-        hint="MusicXML · required"
-        action={
-          phase === "done" ? (
-            <Button variant="outline" size="sm" leading={<RefreshCw size={13} />} onClick={pick}>
-              Replace
-            </Button>
-          ) : null
-        }
-      />
-
+    <Slot label="Score" about="About the score" info={SCORE_INFO}>
       {phase === "empty" && (
         <Dropzone label="Drop a MusicXML score or browse" onFile={(f) => void upload.submit(f)} onOpen={pick} className="flex-1">
           <Aurora subtle />
-          <EmptyHero icon={<Music2 size={16} />} title="Drop your score here" hint=".musicxml, .xml or .mxl" />
+          <EmptyHero icon={<Music2 size={18} />} title="Score" hint="Drop a MusicXML file or" />
         </Dropzone>
       )}
 
       {busy && (
-        <ProcessingBox name={name} size={upload.file?.size}>
-          {job ? <JobLine job={job} /> : <ProgressLine message={serverMessage ?? "Parsing score"} indeterminate />}
-        </ProcessingBox>
+        <Sheet live>
+          <FileRow icon={icon} name={name} detail={upload.file ? formatBytes(upload.file.size) : undefined} />
+          <div className="flex flex-1 flex-col justify-center py-6">
+            {job ? <JobLine job={job} /> : <ProgressLine message={serverMessage ?? "Parsing score"} indeterminate />}
+          </div>
+        </Sheet>
       )}
 
       {phase === "failed" && (
-        <FailureBox
+        <Failure
           name={name}
           error={upload.typeError ?? upload.startError ?? job?.error ?? serverError ?? "The score could not be read."}
           onChoose={pick}
@@ -309,9 +291,13 @@ function ScoreCard({
         />
       )}
 
-      {phase === "done" && facts && <ScoreFactsView name={name} facts={facts} />}
+      {phase === "done" && facts && (
+        <Sheet className="fade-up">
+          <FileRow icon={icon} name={name} status="Parsed" replaceHint="Replace the score" onReplace={pick} />
+          <ScoreFactsView facts={facts} />
+        </Sheet>
+      )}
 
-      <p className="mt-4 text-xs text-ink-3">Up to 64 parts. Repeats are expanded; D.C. and D.S. jumps are reported, not followed.</p>
       <input
         ref={inputRef}
         type="file"
@@ -321,38 +307,40 @@ function ScoreCard({
         disabled={busy}
         onChange={(e) => pickFrom(e.target, upload.submit)}
       />
-    </section>
+    </Slot>
   );
 }
 
-function ScoreFactsView({ name, facts }: { name: string; facts: ScoreFacts }) {
-  const rows: Array<[string, ReactNode]> = [
-    ["Title", facts.title || "Untitled"],
-    ["Composer", facts.composer || "—"],
-    ["Movement", facts.movement || "—"],
-    ["Parts", <span className="tnum" key="p">{facts.parts}</span>],
-    ["Measures", <span className="tnum" key="m">{facts.measures}</span>],
-    ["Duration", <span className="tnum" key="d">{formatTime(facts.durationSec)}</span>],
-  ];
+/**
+ * What the parser read, set like a program entry: the piece in the serif, then
+ * the composer, the movement and the counts. The terms are there for assistive
+ * tech; on screen the values speak for themselves.
+ */
+function ScoreFactsView({ facts }: { facts: ScoreFacts }) {
   return (
-    <div className="fade-up rounded-[var(--radius-lg)] border border-line bg-paper p-4">
-      <div className="mb-3 flex items-center gap-2 text-[13px]">
-        <Music2 size={14} className="shrink-0 text-accent-3" aria-hidden />
-        <span className="truncate font-medium text-ink">{name}</span>
-        <Chip tone="ok" className="ml-auto shrink-0">
-          Parsed
-        </Chip>
-      </div>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-2.5 sm:grid-cols-3">
-        {rows.map(([k, v]) => (
-          <div key={k} className="min-w-0">
-            <dt className="text-[11px] text-ink-3">{k}</dt>
-            <dd className="mt-0.5 truncate text-sm text-ink">{v}</dd>
-          </div>
-        ))}
+    <>
+      <dl className="flex flex-1 flex-wrap content-center items-baseline gap-x-5 py-6">
+        <div className="w-full">
+          <dt className="sr-only">Title</dt>
+          <dd className="display text-[1.75rem] text-balance text-ink">{facts.title || "Untitled"}</dd>
+        </div>
+        <div className={facts.composer ? "mt-2.5 w-full text-[15px] text-ink-2" : "sr-only"}>
+          <dt className="sr-only">Composer</dt>
+          <dd>{facts.composer || "—"}</dd>
+        </div>
+        <div className={facts.movement ? "mt-0.5 w-full text-[13px] text-ink-3" : "sr-only"}>
+          <dt className="sr-only">Movement</dt>
+          <dd>{facts.movement || "—"}</dd>
+        </div>
+        <Count term="parts" value={facts.parts} />
+        <Count term="measures" value={facts.measures} />
+        <div className="mt-5 text-[13px] text-ink">
+          <dt className="sr-only">Duration</dt>
+          <dd className="tnum">{formatTime(facts.durationSec)}</dd>
+        </div>
       </dl>
       {facts.warnings.length > 0 && (
-        <ul className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3" aria-label="Import warnings">
+        <ul className="flex flex-wrap gap-1.5" aria-label="Import warnings">
           {facts.warnings.map((w) => (
             <li key={w}>
               <Chip tone="warn" className="h-auto! min-h-6 py-1 text-left leading-snug">
@@ -363,6 +351,16 @@ function ScoreFactsView({ name, facts }: { name: string; facts: ScoreFacts }) {
           ))}
         </ul>
       )}
+    </>
+  );
+}
+
+/** "17 parts": the term follows its number on screen and precedes it in the markup, as a `dl` needs. */
+function Count({ term, value }: { term: string; value: number }) {
+  return (
+    <div className="mt-5 flex flex-row-reverse items-baseline gap-1 text-[13px]">
+      <dt className="text-ink-3">{term}</dt>
+      <dd className="tnum text-ink">{value}</dd>
     </div>
   );
 }
@@ -370,6 +368,9 @@ function ScoreFactsView({ name, facts }: { name: string; facts: ScoreFacts }) {
 /* ------------------------------------------------------------------ */
 /* Recording                                                            */
 /* ------------------------------------------------------------------ */
+
+const RECORDING_INFO = "Optional: an MP3. No recording? Playback is generated from the score and the Sync step is skipped.";
+const RECORDING_DONE_INFO = "Optional: an MP3. Next, Sync lines the recording up with the score, bar by bar.";
 
 function RecordingCard({ upload, phase, name }: { upload: ReturnType<typeof useUpload<AudioUploadResult>>; phase: Phase; name: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -380,37 +381,28 @@ function RecordingCard({ upload, phase, name }: { upload: ReturnType<typeof useU
   const engineDuration = usePlayback((s) => (s.engine && s.ready ? s.duration : null));
   const durationSec = job?.status === "succeeded" && job.result ? job.result.durationSec : engineDuration;
   const shownPeaks = job?.status === "succeeded" && job.result ? job.result.peaks : peaks;
+  const icon = <AudioLines size={14} />;
 
   return (
-    <section className="card flex flex-col p-5" aria-labelledby="recording-card-title">
-      <CardHeader
-        id="recording-card-title"
-        title="Recording"
-        hint="MP3 · optional"
-        action={
-          phase === "done" ? (
-            <Button variant="outline" size="sm" leading={<RefreshCw size={13} />} onClick={pick}>
-              Replace
-            </Button>
-          ) : null
-        }
-      />
-
+    <Slot label="Recording" about="About the recording" info={phase === "done" ? RECORDING_DONE_INFO : RECORDING_INFO}>
       {phase === "empty" && (
         <Dropzone label="Drop an MP3 recording or browse" onFile={(f) => void upload.submit(f)} onOpen={pick} className="flex-1">
           <Aurora subtle />
-          <EmptyHero icon={<AudioLines size={16} />} title="Drop a recording here" hint=".mp3" />
+          <EmptyHero icon={<AudioLines size={18} />} title="Recording" hint="Optional. Drop an MP3 or" />
         </Dropzone>
       )}
 
       {busy && job && (
-        <ProcessingBox name={name} size={upload.file?.size}>
-          <JobLine job={job} />
-        </ProcessingBox>
+        <Sheet live>
+          <FileRow icon={icon} name={name} detail={upload.file ? formatBytes(upload.file.size) : undefined} />
+          <div className="flex flex-1 flex-col justify-center py-6">
+            <JobLine job={job} />
+          </div>
+        </Sheet>
       )}
 
       {phase === "failed" && (
-        <FailureBox
+        <Failure
           name={name}
           error={upload.typeError ?? upload.startError ?? job?.error ?? "The recording could not be decoded."}
           onChoose={pick}
@@ -419,24 +411,22 @@ function RecordingCard({ upload, phase, name }: { upload: ReturnType<typeof useU
       )}
 
       {phase === "done" && (
-        <div className="fade-up rounded-[var(--radius-lg)] border border-line bg-paper p-4">
-          <div className="flex items-center gap-2 text-[13px]">
-            <AudioLines size={14} className="shrink-0 text-accent-3" aria-hidden />
-            <span className="truncate font-medium text-ink">{name || "Recording"}</span>
-            {durationSec !== null && durationSec > 0 && <span className="tnum shrink-0 text-ink-3">{formatTime(durationSec)}</span>}
-            <Chip tone="ok" className="ml-auto shrink-0">
-              Uploaded
-            </Chip>
+        <Sheet className="fade-up">
+          <FileRow
+            icon={icon}
+            name={name || "Recording"}
+            detail={durationSec !== null && durationSec > 0 ? formatTime(durationSec) : undefined}
+            status="Uploaded"
+            replaceHint="Replace the recording"
+            onReplace={pick}
+          />
+          {/* a picture of the recording, in full ink; there is no transport here, so Waveform's playhead (its one inner div) is hidden */}
+          <div className="flex flex-1 flex-col justify-center py-6 [&>div>div]:hidden" aria-hidden>
+            {shownPeaks && shownPeaks.length > 0 && <Waveform peaks={shownPeaks} progress={1} interactive={false} height={96} />}
           </div>
-          {shownPeaks && shownPeaks.length > 0 && <Waveform peaks={shownPeaks} progress={0} interactive={false} height={32} className="mt-3" />}
-        </div>
+        </Sheet>
       )}
 
-      <p className="mt-4 text-xs text-ink-3">
-        {phase === "done"
-          ? "Next, Sync lines the recording up with the score, bar by bar."
-          : "No recording? Playback is generated from the score and the Sync step is skipped."}
-      </p>
       <input
         ref={inputRef}
         type="file"
@@ -446,7 +436,7 @@ function RecordingCard({ upload, phase, name }: { upload: ReturnType<typeof useU
         disabled={busy}
         onChange={(e) => pickFrom(e.target, upload.submit)}
       />
-    </section>
+    </Slot>
   );
 }
 
@@ -460,28 +450,20 @@ export const SAMPLE_SCORE_NAME = "symphony-no-6-opus-74-1st-movement-tchaikovsky
 /**
  * One click to fill both slots with the team's testing baseline (Tchaikovsky 6 · Hallé).
  * TEMPORARY, REMOVE BEFORE AN OFFICIAL LAUNCH (see README.md).
+ *
+ * What it is sits in the tooltip. That it overwrites is said on the page
+ * whenever there is something to overwrite.
  */
-function SampleFilesCard({ onUse, busy }: { onUse: () => void; busy: boolean }) {
+function SampleFiles({ onUse, busy, replaces }: { onUse: () => void; busy: boolean; replaces: boolean }) {
   return (
-    <section className="card-flat p-5" aria-labelledby="sample-files-title">
-      <div className="flex flex-wrap items-center gap-4">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-paper-3 text-ink-2" aria-hidden>
-          <Sparkles size={16} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 id="sample-files-title" className="font-serif text-lg text-ink">
-            Use the sample files
-          </h2>
-          <p className="text-[13px] text-ink-3">
-            Tchaikovsky, Symphony No. 6, first movement, with the Hallé recording: the team&apos;s baseline for testing. Replaces any score and
-            recording here.
-          </p>
-        </div>
-        <Button variant="primary" size="sm" leading={<Sparkles size={13} />} onClick={onUse} disabled={busy}>
+    <>
+      <Tooltip label="Tchaikovsky, Symphony No. 6, first movement, with the Hallé recording: the team's baseline for testing. Replaces any score and recording here.">
+        <Button variant="ghost" size="sm" leading={<Sparkles size={13} aria-hidden />} onClick={onUse} disabled={busy}>
           Use sample files
         </Button>
-      </div>
-    </section>
+      </Tooltip>
+      {replaces && <span className="text-[12px] text-ink-3">Replaces the score and recording here</span>}
+    </>
   );
 }
 
@@ -489,7 +471,8 @@ function SampleFilesCard({ onUse, busy }: { onUse: () => void; busy: boolean }) 
 /* Open a saved project                                                 */
 /* ------------------------------------------------------------------ */
 
-function OpenProjectCard({ projectId, placeholderIsEmpty }: { projectId: string; placeholderIsEmpty: boolean }) {
+/** A quiet action in the page's last row; what happens to the chosen file shows in a sheet under that row. */
+function OpenProject({ projectId, placeholderIsEmpty }: { projectId: string; placeholderIsEmpty: boolean }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -519,26 +502,19 @@ function OpenProjectCard({ projectId, placeholderIsEmpty }: { projectId: string;
   };
 
   return (
-    <section className="card-flat p-5" aria-labelledby="open-project-title">
-      <div className="flex flex-wrap items-center gap-4">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-paper-3 text-ink-2" aria-hidden>
-          <FolderOpen size={16} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 id="open-project-title" className="font-serif text-lg text-ink">
-            Open a saved project (.ovproj)
-          </h2>
-          <p className="text-[13px] text-ink-3">Brings back the score, recording, markers and display settings as a new project.</p>
-        </div>
-        <Button variant="outline" size="sm" leading={<Upload size={13} />} onClick={() => inputRef.current?.click()} disabled={busy}>
-          {file ? "Choose another" : "Choose file"}
+    <>
+      <Tooltip label="A .ovproj file saved from Export. Brings back the score, recording, markers and display settings as a new project.">
+        <Button variant="ghost" size="sm" leading={<FolderOpen size={14} aria-hidden />} onClick={() => inputRef.current?.click()} disabled={busy}>
+          Open a saved project
         </Button>
-      </div>
+      </Tooltip>
+      <input ref={inputRef} type="file" accept=".ovproj" className="hidden" data-testid="project-input" onChange={(e) => pickFrom(e.target, open)} />
       {file && (typeError || job) && (
-        <div className="mt-4 border-t border-line pt-4 text-[13px]">
+        <div className="card fade-up order-last w-full max-w-xl p-4 text-[13px]">
           <div className="mb-2 flex items-center gap-2">
-            <span className="truncate text-ink">{file.name}</span>
-            <span className="tnum text-ink-3">{formatBytes(file.size)}</span>
+            <FolderOpen size={14} className="shrink-0 text-ink-3" aria-hidden />
+            <span className="truncate font-medium text-ink">{file.name}</span>
+            <span className="tnum shrink-0 text-ink-3">{formatBytes(file.size)}</span>
           </div>
           {typeError && <p className="text-danger">{typeError}</p>}
           {job && busy && <JobLine job={job} />}
@@ -546,15 +522,14 @@ function OpenProjectCard({ projectId, placeholderIsEmpty }: { projectId: string;
           {job?.status === "failed" && (
             <div className="flex flex-wrap items-center gap-3">
               <p className="flex-1 text-danger">{job.error ?? "The project file could not be opened."}</p>
-              <Button variant="primary" size="sm" leading={<RefreshCw size={13} />} onClick={() => void open(file)}>
+              <Button variant="outline" size="sm" leading={<RefreshCw size={13} aria-hidden />} onClick={() => void open(file)}>
                 Retry
               </Button>
             </div>
           )}
         </div>
       )}
-      <input ref={inputRef} type="file" accept=".ovproj" className="hidden" data-testid="project-input" onChange={(e) => pickFrom(e.target, open)} />
-    </section>
+    </>
   );
 }
 
@@ -562,62 +537,101 @@ function OpenProjectCard({ projectId, placeholderIsEmpty }: { projectId: string;
 /* Small pieces                                                         */
 /* ------------------------------------------------------------------ */
 
-function CardHeader({ id, title, hint, action }: { id: string; title: string; hint: string; action: ReactNode }) {
+/**
+ * One of the page's two tiles. The region carries the name; on screen the
+ * tile's own content says what it is (the drop target's label, then the file).
+ * The note that used to sit under each card is behind the "i" in the corner.
+ */
+function Slot({ label, about, info, children }: { label: string; about: string; info: string; children: ReactNode }) {
   return (
-    <div className="mb-4 flex min-h-8 items-center justify-between gap-3">
-      <div className="flex items-baseline gap-2.5">
-        <h2 id={id} className="font-serif text-xl text-ink">
-          {title}
-        </h2>
-        <span className="text-[13px] text-ink-3">{hint}</span>
-      </div>
-      {action}
-    </div>
+    <section aria-label={label} className="relative flex min-h-[300px] min-w-0 flex-col md:min-h-[clamp(320px,50vh,440px)]">
+      {children}
+      <InfoTip about={about} text={info} side="bottom" className="absolute right-4 top-5 z-20" />
+    </section>
   );
 }
 
-function EmptyHero({ icon, title, hint }: { icon: ReactNode; title: string; hint: string }) {
+/** The tile once it holds a file: a raised sheet. */
+function Sheet({ live, className, children }: { live?: boolean; className?: string; children: ReactNode }) {
   return (
-    <div className="relative z-10 flex min-h-[200px] flex-col items-center justify-center px-6 py-10 text-center">
-      <span className="mb-4 grid h-11 w-11 place-items-center rounded-full bg-paper-2 text-accent shadow-sm" aria-hidden>
-        {icon}
-      </span>
-      <p className="font-serif text-xl text-ink">{title}</p>
-      <p className="mt-1 text-[13px] text-ink-3">
-        or <span className="text-accent underline underline-offset-2">browse</span> · {hint}
-      </p>
-    </div>
-  );
-}
-
-function ProcessingBox({ name, size, children }: { name: string; size?: number; children: ReactNode }) {
-  return (
-    <div className="rounded-[var(--radius-lg)] border border-line bg-paper p-4" aria-live="polite">
-      <div className="mb-3 flex items-center gap-2 text-[13px]">
-        <span className="truncate font-medium text-ink">{name}</span>
-        {size !== undefined && <span className="tnum shrink-0 text-ink-3">{formatBytes(size)}</span>}
-      </div>
+    <div className={cx("card flex min-w-0 flex-1 flex-col p-5", className)} aria-live={live ? "polite" : undefined}>
       {children}
     </div>
   );
 }
 
-function FailureBox({ name, error, onChoose, onRetry }: { name: string; error: string; onChoose: () => void; onRetry?: () => void }) {
+/** The sheet's first line: the file, a detail (size or length), its status and Replace. Leaves room for the corner "i". */
+function FileRow({
+  icon,
+  name,
+  detail,
+  status,
+  replaceHint,
+  onReplace,
+}: {
+  icon: ReactNode;
+  name: string;
+  detail?: string;
+  status?: string;
+  replaceHint?: string;
+  onReplace?: () => void;
+}) {
   return (
-    <div className={cx("rounded-[var(--radius-lg)] border border-danger/30 bg-[color-mix(in_srgb,var(--danger)_6%,transparent)] p-4")} role="alert">
-      <div className="flex items-start gap-3">
-        <AlertTriangle size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden />
-        <div className="min-w-0">
-          {name && <p className="truncate text-[13px] font-medium text-ink">{name}</p>}
-          <p className="text-[13px] leading-relaxed text-ink-2">{error}</p>
-        </div>
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
+    <div className="flex min-h-8 items-center gap-2 pr-9 text-[13px]">
+      <span className="shrink-0 text-ink-3" aria-hidden>
+        {icon}
+      </span>
+      <span className="truncate font-medium text-ink">{name}</span>
+      {detail && <span className="tnum shrink-0 text-ink-3">{detail}</span>}
+      {status && (
+        <span className="ml-auto inline-flex shrink-0 items-center gap-1 pl-2 text-[12px] text-ink-3">
+          <Check size={13} className="text-ink" aria-hidden />
+          {status}
+        </span>
+      )}
+      {onReplace && (
+        <Tooltip label={replaceHint ?? "Replace"}>
+          <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label="Replace" onClick={onReplace}>
+            <RefreshCw size={14} aria-hidden />
+          </Button>
+        </Tooltip>
+      )}
+    </div>
+  );
+}
+
+/** The empty tile's face: what goes here, and how. `hint` ends where "browse" begins. */
+function EmptyHero({ icon, title, hint }: { icon: ReactNode; title: string; hint: string }) {
+  return (
+    <div className="relative z-10 flex h-full min-h-[300px] flex-col items-center justify-center px-6 py-10 text-center">
+      <span
+        className="mb-4 grid h-12 w-12 place-items-center rounded-full bg-paper-3 text-ink transition-colors duration-150 group-data-[over]:bg-ink group-data-[over]:text-paper"
+        aria-hidden
+      >
+        {icon}
+      </span>
+      <p className="text-[15px] font-medium text-ink">{title}</p>
+      <p className="mt-1 text-[13px] text-ink-3">
+        {hint} <span className="text-ink underline decoration-line-strong underline-offset-4">browse</span>
+      </p>
+    </div>
+  );
+}
+
+function Failure({ name, error, onChoose, onRetry }: { name: string; error: string; onChoose: () => void; onRetry?: () => void }) {
+  return (
+    <div className="card flex min-w-0 flex-1 flex-col items-center justify-center px-6 py-10 text-center" role="alert">
+      <span className="mb-4 grid h-12 w-12 place-items-center rounded-full bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] text-danger" aria-hidden>
+        <AlertTriangle size={18} />
+      </span>
+      {name && <p className="max-w-full truncate text-[13px] font-medium text-ink">{name}</p>}
+      <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-ink-2">{error}</p>
+      <div className="mt-5 flex flex-wrap justify-center gap-2">
         <Button variant="outline" size="sm" onClick={onChoose}>
           Choose another file
         </Button>
         {onRetry && (
-          <Button variant="primary" size="sm" leading={<RefreshCw size={13} />} onClick={onRetry}>
+          <Button variant="outline" size="sm" leading={<RefreshCw size={13} aria-hidden />} onClick={onRetry}>
             Retry
           </Button>
         )}

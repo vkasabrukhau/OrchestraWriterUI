@@ -60,7 +60,7 @@ export function ScoreStrip({
         <div className="flex items-center gap-1">
           <button
             type="button"
-            className="rounded-full p-1 text-ink-3 hover:bg-paper-3 hover:text-ink disabled:opacity-30"
+            className="press focus-round rounded-full p-1 text-ink-3 hover:bg-paper-3 hover:text-ink disabled:opacity-30"
             onClick={() => {
               setFollow(false);
               setPage((p) => Math.max(0, p - 1));
@@ -75,7 +75,7 @@ export function ScoreStrip({
           </span>
           <button
             type="button"
-            className="rounded-full p-1 text-ink-3 hover:bg-paper-3 hover:text-ink disabled:opacity-30"
+            className="press focus-round rounded-full p-1 text-ink-3 hover:bg-paper-3 hover:text-ink disabled:opacity-30"
             onClick={() => {
               setFollow(false);
               setPage((p) => Math.min(pages - 1, p + 1));
@@ -100,7 +100,7 @@ export function ScoreStrip({
         </div>
       </div>
 
-      <div className="relative overflow-hidden rounded-[var(--radius)] border border-line bg-paper-2">
+      <div className="relative overflow-hidden rounded-[var(--radius)] bg-paper-2 shadow-sm">
         {/* measure numbers */}
         <div className="grid border-b border-line" style={{ gridTemplateColumns: `76px repeat(${measures.length}, minmax(0,1fr))` }}>
           <div />
