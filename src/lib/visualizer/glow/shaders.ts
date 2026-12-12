@@ -81,6 +81,20 @@ for(int i=0;i<${SHADE_MAX_HOLES};i++){if(i>=count)break;vec3 h=holes[i];
  keep*=1.-clamp((h.z-length(p-h.xy))/(.75*max(h.z,1.)),0.,1.);}
 frag=vec4(0,0,0,alpha*keep);}`;
 
+/**
+ * Spotlight pool (ours): drawn right after the shade with additive blending,
+ * a soft warm pool of stage light on each hole, under the links and orbs, so
+ * the spotlit parts stand out from the darkened stage like a real follow
+ * spot. It lights the floor behind a glow; the glow itself is unchanged.
+ * Strength follows the shade's alpha, so it fades in and out with the clip.
+ */
+export const POOL_FRAG = `${HEAD}in vec2 uv;out vec4 frag;
+uniform float alpha;uniform int count;uniform vec3 holes[${SHADE_MAX_HOLES}];
+void main(){vec2 p=uv*vec2(1920,1080);p.y=1080.-p.y;float light=0.;
+for(int i=0;i<${SHADE_MAX_HOLES};i++){if(i>=count)break;vec3 h=holes[i];
+ float r=max(h.z,1.);float d=length(p-h.xy)/r;light=max(light,exp(-d*d*2.2));}
+frag=vec4(vec3(1.,.86,.66)*light*alpha*.16,1);}`;
+
 export const FINISH_VERT = BG_VERT;
 
 export const FINISH_FRAG = `${HEAD}in vec2 uv;out vec4 frag;uniform sampler2D scene;

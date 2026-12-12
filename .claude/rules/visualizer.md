@@ -37,7 +37,8 @@ shows; pitch on the glows themselves stays later phase. New effect types go
 through the effect registry (`src/lib/effects/registry.ts`). On the WebGL
 stage (ADR 0039) effects are a 2D overlay drawn by `drawEffects`, placed from
 the composed frame (so they follow pulls and transforms); the spotlight is a
-WebGL shade pass under the glows, so it darkens the stage, never a glow.
+WebGL shade pass under the glows, so it darkens the stage, never a glow, plus
+a warm pool of stage light under each spotlit part (also under the glows).
 
 - Start from a **labeled orchestra seating layout**. Every part is independently
   selectable and movable; positions and colors are saved in the project file.

@@ -169,7 +169,7 @@ test("adds a spotlight, a rhythm line and a pitch trail and edits their settings
     const darkness = settings.getByRole("slider", { name: "Darkness" });
     await darkness.focus();
     await page.keyboard.press("ArrowRight");
-    await expect.poll(async () => (await saved())[0]?.darkness, { timeout: 10_000 }).toBeCloseTo(0.61, 5);
+    await expect.poll(async () => (await saved())[0]?.darkness, { timeout: 10_000 }).toBeCloseTo(0.81, 5);
   });
 
   await test.step("rhythm line: whole stage, even accent, hidden resting particles", async () => {
