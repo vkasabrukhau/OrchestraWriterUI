@@ -22,7 +22,8 @@ against the recording and rates its confidence; you correct it by placing
 markers on notes in the engraved score or the piano roll, and each recompute
 uses your markers as fixed anchors.
 
-- [SPEC.md](SPEC.md): specification and system architecture
+- [SPEC.md](SPEC.md): specification, acceptance criteria and system architecture
+- [FINAL.md](FINAL.md): final report (status of every feature, future work)
 - [MS2-PROGRESS.md](MS2-PROGRESS.md): Milestone 2 report
 - [MS1-PROGRESS.md](MS1-PROGRESS.md): Milestone 1 report
 
@@ -34,12 +35,36 @@ Postgres and a local S3).
 ```bash
 git clone https://github.com/vkasabrukhau/OrchestraWriterUI.git
 cd OrchestraWriterUI
-npm install
+npm ci                            # installs exactly the locked versions
 npx playwright install chromium   # only needed for the end-to-end tests
 ```
 
+Use `npm ci` (or `npm install` after every pull) so `node_modules` matches
+`package-lock.json`: one unit test holds the MusicXML parser to a time budget
+that only `fast-xml-parser` 5.12.1 or later meets.
+
 You don't need a `.env` file to run locally, because every setting has a local
 default. `.env.example` lists the variables used in production.
+
+### External services and assets
+
+| Dependency | Needed for | Locally | In production |
+|---|---|---|---|
+| PostgreSQL 17 | accounts, projects, sync, display, jobs, exports | `docker compose` on port 5433 | Aurora PostgreSQL (`DB_*`, IAM auth through `@aws-sdk/rds-signer`) |
+| S3-compatible storage | scores, recordings, info maps, exports (presigned URLs) | S3Mock on port 9090 | AWS S3 (`S3_AUDIO_BUCKET`, `AWS_REGION`) |
+| Better Auth | sessions | `BETTER_AUTH_SECRET` has a dev default | set `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` |
+| Google OAuth | optional "Sign in with Google" | off | on when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set |
+| jsDelivr CDN | the Bravura Text music font for dynamics (falls back to Lora italic offline) | internet | internet |
+| Browser APIs | the stage needs WebGL 2 with `EXT_color_buffer_float`; MP4 export needs WebCodecs | Chrome or Edge | — |
+| AWS App Runner, ECR, GitHub OIDC role | deploys from `main` | — | see `infra/README.md` |
+| `ffmpeg` | only `scripts/eval-real.ts` (alignment evaluation) | optional | — |
+
+There are no machine-learning models or downloaded datasets: the aligners and
+the motif engine are deterministic signal processing and pattern matching in
+TypeScript. Test data is in `fixtures/`: a demo score and a synthetic
+recording, parser quirk scores, the motif evaluation table, and the sample
+project (a Tchaikovsky 6 score and a commercial Hallé recording, for team
+testing only; see below).
 
 ## Run
 
@@ -80,7 +105,8 @@ npm run dev               # http://localhost:3000 (database migrations run on bo
 > `tests/api/sample-project.test.ts`, and add a migration that drops
 > `app.sample_projects`.
 
-MP4 export uses WebCodecs, so use Chrome or Edge. Firefox exports video
+The stage uses WebGL 2 and MP4 export uses WebCodecs, so use Chrome or Edge on
+a machine with a GPU (without one, the stage is slow). Firefox exports video
 without audio, and we haven't tested Safari yet.
 
 To develop against the team's shared AWS database and bucket instead of
@@ -102,7 +128,7 @@ menu shortcuts (see **Help** in its menu bar).
 ```bash
 npm run lint
 npm run typecheck     # next typegen + tsc --noEmit
-npm test              # unit and component tests (Vitest)
+npm test              # unit and component tests (Vitest; 824 tests in 89 files)
 npm run test:api      # API integration tests; needs `docker compose up -d`
 npm run test:e2e      # Playwright end-to-end tests in Chromium; starts the dev server
 npm run build         # production build
@@ -136,7 +162,7 @@ compares it with a reference table (needs `ffmpeg`).
   (`npm run fixtures` regenerates the generated ones), and `sample/` (the
   library's sample project).
 - `docs/`: the spec, design decisions (`decisions/`, ADRs 0001–0046), plans,
-  research and handoff notes.
+  research, backend docs and handoff notes (`handoffs/`, one per branch).
 - `infra/`, `scripts/`: AWS resources and deploy scripts.
 
 ## Deploying
