@@ -36,14 +36,19 @@ function titleFromFilename(filename: string): string {
   return filename.replace(/\.(musicxml|mxl|xml)$/i, "").replace(/[_-]+/g, " ").trim().slice(0, 200);
 }
 
+// The job row is written last: clients treat a finished job as "the project is
+// up to date", so the project and activity must be recorded before it.
 async function fail(input: ParseScoreInput, error: string): Promise<void> {
-  await finishJob(input.jobId, { status: "failed", error, message: "Import failed" });
-  const updated = await query(
-    `UPDATE app.projects SET parse_status = 'failed', parse_error = $4, updated_at = now()
-      WHERE id = $1 AND user_id = $2 AND parse_job_id = $3 RETURNING id`,
-    [input.projectId, input.userId, input.jobId, error.slice(0, 2000)],
-  );
-  if (updated.length > 0) await logActivity(input.userId, input.projectId, "import", `Import failed · ${error}`);
+  try {
+    const updated = await query(
+      `UPDATE app.projects SET parse_status = 'failed', parse_error = $4, updated_at = now()
+        WHERE id = $1 AND user_id = $2 AND parse_job_id = $3 RETURNING id`,
+      [input.projectId, input.userId, input.jobId, error.slice(0, 2000)],
+    );
+    if (updated.length > 0) await logActivity(input.userId, input.projectId, "import", `Import failed · ${error}`);
+  } finally {
+    await finishJob(input.jobId, { status: "failed", error, message: "Import failed" });
+  }
 }
 
 export async function runParseScore(input: ParseScoreInput): Promise<void> {
@@ -124,8 +129,8 @@ export async function runParseScore(input: ParseScoreInput): Promise<void> {
       durationSec: project.duration_seconds,
       warnings: project.warnings,
     };
-    await finishJob(jobId, { status: "succeeded", result, message: "Done" });
     await logActivity(userId, projectId, "import", `Imported score · ${project.parts} parts, ${project.measures} measures`);
+    await finishJob(jobId, { status: "succeeded", result, message: "Done" });
   } catch (err) {
     console.error(`parse-score job ${jobId} (project ${projectId}) failed`, err);
     if (writtenKey) await deleteObject(writtenKey).catch(() => {});
