@@ -10,13 +10,18 @@ import {
   dropTarget,
   evenColumns,
   evenRows,
+  guestOf,
+  hostOf,
   layoutDock,
   moveBy,
   movePanel,
   moveTarget,
   resizeColumns,
   resizeRows,
+  resizeSide,
+  placeBeside,
   setHidden,
+  unside,
   setMaximized,
   setMinimized,
   type DockId,
@@ -190,8 +195,15 @@ export function Dock({
     );
   };
 
-  // stacked: column order, top to bottom
-  const order = narrow ? dock.columns.flatMap((c) => c.panels) : DOCK_IDS;
+  // stacked: column order, top to bottom, a panel beside another right after it
+  const order = narrow
+    ? dock.columns.flatMap((c) =>
+        c.panels.flatMap((p) => {
+          const g = guestOf(dock, p);
+          return g ? (dock.side?.[g]?.edge === "left" ? [g, p] : [p, g]) : [p];
+        }),
+      )
+    : DOCK_IDS;
 
   return (
     <div
@@ -236,6 +248,8 @@ function PanelHeader({
   onReset: () => void;
 }) {
   const can = (dir: Parameters<typeof moveTarget>[2]) => moveTarget(dock, id, dir) !== null;
+  // a panel with one beside it can't itself go beside; the Stage must be open to share its row
+  const canBesideStage = !guestOf(dock, id) && !dock.minimized.includes("stage");
   // on the name, not the whole header: the buttons have tooltips of their own
   const hint = narrow ? undefined : `${title}: drag to move, double-click to ${maximized ? "restore" : "maximize"}`;
   return (
@@ -316,6 +330,21 @@ function PanelHeader({
             New column on the right
           </MenuItem>
           <MenuSeparator />
+          {hostOf(dock, id) ? (
+            <MenuItem onSelect={() => onChange(unside(dock, id))}>Back into the column, under {DOCK_TITLES[hostOf(dock, id)!]}</MenuItem>
+          ) : (
+            id !== "stage" && (
+              <>
+                <MenuItem onSelect={() => onChange(placeBeside(dock, id, "stage", "left"))} disabled={!canBesideStage}>
+                  Beside the Stage, on the left
+                </MenuItem>
+                <MenuItem onSelect={() => onChange(placeBeside(dock, id, "stage", "right"))} disabled={!canBesideStage}>
+                  Beside the Stage, on the right
+                </MenuItem>
+              </>
+            )
+          )}
+          <MenuSeparator />
           <MenuItem onSelect={() => onChange(setMinimized(dock, id, !minimized))}>{minimized ? "Restore" : "Minimize"}</MenuItem>
           {!narrow && <MenuItem onSelect={() => onChange(maximized ? setMaximized(dock, null) : setMaximized(dock, id))}>{maximized ? "Restore the layout" : "Maximize"}</MenuItem>}
           {canHide && <MenuItem onSelect={() => onChange(setHidden(dock, id, true))}>Hide (View menu brings it back)</MenuItem>}
@@ -367,6 +396,32 @@ function Separators({
             className="left-0"
           />
         </div>
+        );
+      })}
+      {layout.sideSeps.map((shown) => {
+        const s = base.sideSeps.find((b) => b.guest === shown.guest) ?? shown;
+        return (
+          <div key={`s${s.guest}`} className="absolute z-20" style={{ left: shown.x - 3, top: shown.y, width: 7, height: shown.h }}>
+            <Splitter
+              orientation="vertical"
+              value={s.value}
+              min={s.min}
+              max={s.max}
+              onLive={(px) => setLive(resizeSide(dock, s, px))}
+              onCommit={(px) => {
+                setLive(null);
+                onChange(resizeSide(dock, s, px));
+              }}
+              onReset={() => {
+                setLive(null);
+                const cur = dock.side?.[s.guest];
+                if (cur) onChange({ ...dock, side: { ...dock.side, [s.guest]: { ...cur, share: 0.5 } } });
+              }}
+              label={`Resize between ${DOCK_TITLES[s.host]} and ${DOCK_TITLES[s.guest]}`}
+              controls={`panel-${s.guest}`}
+              className="left-0"
+            />
+          </div>
         );
       })}
       {layout.rowSeps.map((shown) => {

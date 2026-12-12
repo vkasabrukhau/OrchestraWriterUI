@@ -3,14 +3,12 @@ import { initialPhase, stackRows } from "@/lib/store/customize-ui";
 
 describe("initialPhase", () => {
   it("opens the editor for confirmed setups and for projects from before the setup flow", () => {
-    expect(initialPhase({ confirmed: true }, "")).toBe("editor");
-    expect(initialPhase(undefined, "#arrangement")).toBe("editor");
+    expect(initialPhase({ confirmed: true })).toBe("editor");
+    expect(initialPhase(undefined)).toBe("editor");
   });
 
-  it("opens setup for a new project, resuming Arrangement after a refresh", () => {
-    expect(initialPhase({ confirmed: false }, "")).toBe("style");
-    expect(initialPhase({ confirmed: false }, "#style")).toBe("style");
-    expect(initialPhase({ confirmed: false }, "#arrangement")).toBe("arrangement");
+  it("opens Arrangement for a new project (no style chooser)", () => {
+    expect(initialPhase({ confirmed: false })).toBe("arrangement");
   });
 });
 

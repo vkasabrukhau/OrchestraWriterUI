@@ -1,4 +1,4 @@
-import { SCORE_FILE, expect, open, passCustomizeSetup, reload, stepUrl, test } from "./helpers";
+import { SCORE_FILE, expect, open, passCustomizeSetup, pickerColor, reload, stepUrl, test } from "./helpers";
 
 /** Palettes and color ranges by their ends (ADR 0034). */
 test("palettes: pick from one, apply it, make your own; a range by its two ends", async ({ page, account }) => {
@@ -18,23 +18,23 @@ test("palettes: pick from one, apply it, make your own; a range by its two ends"
     await page.getByLabel("Palette", { exact: true }).selectOption({ label: "Cool" });
     await page.getByRole("button", { name: "Apply to color groups" }).click();
     await groups.getByRole("button", { name: /^Strings\b/ }).click();
-    await expect(page.getByRole("region", { name: "Color rule" }).getByLabel("Hue color", { exact: true })).toHaveValue("#5cc8d6");
+    await expect.poll(() => pickerColor(page.getByRole("region", { name: "Color rule" }), "Hue color")).toBe("#5cc8d6");
     if (shots) await page.screenshot({ path: `${shots}/p1-group.png` });
     await page.locator("body").press(`${mod}+z`);
-    await expect(page.getByRole("region", { name: "Color rule" }).getByLabel("Hue color", { exact: true })).toHaveValue("#e2b04c");
+    await expect.poll(() => pickerColor(page.getByRole("region", { name: "Color rule" }), "Hue color")).toBe("#e2b04c");
   });
 
   await test.step("pick a group color from the palette beside the picker", async () => {
     const rule = page.getByRole("region", { name: "Color rule" });
-    await rule.getByRole("button", { name: "Hue color: palette" }).click();
+    await rule.getByRole("button", { name: "Hue color", exact: true }).click();
     const pop = page.getByRole("dialog", { name: "Hue color: palette" });
     await expect(pop.getByRole("button", { name: "#4FA3E0" })).toBeVisible();
     if (shots) await page.screenshot({ path: `${shots}/p2-popover.png` });
     await pop.getByRole("button", { name: "#4FA3E0" }).click();
     await expect(pop).toBeHidden();
-    await expect(rule.getByLabel("Hue color", { exact: true })).toHaveValue("#4fa3e0");
+    await expect.poll(() => pickerColor(rule, "Hue color")).toBe("#4fa3e0");
     // Esc closes the popover only, not the group view
-    await rule.getByRole("button", { name: "Hue color: palette" }).click();
+    await rule.getByRole("button", { name: "Hue color", exact: true }).click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Hue color: palette" })).toBeHidden();
     await expect(rule).toBeVisible();
@@ -43,16 +43,16 @@ test("palettes: pick from one, apply it, make your own; a range by its two ends"
   await test.step("a range by its two ends: pick the high end, swap, back to ± spread", async () => {
     const rule = page.getByRole("region", { name: "Color rule" });
     await rule.getByLabel("Hue varies by").selectOption("pitch");
-    await expect(rule.getByLabel("Color at low", { exact: true })).toBeVisible();
-    await rule.getByRole("button", { name: "Color at high: palette" }).click();
+    await expect(rule.getByRole("button", { name: "Color at low", exact: true })).toBeVisible();
+    await rule.getByRole("button", { name: "Color at high", exact: true }).click();
     await page.getByRole("dialog", { name: "Color at high: palette" }).getByRole("button", { name: "#8F6FE0" }).click();
-    await expect(rule.getByLabel("Color at high", { exact: true })).toHaveValue("#8f6fe0");
+    await expect.poll(() => pickerColor(rule, "Color at high")).toBe("#8f6fe0");
     await expect(rule.getByText("Spread", { exact: true })).toBeHidden();
     if (shots) await page.screenshot({ path: `${shots}/p3-ends.png` });
-    const low = await rule.getByLabel("Color at low", { exact: true }).inputValue();
+    const low = await pickerColor(rule, "Color at low");
     await rule.getByRole("button", { name: "Swap ends" }).click();
-    await expect(rule.getByLabel("Color at low", { exact: true })).toHaveValue("#8f6fe0");
-    await expect(rule.getByLabel("Color at high", { exact: true })).toHaveValue(low);
+    await expect.poll(() => pickerColor(rule, "Color at low")).toBe("#8f6fe0");
+    await expect.poll(() => pickerColor(rule, "Color at high")).toBe(low);
     await rule.getByRole("button", { name: "Use ± spread" }).click();
     await expect(rule.getByText("Spread", { exact: true })).toBeVisible();
   });

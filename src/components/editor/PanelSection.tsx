@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { cx } from "@/lib/utils/format";
 
 /**
  * A collapsible panel section in the Lightroom Classic manner: a quiet
@@ -16,6 +17,7 @@ export function PanelSection({
   summary,
   open,
   onToggle,
+  nested,
   children,
 }: {
   id: string;
@@ -24,15 +26,21 @@ export function PanelSection({
   open: boolean;
   /** `solo`: open only this one */
   onToggle: (solo: boolean) => void;
+  /** a subsection inside another section's body: an h3 with its name in ink, no outer padding */
+  nested?: boolean;
   children: ReactNode;
 }) {
+  const Heading = nested ? "h3" : "h2";
   return (
-    <section className="border-b border-line" aria-labelledby={`side-${id}`}>
-      <h2 className="m-0">
+    <section id={id} className={nested ? "-mx-3 border-t border-line" : "border-b border-line"} aria-labelledby={`side-${id}`}>
+      <Heading className="m-0">
         <button
           id={`side-${id}`}
           type="button"
-          className="group/section flex w-full items-center gap-1.5 px-3 py-2 text-left text-[12px] font-medium text-ink-2 hover:text-ink"
+          className={cx(
+            "group/section flex w-full items-center gap-1.5 px-3 py-2 text-left text-[12px] font-medium",
+            nested ? "text-ink hover:text-ink-2" : "text-ink-2 hover:text-ink",
+          )}
           aria-expanded={open}
           aria-controls={`side-${id}-body`}
           title="Alt-click to open only this section"
@@ -54,7 +62,7 @@ export function PanelSection({
           </span>
           {summary && <span className="ml-auto text-[11px] font-normal text-ink-3">{summary}</span>}
         </button>
-      </h2>
+      </Heading>
       <div id={`side-${id}-body`} hidden={!open} className="px-3 pb-3">
         {open && children}
       </div>

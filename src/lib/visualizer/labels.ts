@@ -1,7 +1,7 @@
 import type { InfoMap } from "@/shared/info-map";
 import { hexToUnitRgb } from "./guides";
 import type { DisplaySettings } from "@/shared/project-file";
-import { BRAVURA_DYNAMICS, DYNAMICS, louder, type Dynamic } from "@/shared/dynamics";
+import { BRAVURA_DYNAMICS, louder, type Dynamic } from "@/shared/dynamics";
 import { SECTION_ORDER, type Section } from "@/shared/sections";
 import { rgbToHex } from "@/lib/utils/color";
 import type { MotifKeyItem } from "./motif-rings";
@@ -88,9 +88,6 @@ export const LABEL_METRICS = {
   dynSize: 19,
   /** gap between the name and the dynamic (mt-1) */
   dynGap: 4,
-  conductorSize: 9,
-  /** 0.2em tracking */
-  conductorTracking: 1.8,
   /** compact labels: the dynamic after the name, in a fixed slot so the name doesn't move as it changes */
   compactDynSize: 15,
   compactDynGap: 5,
@@ -320,7 +317,7 @@ export interface LabelStyle {
   textStrong: string;
   /** conductor caption color (--stage-text-3) */
   textMuted: string;
-  /** legend ladder ink (--stage-text) */
+  /** the stage's ink (--stage-text) */
   accent: string;
 }
 
@@ -373,7 +370,6 @@ export interface DrawLabelsOptions {
   /** logical stage size in px; the caller sets the device-pixel transform */
   width: number;
   height: number;
-  showConductor: boolean;
   style?: LabelStyle;
 }
 
@@ -398,7 +394,7 @@ type LabelCtx = Pick<
 
 /**
  * Draw leader lines, uppercase names and the current dynamic for each placed
- * label, plus the "Conductor" caption, onto a 2D canvas. Geometry matches the
+ * label onto a 2D canvas. Geometry matches the
  * DOM overlay in Stage.tsx: name 10px semibold uppercase, dynamic 19px below.
  */
 export function drawLabels(ctx: LabelCtx, layout: PlacedLabel[], options: DrawLabelsOptions): void {
@@ -466,14 +462,6 @@ export function drawLabels(ctx: LabelCtx, layout: PlacedLabel[], options: DrawLa
     ctx.fillText(dynGlyph(style, l.dynamic), l.lx, dynTop);
   }
 
-  if (options.showConductor) {
-    ctx.globalAlpha = 1;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "bottom";
-    ctx.font = `600 ${m.conductorSize}px ${style.sans}`;
-    ctx.fillStyle = style.textMuted;
-    withTracking(ctx, m.conductorTracking, () => ctx.fillText("CONDUCTOR", options.width / 2, options.height * 0.975));
-  }
   ctx.restore();
 }
 
@@ -526,11 +514,12 @@ export function drawCaption(
   ctx.font = `600 13px ${style.serif}`;
   ctx.fillStyle = style.textStrong;
   const title = caption.title.trim();
+  const detail = caption.detail.trim();
   ctx.fillText(title, x, y);
   const titleW = title ? ctx.measureText(title).width : 0;
   ctx.font = `500 12px ${style.sans}`;
   ctx.fillStyle = style.text;
-  ctx.fillText(title ? `  ·  ${caption.detail}` : caption.detail, x + titleW, y);
+  if (detail) ctx.fillText(title ? `  ·  ${detail}` : detail, x + titleW, y);
   ctx.restore();
 }
 
@@ -538,24 +527,10 @@ export function drawCaption(
 /* Legend (export)                                                      */
 /* ------------------------------------------------------------------ */
 
-/** Logical px. Mirrors LadderDots (src/components/music/DynamicLegend.tsx) at left-4 top-4. */
+/** Logical px. The section color key sits in the top-left corner at left-4 top-4. */
 export const LEGEND_METRICS = {
   x: 16,
   y: 16,
-  padX: 14,
-  padY: 8,
-  radius: 16,
-  dot: 12,
-  /** gap-3 between the seven columns */
-  colGap: 12,
-  /** gap-1.5 between a dot and its glyph */
-  dotGap: 6,
-  dynSize: 15,
-  captionGap: 6,
-  captionSize: 9.5,
-  captionTracking: 1.71,
-  /** the section color key below the ladder */
-  keyGap: 8,
   keyPadX: 12,
   keyPadY: 9,
   keyDot: 8,
@@ -567,16 +542,15 @@ export const LEGEND_METRICS = {
 /** .stage-glass in globals.css has no token yet; these mirror it. */
 const GLASS_FILL = "rgba(255, 255, 255, 0.78)";
 const GLASS_LINE = "rgba(22, 23, 26, 0.08)";
-/** The ladder's dots, pp → fff: the stage ink from a faint wash to full depth (LadderDots uses the same two numbers). */
+/** The ladder's dots, pp → fff: the stage ink from a faint wash to full depth (the dynamics legend in Preview). */
 export const LADDER_ALPHA = { from: 0.1, to: 0.92 } as const;
-const LEGEND_CAPTION = "SOFTEST TO LOUDEST";
 
 export interface DrawLegendOptions {
   /** logical stage size in px; the caller sets the device-pixel transform */
   width: number;
   height: number;
   sectionColors: Record<Section, string>;
-  /** sections listed in the color key, in display order; empty draws the ladder only */
+  /** sections listed in the color key, in display order; empty (and no `key`) draws nothing */
   sectionsPresent: Section[];
   /** color key entries; when given, replaces the per-section key (color groups, ADR 0030) */
   key?: { name: string; color: string }[];
@@ -600,99 +574,53 @@ export function visibleSections(infoMap: InfoMap, display: DisplaySettings): Sec
   return SECTION_ORDER.filter((s) => present.has(s));
 }
 
-/** Where the legend (ladder plus optional key) lands, in logical px. Use it to keep labels clear. */
+/** Where the color key lands, in logical px (zero size when there is none). Use it to keep labels clear. */
 export function legendBounds(ctx: LegendCtx, options: DrawLegendOptions): LegendBox {
-  return legendLayout(ctx, options).bounds;
+  return legendLayout(ctx, options);
 }
 
 /**
- * The pp → fff ladder in the top-left corner (seven dots, a faint wash to
- * full depth, the dynamic below each, "Softest to loudest"), plus a section
- * color key under it when `sectionsPresent` is non-empty. Matches the
- * on-stage LadderDots so exported video carries a visible legend.
+ * The section color key in the top-left corner, for video with labels off
+ * (or the color groups' names once parts were regrouped), so every color
+ * still says what it means. Draws nothing when there are no entries. The
+ * pp → fff ladder was taken off the stage and the video
+ * (ADR 0049).
  */
 export function drawLegend(ctx: LegendCtx, options: DrawLegendOptions): LegendBox {
   const style = options.style ?? FALLBACK_LABEL_STYLE;
   const m = LEGEND_METRICS;
-  const lay = legendLayout(ctx, options);
-  if (lay.bounds.width + m.x * 2 > options.width || lay.bounds.height + m.y * 2 > options.height) return { x: m.x, y: m.y, width: 0, height: 0 };
+  const box = legendLayout(ctx, options);
+  if (box.height === 0) return box;
+  if (box.width + m.x * 2 > options.width || box.height + m.y * 2 > options.height) return { x: m.x, y: m.y, width: 0, height: 0 };
   ctx.save();
   ctx.globalAlpha = 1;
-
-  // ladder panel
-  glassPanel(ctx, m.x, m.y, lay.ladder.width, lay.ladder.height, m.radius);
-  const dotY = m.y + m.padY + m.dot / 2;
-  let cx = m.x + (lay.ladder.width - lay.rowWidth) / 2;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  DYNAMICS.forEach((d, i) => {
-    const t = i / (DYNAMICS.length - 1);
-    const colW = lay.colWidths[i];
-    const x = cx + colW / 2;
-    // ink, a faint wash to full depth (as in LadderDots)
-    ctx.fillStyle = withAlpha(style.accent, LADDER_ALPHA.from + t * (LADDER_ALPHA.to - LADDER_ALPHA.from));
+  glassPanel(ctx, box.x, box.y, box.width, box.height, 12);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.font = `600 ${m.keyTextSize}px ${style.sans}`;
+  keyEntries(options).forEach(({ name, color }, i) => {
+    const y = box.y + m.keyPadY + m.keyRow * i + m.keyRow / 2;
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(x, dotY, m.dot / 2, 0, Math.PI * 2);
+    ctx.arc(m.x + m.keyPadX + m.keyDot / 2, y, m.keyDot / 2, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = style.textStrong;
-    setDynFont(ctx, style, m.dynSize);
-    ctx.fillText(dynGlyph(style, d), x, dotY + m.dot / 2 + m.dotGap);
-    cx += colW + m.colGap;
+    ctx.fillStyle = style.text;
+    withTracking(ctx, m.keyTracking, () => ctx.fillText(name.toUpperCase(), m.x + m.keyPadX + m.keyDot + 8, y));
   });
-  ctx.font = `600 ${m.captionSize}px ${style.sans}`;
-  ctx.fillStyle = style.textMuted;
-  withTracking(ctx, m.captionTracking, () => ctx.fillText(LEGEND_CAPTION, m.x + lay.ladder.width / 2, lay.captionTop));
-
-  // section color key
-  if (lay.key) {
-    const k = lay.key;
-    glassPanel(ctx, m.x, k.y, k.width, k.height, 12);
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.font = `600 ${m.keyTextSize}px ${style.sans}`;
-    keyEntries(options).forEach(({ name, color }, i) => {
-      const y = k.y + m.keyPadY + m.keyRow * i + m.keyRow / 2;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(m.x + m.keyPadX + m.keyDot / 2, y, m.keyDot / 2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = style.text;
-      withTracking(ctx, m.keyTracking, () => ctx.fillText(name.toUpperCase(), m.x + m.keyPadX + m.keyDot + 8, y));
-    });
-  }
   ctx.restore();
-  return lay.bounds;
+  return box;
 }
 
-function legendLayout(ctx: LegendCtx, options: DrawLegendOptions) {
+function legendLayout(ctx: LegendCtx, options: DrawLegendOptions): LegendBox {
   const style = options.style ?? FALLBACK_LABEL_STYLE;
   const m = LEGEND_METRICS;
+  const entries = keyEntries(options);
+  if (entries.length === 0) return { x: m.x, y: m.y, width: 0, height: 0 };
   ctx.save();
-  setDynFont(ctx, style, m.dynSize);
-  const colWidths = DYNAMICS.map((d) => Math.max(m.dot, ctx.measureText(dynGlyph(style, d)).width));
-  ctx.font = `600 ${m.captionSize}px ${style.sans}`;
-  const captionW = ctx.measureText(LEGEND_CAPTION).width + m.captionTracking * LEGEND_CAPTION.length;
   ctx.font = `600 ${m.keyTextSize}px ${style.sans}`;
-  const keyTextW = Math.max(0, ...keyEntries(options).map(({ name }) => ctx.measureText(name.toUpperCase()).width + m.keyTracking * name.length));
+  const keyTextW = Math.max(0, ...entries.map(({ name }) => ctx.measureText(name.toUpperCase()).width + m.keyTracking * name.length));
   ctx.restore();
-
-  const rowWidth = colWidths.reduce((a, b) => a + b, 0) + m.colGap * (DYNAMICS.length - 1);
-  const ladder = {
-    width: Math.max(rowWidth, captionW) + m.padX * 2,
-    height: m.padY * 2 + m.dot + m.dotGap + m.dynSize + m.captionGap + m.captionSize,
-  };
-  const captionTop = m.y + m.padY + m.dot + m.dotGap + m.dynSize + m.captionGap;
-  const n = keyEntries(options).length;
-  const key = n
-    ? { y: m.y + ladder.height + m.keyGap, width: m.keyPadX * 2 + m.keyDot + 8 + keyTextW, height: m.keyPadY * 2 + m.keyRow * n }
-    : null;
-  const bounds: LegendBox = {
-    x: m.x,
-    y: m.y,
-    width: Math.max(ladder.width, key?.width ?? 0),
-    height: key ? key.y + key.height - m.y : ladder.height,
-  };
-  return { colWidths, rowWidth, ladder, captionTop, key, bounds };
+  return { x: m.x, y: m.y, width: m.keyPadX * 2 + m.keyDot + 8 + keyTextW, height: m.keyPadY * 2 + m.keyRow * entries.length };
 }
 
 /* ------------------------------------------------------------------ */
@@ -701,14 +629,23 @@ function legendLayout(ctx: LegendCtx, options: DrawLegendOptions) {
 
 /** Logical px. Mirrors MotifKey (src/components/visualizer/MotifKey.tsx). */
 export const MOTIF_KEY_METRICS = { padX: 12, padY: 8, title: 9.5, titleGap: 4, row: 18, glyph: 12, glyphGap: 8, text: 11, countGap: 10 } as const;
-const MOTIF_KEY_TITLE = "MOTIFS";
+/** The key's heading: "Motifs" when every row is a motif, else "Effects" (clips, pitch trails, doubling bands). */
+export function motifKeyTitle(items: Pick<MotifKeyItem, "motifId">[]): string {
+  return items.every((i) => !/^(clip-|trail:|band:)/.test(i.motifId)) ? "Motifs" : "Effects";
+}
 
 export interface DrawMotifKeyOptions {
   /** top-left corner, logical px */
   x: number;
   y: number;
   items: MotifKeyItem[];
+  /** the heading; default by motifKeyTitle; empty leaves it out */
+  title?: string;
   style?: LabelStyle;
+}
+
+function keyTitleOf(options: DrawMotifKeyOptions): string {
+  return (options.title ?? motifKeyTitle(options.items)).trim().toUpperCase();
 }
 
 function motifKeySize(ctx: LabelCtx, options: DrawMotifKeyOptions) {
@@ -719,10 +656,13 @@ function motifKeySize(ctx: LabelCtx, options: DrawMotifKeyOptions) {
   const nameW = Math.max(0, ...options.items.map((i) => ctx.measureText(i.name).width));
   ctx.font = `500 ${m.text - 1}px ${style.sans}`;
   const countW = Math.max(0, ...options.items.map((i) => (i.count > 0 ? ctx.measureText(`×${i.count}`).width : 0)));
+  const title = keyTitleOf(options);
+  ctx.font = `600 ${m.title}px ${style.sans}`;
+  const titleW = title ? ctx.measureText(title).width + 1.71 * title.length : 0;
   ctx.restore();
   return {
-    width: m.padX * 2 + m.glyph + m.glyphGap + nameW + (countW > 0 ? m.countGap + countW : 0),
-    height: m.padY * 2 + m.title + m.titleGap + m.row * options.items.length,
+    width: m.padX * 2 + Math.max(titleW, m.glyph + m.glyphGap + nameW + (countW > 0 ? m.countGap + countW : 0)),
+    height: m.padY * 2 + (title ? m.title + m.titleGap : 0) + m.row * options.items.length,
   };
 }
 
@@ -745,10 +685,12 @@ export function drawMotifKey(ctx: CanvasRenderingContext2D, options: DrawMotifKe
   ctx.textBaseline = "top";
   ctx.font = `600 ${m.title}px ${style.sans}`;
   ctx.fillStyle = style.textMuted;
-  withTracking(ctx, 1.71, () => ctx.fillText(MOTIF_KEY_TITLE, box.x + m.padX, box.y + m.padY));
+  const title = keyTitleOf(options);
+  if (title) withTracking(ctx, 1.71, () => ctx.fillText(title, box.x + m.padX, box.y + m.padY));
+  const top = title ? m.title + m.titleGap : 0;
   ctx.textBaseline = "middle";
   options.items.forEach((item, i) => {
-    const y = box.y + m.padY + m.title + m.titleGap + m.row * i + m.row / 2;
+    const y = box.y + m.padY + top + m.row * i + m.row / 2;
     if (item.bandKind !== undefined) drawBandGlyph(ctx, item.bandKind, box.x + m.padX + m.glyph / 2, y, m.glyph / 2, item.color);
     else if (item.trailAngle !== undefined) drawTrailGlyph(ctx, item.trailAngle, box.x + m.padX + m.glyph / 2, y, m.glyph / 2, item.color);
     else drawMotifGlyph(ctx, item.preset, box.x + m.padX + m.glyph / 2, y, m.glyph / 2, item.color);
@@ -907,17 +849,6 @@ export function labelInk(color: string): string {
   return rgbToHex(r, g, b);
 }
 
-function isHex(c: string) {
-  return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(c.trim());
-}
-
-/** The ladder ink at a given alpha; non-hex tokens fall back to the default ink. */
-function withAlpha(c: string, a: number) {
-  const hex = isHex(c) ? c.trim() : FALLBACK_LABEL_STYLE.accent;
-  const full = hex.length === 4 ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}` : hex;
-  const n = parseInt(full.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${Math.max(0, Math.min(1, a)).toFixed(3)})`;
-}
 
 function withTracking(ctx: LabelCtx, px: number, draw: () => void) {
   const c = ctx as LabelCtx & { letterSpacing?: string };

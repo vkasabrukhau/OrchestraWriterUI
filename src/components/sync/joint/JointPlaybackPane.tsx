@@ -124,7 +124,7 @@ export function JointPlaybackPane({ projectId, infoMap }: { projectId: string; i
         />
       </div>
       {waveError && <p className="px-2 text-[11px] text-ink-3">Zoomed waveform unavailable; showing the overview.</p>}
-      <div className="shrink-0 border-t border-line px-2 py-1">
+      <div className="shrink-0 border-t border-line px-2 py-1" data-tour="sync-transport">
         <Transport peaks={storePeaks ?? []} scrubber={false} positionLabel={(t) => barBeatText(infoMap, toScore(t))} />
       </div>
     </div>

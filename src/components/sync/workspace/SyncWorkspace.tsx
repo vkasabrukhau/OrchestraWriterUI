@@ -10,9 +10,8 @@ import { useSyncLayout, type SyncPaneId } from "@/lib/store/sync-layout";
 import { useProjectTiming } from "@/lib/store/useProjectTiming";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { Panes } from "@/components/ui/Panes";
-import { GuideCoach, MarkerGuideButton, MarkerGuideDialogs } from "../guide/MarkerGuide";
-import { GUIDE_STEPS } from "../guide/content";
-import { useMarkerGuide } from "../guide/useMarkerGuide";
+import { Tour, HelpButton } from "@/components/tour/Tour";
+import { SYNC_TOUR } from "@/components/tour/steps";
 import { spotText } from "@/components/music/bars";
 import { ConfidencePane } from "../confidence/ConfidencePane";
 import { ScorePane } from "../score/ScorePane";
@@ -37,7 +36,6 @@ export function SyncWorkspace({
   infoMap,
   toolbar,
   actions: toolbarActions,
-  mapNote,
   job,
   lastResult,
   running,
@@ -50,8 +48,6 @@ export function SyncWorkspace({
   toolbar: React.ReactNode;
   /** the sidebar's first row (Continue) */
   actions?: React.ReactNode;
-  /** beside the confidence legend, after the average confidence */
-  mapNote?: React.ReactNode;
   job: Job<AlignResult> | null;
   lastResult: AlignResult | null;
   running: boolean;
@@ -64,10 +60,7 @@ export function SyncWorkspace({
   const current = usePlayback((s) => measureAt(s.time));
   const announcement = useSyncUi((s) => s.announcement);
   const average = useProject((s) => s.sync?.averageConfidence);
-  // the walkthrough lives in the sidebar, so the sidebar stays open while it runs
-  const coaching = useMarkerGuide((s) => s.phase === "coach");
-  const guideTarget = useMarkerGuide((s) => (s.phase === "coach" ? GUIDE_STEPS[s.step]?.target : undefined));
-  const sidebarOpen = layout.sidebarOpen || coaching;
+  const sidebarOpen = layout.sidebarOpen;
 
   useEffect(() => {
     useSyncUi.getState().reset(projectId);
@@ -130,7 +123,7 @@ export function SyncWorkspace({
 
   return (
     <SyncActionsContext.Provider value={actions}>
-      <div className="fade-up flex h-[calc(100vh-5rem)] min-h-[520px] w-full min-w-0 overflow-hidden rounded-[10px] border border-line bg-paper" data-guide-target={guideTarget}>
+      <div className="fade-up flex h-[calc(100vh-5rem)] min-h-[520px] w-full min-w-0 overflow-hidden rounded-[10px] border border-line bg-paper">
         <div className="flex min-h-0 min-w-0 flex-1">
           <div className="min-w-0 flex-1 overflow-hidden">
             <Panes<SyncPaneId>
@@ -144,13 +137,8 @@ export function SyncWorkspace({
                   title: "Confidence map",
                   min: 48,
                   // minimized, the strip still says how the sync went
-                  summary: average !== undefined && (
-                    <>
-                      <span className="tnum">{Math.round(average)}% average confidence</span>
-                      {mapNote && <> · {mapNote}</>}
-                    </>
-                  ),
-                  children: <ConfidencePane infoMap={infoMap} current={current} note={mapNote} />,
+                  summary: average !== undefined && <span className="tnum">{Math.round(average)}% average confidence</span>,
+                  children: <ConfidencePane infoMap={infoMap} current={current} />,
                 },
                 { id: "score", title: "Score", min: 160, children: <ScorePane projectId={projectId} infoMap={infoMap} current={current} /> },
                 { id: "joint", title: "Joint playback", min: 180, children: <JointPlaybackPane projectId={projectId} infoMap={infoMap} /> },
@@ -163,35 +151,35 @@ export function SyncWorkspace({
                 <div className="flex items-center gap-1">
                   {toolbarActions}
                   <span className="ml-auto" />
-                  <MarkerGuideButton />
-                  {!coaching && (
-                    <ToolButton label="Hide sidebar (⌘\)" size="md" onClick={() => layout.update({ sidebarOpen: false })} aria-expanded aria-controls="sync-sidebar">
-                      <PanelRightClose size={15} />
-                    </ToolButton>
-                  )}
+                  <ToolButton label="Hide sidebar (⌘\)" size="md" onClick={() => layout.update({ sidebarOpen: false })} aria-expanded aria-controls="sync-sidebar">
+                    <PanelRightClose size={15} />
+                  </ToolButton>
                 </div>
                 {toolbar}
                 <RecomputeSuggestion />
-                {/* in the sticky header, so the step stays in view while the user works in a section below */}
-                <GuideCoach />
               </div>
               <MeasuresSection infoMap={infoMap} current={current} />
-              <MarkersSection infoMap={infoMap} />
-              <SyncSection infoMap={infoMap} job={job} lastResult={lastResult} startError={startError} />
+              <div data-tour="sync-markers">
+                <MarkersSection infoMap={infoMap} />
+              </div>
+              <div data-tour="sync-recompute">
+                <SyncSection infoMap={infoMap} job={job} lastResult={lastResult} startError={startError} />
+              </div>
             </aside>
           ) : (
             <div className="flex w-10 shrink-0 flex-col items-center gap-1 border-l border-line py-2">
               <ToolButton label="Show sidebar (⌘\)" side="left" size="md" onClick={() => layout.update({ sidebarOpen: true })} aria-expanded={false}>
                 <PanelRightOpen size={15} />
               </ToolButton>
-              <MarkerGuideButton side="left" />
             </div>
           )}
         </div>
       </div>
       <MarkerPopover infoMap={infoMap} />
       <NoteMenu infoMap={infoMap} />
-      <MarkerGuideDialogs />
+      {/* the spotlight walkthrough (ADR 0054): first visit by itself, again from the ? button */}
+      <Tour page="sync" steps={SYNC_TOUR} />
+      <HelpButton page="sync" />
       <p className="sr-only" aria-live="polite" key={announcement.seq}>
         {announcement.text}
       </p>

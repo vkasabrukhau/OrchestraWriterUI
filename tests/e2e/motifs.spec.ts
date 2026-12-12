@@ -14,7 +14,10 @@ test("finds motifs, keeps one, finds passages like marked bars, and saves them",
   const header = page.locator('[data-sidebar-section="editor-motifs"]');
   const motifs = page.getByRole("group", { name: "Motifs" });
   const timeline = page.getByRole("region", { name: "Timeline" });
+  // Motifs sits inside the Effects section (ADR 0053)
+  const effects = page.locator('[data-sidebar-section="editor-effects"]');
   const openMotifs = async () => {
+    if ((await effects.getAttribute("aria-expanded")) !== "true") await effects.click();
     if ((await header.getAttribute("aria-expanded")) !== "true") await header.click();
   };
 
@@ -35,7 +38,7 @@ test("finds motifs, keeps one, finds passages like marked bars, and saves them",
   });
 
   await test.step("bars marked on the Timeline ruler feed Find similar", async () => {
-    const ruler = (await timeline.getByTitle(/Click to go there/).boundingBox())!;
+    const ruler = (await timeline.getByTitle("Click to go there; drag across bars to mark a passage", { exact: true }).boundingBox())!;
     await page.mouse.move(ruler.x + ruler.width * 0.02, ruler.y + ruler.height / 2);
     await page.mouse.down();
     await page.mouse.move(ruler.x + ruler.width * 0.08, ruler.y + ruler.height / 2, { steps: 6 });

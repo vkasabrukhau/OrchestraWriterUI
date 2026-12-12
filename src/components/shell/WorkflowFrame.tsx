@@ -30,7 +30,7 @@ export function WorkflowFrame({ projectId, children }: { projectId: string; chil
   const phase = useCustomizeUi((s) => (s.projectId === projectId ? s.phase : "loading"));
   const status = useProject((s) => (s.projectId === projectId ? s.status : "loading"));
   const setup =
-    editor && pathname.endsWith("/customize") && (phase === "style" || phase === "arrangement" || (phase === "loading" && (status === "idle" || status === "loading")));
+    editor && pathname.endsWith("/customize") && (phase === "arrangement" || (phase === "loading" && (status === "idle" || status === "loading")));
 
   // Layout effects run before the browser paints, so neither the old surface
   // nor the previous project's selection and panels ever show. (A full page

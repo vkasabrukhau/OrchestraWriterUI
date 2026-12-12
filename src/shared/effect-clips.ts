@@ -215,7 +215,7 @@ export function newEffectClip(type: EffectType, fields: NewClipFields): EffectCl
     case "note-rings":
       return newClip(fields);
     case "spotlight":
-      return { ...base, effect: "spotlight", darkness: 0.6, feather: 0.1, fadeIn: 0.6, fadeOut: 0.6 };
+      return { ...base, effect: "spotlight", darkness: 0.8, feather: 0.1, fadeIn: 0.6, fadeOut: 0.6 };
     case "rhythm-line":
       return { ...base, effect: "rhythm-line", parts: [], accent: "beat", hideResting: false };
     case "pitch-trail":

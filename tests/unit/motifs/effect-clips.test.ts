@@ -89,7 +89,7 @@ describe("spotlight, rhythm line and pitch trail clips", () => {
     const spot = newEffectClip("spotlight", fields);
     const line = newEffectClip("rhythm-line", { ...fields, id: "c3" });
     const trail = newEffectClip("pitch-trail", { ...fields, id: "c4" });
-    expect(spot).toMatchObject({ effect: "spotlight", darkness: 0.6, feather: 0.1, parts: ["p"] });
+    expect(spot).toMatchObject({ effect: "spotlight", darkness: 0.8, feather: 0.1, parts: ["p"] });
     expect(line).toMatchObject({ effect: "rhythm-line", accent: "beat", hideResting: false, parts: [] });
     expect(trail).toMatchObject({ effect: "pitch-trail", angle: 0, head: { distance: 0.035, direction: 0 }, heads: {}, length: 2.5, range: "part" });
     expect(parseEffectClips([spot, line, trail])).toEqual([spot, line, trail]);

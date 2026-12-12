@@ -34,7 +34,7 @@ this branch; not pushed.
 - Tests: `resetHistoryForTests` (`src/lib/store/project.ts`) fixes an existing order dependency in `useEditorShortcuts.test.tsx`. The undo history lives outside the store and leaked between tests; it also fails on HEAD when filtered with `-t "editor shortcuts|cancelled gesture"`.
 
 **Decisions**
-- "Clear when busy" at density: crowded label columns go compact (name + glyph on one line), not hidden. This is the follow-up STATE.md's known-breakage list names, recorded with `STAGE_SAFE` in [ADR 0043](../decisions/0043-stage-safe-area-and-compact-labels.md) (proposed; 0042 is the marker guide on the integration branch).
+- "Clear when busy" at density: crowded label columns go compact (name + glyph on one line), not hidden. This is the follow-up STATE.md's known-breakage list names, recorded with `STAGE_SAFE` in [ADR 0047](../decisions/0047-stage-safe-area-and-compact-labels.md) (proposed; 0042 is the marker guide on the integration branch).
 - The stress report's "⌘Z doesn't undo with a clip focused" was a test artifact. Playwright's "Desktop Chrome" device reports `userAgentData.platform = "Windows"` on a Mac, so the app expects Ctrl; ⌘Z works on a real Mac. The real inconsistency, duplicate accepting either modifier, is fixed.
 - Deferred, not on this branch:
   - Implied "mp" for parts with no written dynamic (`parse.ts:29` `DEFAULT_DYNAMIC`). The label shows a dynamic the score never wrote; changing it changes info-map semantics.
@@ -56,7 +56,7 @@ this branch; not pushed.
 - **STATE.md (edit on main):** the label-overlap known-breakage line can be narrowed once this merges.
 
 **Next steps**
-1. Review the diff and ADR 0043, then open a PR into `feat/effects-design` (or `main`, per the team's merge order).
+1. Review the diff and ADR 0047, then open a PR into `feat/effects-design` (or `main`, per the team's merge order).
 2. Teammates: data bugs 1 and 2 above.
 3. Decide on the 64-part frame-rate cost; measure on a real GPU.
 4. Optional: dark halo or section-label fallback for the smallest stages; unique names for typed group names and palette copies.

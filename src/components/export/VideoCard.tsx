@@ -85,7 +85,7 @@ export function VideoCard({
         <h2 id="video-title" className="text-[15px] font-medium text-ink">
           Video (MP4)
         </h2>
-        <InfoTip about="About the video" text="The visualization with audio, rendered with the same stage as Preview." />
+        <InfoTip about="About the video" text="The visualization with audio, rendered with the same stage as Preview. Its caption, keys and notes are set in Customize, under Text on screen." />
 
         {/* the options name themselves (1080p, 60 fps, the audio source); the group names are tooltips and accessible names */}
         <div className="ml-auto flex flex-wrap items-center gap-2">

@@ -24,7 +24,7 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
 // EditorPanel.tsx still imports these from here
 export { Row };
 
-/** A titled group of rows (the Stage section still uses it). */
+/** A titled group of rows (the Display view's Positions and Look still use it). */
 export function Group({ title, region, children, hint }: { title: string; region?: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <div role={region ? "region" : undefined} aria-label={region} className="space-y-1.5">
@@ -150,13 +150,10 @@ export function RuleRows({
     else next[key] = row;
     onChange(next, merge);
   };
-  /** the row's "as is" switch (transforms only); `name` is what it changes */
+  /** the row's on/off switch (transforms only): off leaves the row as it is; `name` is what it changes */
   const toggleRow = <K extends keyof ColorRule>(key: K, name: string) =>
     optional ? (
-      <>
-        {rule[key] === undefined && <span>As is</span>}
-        <Toggle size="sm" checked={rule[key] !== undefined} onChange={(on) => set(key, on ? fallback[key] : undefined)} ariaLabel={`Change ${name}`} />
-      </>
+      <Toggle size="sm" checked={rule[key] !== undefined} onChange={(on) => set(key, on ? fallback[key] : undefined)} ariaLabel={`Change ${name}`} />
     ) : undefined;
 
   const hue: HueRow | undefined = rule.hue;

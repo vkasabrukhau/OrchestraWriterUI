@@ -3,7 +3,9 @@
 import { membersColor } from "@/lib/visualizer/scene";
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Maximize2, SlidersHorizontal, Waves } from "lucide-react";
+import { ArrowRight, Maximize2, SlidersHorizontal, Type, Waves } from "lucide-react";
+import { Popover } from "radix-ui";
+import { StageTextSettings } from "@/components/visualizer/StageTextSettings";
 import { EFFECT_TYPES, type EffectType } from "@/shared/effect-clips";
 import { EffectVisibility } from "@/components/effects/EffectVisibility";
 import { DYNAMIC_INDEX, type Dynamic } from "@/shared/dynamics";
@@ -170,6 +172,21 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
               <SlidersHorizontal size={15} aria-hidden />
             </Button>
           </Tooltip>
+          <Popover.Root>
+            <Tooltip label="Caption, keys and notes on the stage and in the video" side="bottom">
+              <Popover.Trigger asChild>
+                <Button variant="ghost" size="icon-sm" aria-label="Text">
+                  <Type size={15} aria-hidden />
+                </Button>
+              </Popover.Trigger>
+            </Tooltip>
+            <Popover.Portal>
+              <Popover.Content aria-label="Text on screen" className="card pop-in z-50 w-72 p-3" sideOffset={6} align="end" collisionPadding={12}>
+                <p className="mb-2 text-[12px] text-ink-3">Text on screen · also in the video</p>
+                <StageTextSettings display={display} />
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
           <Button variant="primary" size="sm" className="ml-2" onClick={goExport} trailing={<ArrowRight size={14} />}>
             Continue to Export
           </Button>
@@ -180,7 +197,7 @@ function PreviewView({ projectId, summary, infoMap, display }: { projectId: stri
       <section id={panelId("stage")} aria-label="Visualizer" hidden={!panels.stage}>
         {panels.stage && (
           <div ref={stageRef} className="fade-in relative [&:fullscreen]:flex [&:fullscreen]:items-center [&:fullscreen]:bg-stage">
-            <Stage infoMap={infoMap} display={display} clock={clock} sources={sources} onFrame={onFrame} onMeasure={onMeasure} motifs={motifs} onShowAll={showAllParts} />
+            <Stage infoMap={infoMap} display={display} title={summary.title} clock={clock} sources={sources} onFrame={onFrame} onMeasure={onMeasure} motifs={motifs} onShowAll={showAllParts} />
           </div>
         )}
       </section>

@@ -18,7 +18,8 @@ import { ToolButton } from "@/components/editor/parts";
 import { Stage } from "@/components/visualizer/Stage";
 
 /**
- * Setup step 2 (ADR 0027): pick an instrument arrangement. One white card in
+ * Setup (ADR 0027; its only screen since the style chooser went, ADR 0055):
+ * pick an instrument arrangement. One white card in
  * three regions (presets on top, the parts with their section color on the
  * left, the stage to drag them on) and Back / Confirm at the bottom. Colors
  * can't be changed here. How it works is behind the help button, so the
@@ -190,7 +191,6 @@ export function ArrangementSetup({
                 onSelect={setSelectedId}
                 onMove={(id, pos) => useProject.getState().setPosition(id, pos)}
                 previewAll
-                showLegend={false}
                 labelMode="parts"
                 showDynamics={false}
                 ariaLabel="Stage. Drag a part to move it."

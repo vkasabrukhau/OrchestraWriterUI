@@ -80,8 +80,13 @@ export function SwatchRow({ colors, value, onPick, name }: { colors: string[]; v
   );
 }
 
-/** The ▾ beside a color picker: the active palette's colors, a palette switch, and a way to keep this color. */
-export function PalettePopover({ value, onPick, label }: { value: string; onPick: (hex: string) => void; label: string }) {
+/**
+ * A color picker that starts from the palette: the swatch opens the active
+ * palette's colors (a click picks one and closes), a palette switch, the full
+ * picker under "Custom color" (`onCustom`, live while dragging), and a way to
+ * keep this color in your palette.
+ */
+export function PalettePopover({ value, onPick, onCustom, label }: { value: string; onPick: (hex: string) => void; onCustom?: (hex: string) => void; label: string }) {
   const { palette } = useActivePalette();
   const [open, setOpen] = useState(false);
   const own = !palette.id.startsWith("preset-");
@@ -91,11 +96,13 @@ export function PalettePopover({ value, onPick, label }: { value: string; onPick
       <Popover.Trigger asChild>
         <button
           type="button"
-          aria-label={`${label}: palette`}
-          title="Pick from a palette"
-          className={cx("press grid h-6 w-5 place-items-center rounded-[var(--radius-xs)] hover:bg-paper-3 hover:text-ink", open ? "bg-paper-3 text-ink" : "text-ink-3")}
+          aria-label={label}
+          data-color={value.toLowerCase()}
+          title={`${value.toUpperCase()}: pick from the palette`}
+          className={cx("press inline-flex h-6 shrink-0 items-center gap-0.5 rounded-[var(--radius-xs)] pr-0.5 hover:bg-paper-3", open && "bg-paper-3")}
         >
-          <ChevronDown size={12} aria-hidden />
+          <span aria-hidden className={cx(swatch, swatchEdge)} style={{ background: value }} />
+          <ChevronDown size={12} aria-hidden className={open ? "text-ink" : "text-ink-3"} />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -119,6 +126,13 @@ export function PalettePopover({ value, onPick, label }: { value: string; onPick
               }}
             />
           </div>
+          {onCustom && (
+            <label className="flex items-center gap-2 border-t border-line pt-2 text-[11.5px] text-ink-2">
+              <ColorSwatch shape="square" value={value} onChange={onCustom} label={`${label}: custom color`} />
+              <span className="flex-1">Custom color</span>
+              <span className="tnum text-ink-3">{value.toUpperCase()}</span>
+            </label>
+          )}
           <div className="flex items-center justify-between gap-2 border-t border-line pt-1.5">
             {own ? (
               <TextButton
@@ -149,9 +163,7 @@ export function PalettePopover({ value, onPick, label }: { value: string; onPick
 
 /** Display → Palettes, opened (and scrolled to) from any picker. */
 export function openPalettes() {
-  const ui = useCustomizeUi.getState();
-  ui.setContext({ kind: "global" });
-  if (!ui.openSections.includes("palettes")) ui.toggleSection("palettes");
+  useCustomizeUi.getState().openSection("palettes");
   requestAnimationFrame(() => document.getElementById("editor-palettes")?.scrollIntoView({ block: "nearest" }));
 }
 
@@ -289,14 +301,9 @@ function PaletteEditor({ palette }: { palette: Palette }) {
   );
 }
 
-/** A color picker with its palette ▾ (the native input keeps `label`). */
+/** A color picker that starts from the palette: `onPick` for a palette color, `onChange` for the custom color (live while dragging). */
 export function PaletteColor({ value, onChange, onPick, label }: { value: string; onChange: (hex: string) => void; onPick?: (hex: string) => void; label: string }) {
-  return (
-    <span className="inline-flex items-center gap-0.5">
-      <ColorSwatch shape="square" value={value} onChange={onChange} label={label} />
-      <PalettePopover value={value} onPick={onPick ?? onChange} label={label} />
-    </span>
-  );
+  return <PalettePopover value={value} onPick={onPick ?? onChange} onCustom={onChange} label={label} />;
 }
 
 /** The Palettes section's closed summary: the active palette as a strip. */

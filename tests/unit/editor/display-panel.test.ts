@@ -97,11 +97,11 @@ const s = () => useProject.getState();
 const visible = () => [...s().display!.visibleParts].sort();
 
 describe("partsListModel", () => {
-  it("groups parts by section in seating order with shown counts", () => {
+  it("groups parts by color group, one per section to start, in seating order with shown counts", () => {
     s().setVisible("P2", false);
     const groups = partsListModel(infoMap, s().display!);
-    expect(groups.map((g) => g.section)).toEqual(["Strings", "Woodwinds", "Other"]);
-    expect(groups[0]).toMatchObject({ shown: 1, total: 2 });
+    expect(groups.map((g) => g.name)).toEqual(["Strings", "Woodwinds", "Other"]);
+    expect(groups[0]).toMatchObject({ section: "Strings", shown: 1, total: 2 });
     expect(groups[0].parts).toEqual([
       { id: "P1", name: "Violin I", visible: true },
       { id: "P2", name: "Viola", visible: false },
@@ -111,20 +111,49 @@ describe("partsListModel", () => {
   it("follows a part moved to another section", () => {
     s().setPartSection("P4", "Strings");
     const groups = partsListModel(infoMap, s().display!);
-    expect(groups.map((g) => g.section)).toEqual(["Strings", "Woodwinds"]);
+    expect(groups.map((g) => g.name)).toEqual(["Strings", "Woodwinds"]);
     expect(groups[0].parts.map((p) => p.id)).toEqual(["P1", "P2", "P4"]);
   });
 
-  it("searches names without case or accents, or a whole section by its name, and keeps the section's counts", () => {
+  it("lists a new group with its parts, and the part leaves its section's group", () => {
+    const id = s().createGroup("Melody", ["P1", "P3"])!;
+    const groups = partsListModel(infoMap, s().display!);
+    // Woodwinds' only part moved out, so its emptied section group drops out of the list
+    expect(groups.map((g) => g.name)).toEqual(["Strings", "Other", "Melody"]);
+    expect(groups[0].parts.map((p) => p.id)).toEqual(["P2"]);
+    const melody = groups.find((g) => g.id === id)!;
+    expect(melody.section).toBeUndefined();
+    expect(melody.parts.map((p) => p.id)).toEqual(["P1", "P3"]);
+    // taking Flûte back out of Melody brings Woodwinds back
+    s().ungroupParts(["P3"]);
+    expect(partsListModel(infoMap, s().display!).map((g) => g.name)).toEqual(["Strings", "Woodwinds", "Other", "Melody"]);
+  });
+
+  it("keeps an empty custom group listed so parts can be moved into it, but not while searching", () => {
+    const id = s().createGroup("Empty", [])!;
+    expect(partsListModel(infoMap, s().display!).find((g) => g.id === id)).toMatchObject({ total: 0, parts: [] });
+    expect(partsListModel(infoMap, s().display!, "viol").some((g) => g.id === id)).toBe(false);
+  });
+
+  it("searches names without case or accents, or a whole group by its name, and keeps the group's counts", () => {
     s().setVisible("P2", false);
     const byName = partsListModel(infoMap, s().display!, "  FLUTE ");
-    expect(byName.map((g) => g.section)).toEqual(["Woodwinds"]);
+    expect(byName.map((g) => g.name)).toEqual(["Woodwinds"]);
     expect(byName[0].parts.map((p) => p.id)).toEqual(["P3"]);
-    const bySection = partsListModel(infoMap, s().display!, "string");
-    expect(bySection[0].parts.map((p) => p.id)).toEqual(["P1", "P2"]);
+    const byGroup = partsListModel(infoMap, s().display!, "string");
+    expect(byGroup[0].parts.map((p) => p.id)).toEqual(["P1", "P2"]);
     const one = partsListModel(infoMap, s().display!, "viol");
     expect(one[0]).toMatchObject({ shown: 1, total: 2 });
     expect(partsListModel(infoMap, s().display!, "tuba")).toEqual([]);
+  });
+});
+
+describe("setPartsVisible", () => {
+  it("shows or hides a set of parts in one undo step", () => {
+    s().setPartsVisible(["P1", "P2"], false);
+    expect(visible()).toEqual(["P3", "P4"]);
+    s().undo();
+    expect(visible()).toEqual(["P1", "P2", "P3", "P4"]);
   });
 });
 

@@ -24,6 +24,7 @@ import { EditorTransport } from "@/components/music/Transport";
 import { barNumber } from "@/components/music/bars";
 import { ToolButton } from "@/components/editor/parts";
 import { TrailHeadHandles } from "../TrailHeadHandles";
+import { TransformLabelHandle } from "../TransformLabelHandle";
 
 const SCALE_LABEL: Record<RenderScale, string> = { 1: "Full", 0.5: "½", 0.25: "¼" };
 
@@ -36,6 +37,7 @@ const SCALE_LABEL: Record<RenderScale, string> = { 1: "Full", 0.5: "½", 0.25: "
 export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: DisplaySettings }) {
   const onFrame = usePartActivity((s) => s.set);
   const { setPosition } = useProject.getState();
+  const projectTitle = useProject((s) => s.summary?.title ?? "");
   const endStageDrag = useRef<(() => void) | null>(null);
   const endMarkerDrag = useRef<(() => void) | null>(null);
   // the Viewer went away mid-drag: keep what the drag did and close its undo step
@@ -53,7 +55,6 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
   const selectedId = useEditor((s) => s.selectedId);
   const locked = useEditor((s) => s.locked);
   const showSeating = useEditor((s) => s.showSeating);
-  const showLegend = useEditor((s) => s.showLegend);
   const requestFullscreen = useEditor((s) => s.requestFullscreen);
   const renderScale = useEditorLayout((s) => s.renderScale);
   const setRenderScale = useEditorLayout((s) => s.setRenderScale);
@@ -178,6 +179,7 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
             <Stage
               infoMap={infoMap}
               display={display}
+              title={projectTitle}
               clock={clock}
               sources={sources}
               interactive
@@ -198,8 +200,12 @@ export function Viewer({ infoMap, display }: { infoMap: InfoMap; display: Displa
               previewAll={!playing}
               motifs={motifs}
               motifEffects={playing}
-              overlay={<TrailHeadHandles infoMap={infoMap} display={display} />}
-              showLegend={showLegend}
+              overlay={
+                <>
+                  <TrailHeadHandles infoMap={infoMap} display={display} />
+                  <TransformLabelHandle display={display} />
+                </>
+              }
               showSeating={showSeating}
               onFrame={onFrame}
               renderScale={renderScale}

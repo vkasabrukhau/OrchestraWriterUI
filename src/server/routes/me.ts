@@ -1,6 +1,6 @@
 // /api/me: the signed-in user's profile, preferences, storage usage, account deletion.
 import { Hono } from "hono";
-import type { Preferences, ProfileUpdate } from "@/shared/api";
+import { cleanToursDone, type Preferences, type ProfileUpdate } from "@/shared/api";
 import { cleanRecentEffects } from "@/shared/effect-clips";
 import { auth } from "../auth";
 import { ValidationError } from "../errors";
@@ -27,7 +27,7 @@ const PREFERENCE_KEYS = [
   "recentEffects",
   "palettes",
   "activePalette",
-  "markerGuideDone",
+  "toursDone",
 ] as const satisfies ReadonlyArray<keyof Preferences>;
 
 function parsePreferences(value: unknown): Partial<Preferences> {
@@ -57,7 +57,10 @@ function parsePreferences(value: unknown): Partial<Preferences> {
     }
   }
   if (value.activePalette !== undefined) out.activePalette = optStr(value.activePalette, "preferences.activePalette", { min: 1, max: 120 })!;
-  if (value.markerGuideDone !== undefined) out.markerGuideDone = bool(value.markerGuideDone, "preferences.markerGuideDone");
+  if (value.toursDone !== undefined) {
+    if (!Array.isArray(value.toursDone)) throw new ValidationError("preferences.toursDone must be an array");
+    out.toursDone = cleanToursDone(value.toursDone);
+  }
   return out;
 }
 

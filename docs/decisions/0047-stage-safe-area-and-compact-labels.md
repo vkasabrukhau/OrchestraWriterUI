@@ -1,4 +1,4 @@
-# 0043. A safe stage area for seats, and compact labels when columns crowd
+# 0047. A safe stage area for seats, and compact labels when columns crowd
 
 Date: 2026-12-12
 Status: proposed

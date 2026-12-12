@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { DEFAULT_SECTION_COLORS } from "@/shared/sections";
@@ -14,7 +14,7 @@ import { cx } from "@/lib/utils/format";
 import { nextFreeName, sameName } from "@/lib/utils/names";
 import { EditorButton, FieldBox, bareInput } from "@/components/editor/parts";
 import { Blocks, Caption, Hint, Row, TextButton, rowPress } from "./fields";
-import { PartChecklist, RuleRows, RuleStrip } from "./rules";
+import { RuleRows, RuleStrip } from "./rules";
 
 /** What a rule does, in a few words (the group rows use it). Depth of color is the written dynamic's channel (ADR 0048). */
 export function ruleSummary(rule: ColorRule): string {
@@ -84,73 +84,24 @@ export function ColorGroups({ infoMap, display }: { infoMap: InfoMap; display: D
 export function GroupContext({ infoMap, display, group }: { infoMap: InfoMap; display: DisplaySettings; group: ColorGroup }) {
   const { groups, groupOf } = groupsOf(infoMap, display);
   const members = infoMap.instruments.filter((i) => groupOf[i.id] === group.id);
-  const [adding, setAdding] = useState(false);
-  const [showAll, setShowAll] = useState(false);
   const p = useProject.getState();
   const others = groups.filter((g) => g.id !== group.id).map((g) => g.rule.hue.base);
-  const shown = showAll ? members : members.slice(0, 8);
 
   return (
     <section aria-label="Color group" className="px-3 py-2.5">
       <Blocks>
         <div>
           <GroupName key={group.id} group={group} others={groups.filter((g) => g.id !== group.id).map((g) => g.name)} onCommit={(name) => p.renameGroup(group.id, name)} />
-          <Caption
-            detail={
-              <TextButton onClick={() => setAdding((v) => !v)} aria-expanded={adding} className={cx("-mr-1.5", adding && "bg-accent-soft text-ink")}>
-                {adding ? "Done adding" : "Add parts…"}
-              </TextButton>
-            }
-          >
-            {`Parts · ${members.length}`}
-          </Caption>
-          {members.length === 0 ? (
-            <p className="pb-1 text-[12px] text-ink-3">No parts yet. Add some, or tick them in Parts → Select.</p>
-          ) : (
-            <div className="flex flex-wrap gap-1 pb-1">
-              {shown.map((m) => {
-                // a part can leave any group but its own section's
-                const removable = !group.section || (display.sections[m.id] ?? m.section) !== group.section;
-                return (
-                  <span key={m.id} className={cx("flex h-6 items-center gap-0.5 rounded-full bg-paper-3 pl-2.5 text-[11.5px] text-ink", removable ? "pr-1" : "pr-2.5")}>
-                    {m.name}
-                    {removable && (
-                      <button
-                        type="button"
-                        // back to its section's group (recreated if it was deleted)
-                        onClick={() => p.ungroupParts([m.id])}
-                        aria-label={`Remove ${m.name} from ${group.name}`}
-                        className="press focus-round grid h-4 w-4 place-items-center rounded-full text-ink-3 hover:bg-paper-4 hover:text-ink"
-                      >
-                        <X size={10} aria-hidden />
-                      </button>
-                    )}
-                  </span>
-                );
-              })}
-              {members.length > 8 && (
-                <TextButton onClick={() => setShowAll((v) => !v)} className="rounded-full">
-                  {showAll ? "Fewer" : `+${members.length - 8}`}
-                </TextButton>
-              )}
-            </div>
-          )}
-          {adding && (
-            <div className="pt-1">
-              <PartChecklist
-                infoMap={infoMap}
-                display={display}
-                selected={members.map((m) => m.id)}
-                onChange={(ids) => {
-                  const added = ids.filter((id) => groupOf[id] !== group.id);
-                  if (added.length) p.moveToGroup(added, group.id);
-                  // unticked parts go back to their section's group, in one step
-                  const removed = members.filter((m) => !ids.includes(m.id)).map((m) => m.id);
-                  if (removed.length) p.ungroupParts(removed);
-                }}
-              />
-            </div>
-          )}
+          <Caption>{`Parts · ${members.length}`}</Caption>
+          <p className="pb-1 text-[12px] leading-snug text-ink-2">
+            {members.length === 0 ? "No parts yet." : members.slice(0, 6).map((m) => m.name).join(", ") + (members.length > 6 ? ` and ${members.length - 6} more` : "")}
+          </p>
+          {/* membership is edited in one place: the Parts list (ADR 0053) */}
+          <div className="flex min-h-7 items-center">
+            <TextButton onClick={() => useCustomizeUi.getState().openSection("parts")} className="-ml-1.5">
+              Change which parts, in Parts &amp; positions
+            </TextButton>
+          </div>
         </div>
 
         <div role="region" aria-label="Color rule">

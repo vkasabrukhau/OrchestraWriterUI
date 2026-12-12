@@ -17,11 +17,10 @@ import { markerAccessibleName, markerTitle } from "../markers/markerName";
 import { useDisplayedMarkers } from "../markers/useDisplayedMarkers";
 import { useMarkerCommands } from "../markers/useMarkerCommands";
 import { RUN_LOCK_REASON, useSyncActions } from "../workspace/SyncActions";
-import { ToolButton, textButton } from "../workspace/tools";
+import { ToolButton } from "../workspace/tools";
 import { SidebarSection } from "./SidebarSection";
-import { useMarkerGuide } from "../guide/useMarkerGuide";
 
-/** The rest of the empty list's hint, behind "How to place markers" (ADR 0048); the roll's key and the guide say it too. */
+/** The rest of the empty list's hint, behind its tooltip (ADR 0048); the roll's key and the walkthrough say it too. */
 const MORE_WAYS = "Or drag a note's handle in the roll to where you hear it. Markers apply when you recompute.";
 
 /**
@@ -88,17 +87,11 @@ export function MarkersSection({ infoMap }: { infoMap: InfoMap }) {
         </p>
       )}
       {list.length === 0 ? (
-        <p className="text-[12px] leading-relaxed text-ink-3">
-          No markers yet. Right-click a note in the score to add one.{" "}
-          <Tooltip label={MORE_WAYS}>
-            <button type="button" className={textButton} aria-describedby="markers-more-ways" onClick={() => useMarkerGuide.getState().openReference()}>
-              How to place markers
-            </button>
-          </Tooltip>
-          <span id="markers-more-ways" className="sr-only">
-            {MORE_WAYS}
-          </span>
-        </p>
+        <Tooltip label={MORE_WAYS}>
+          <p className="w-fit text-[12px] leading-relaxed text-ink-3">
+            No markers yet. Right-click a note in the score to add one.<span className="sr-only"> {MORE_WAYS}</span>
+          </p>
+        </Tooltip>
       ) : (
         <ul className="scroll-thin max-h-56 overflow-y-auto" aria-label="Markers">
           {list.map((d) => {

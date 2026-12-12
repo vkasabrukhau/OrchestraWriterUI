@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowLeft, LayoutGrid, Trash2 } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { SECTIONS, type Section } from "@/shared/sections";
@@ -26,6 +26,7 @@ import { ColorGroups, GroupContext } from "./ColorGroups";
 import { PaletteColor, PaletteSummary, Palettes } from "./palette";
 import { LayerContext, MovementSettings, TransformContext } from "./TransformPanel";
 import { layerStack } from "@/shared/display";
+import { StageTextSettings } from "@/components/visualizer/StageTextSettings";
 import { Group, Row } from "./rules";
 import { useClipUi } from "@/lib/store/effect-clips";
 import { effectDef } from "@/lib/effects/registry";
@@ -35,7 +36,7 @@ import { MotifsPanel } from "../MotifsPanel";
 /**
  * The Editor panel (ADR 0027, 0029, 0030): one vertical panel of collapsible
  * sections. What it edits follows the selection:
- * - Display (nothing selected): Parts, Color groups, Stage, Movement
+ * - Display (nothing selected): Parts & positions, Colors, Look, Effects, Text on screen (ADR 0053)
  * - Part: a part picked on the Viewer or in the parts list
  * - Group: a color group opened from Color groups
  * - Transform: a transform on one of the Timeline's layers
@@ -150,11 +151,16 @@ export function EditorPanel({ infoMap, display }: { infoMap: InfoMap; display: D
   );
 }
 
+/**
+ * The Display view, top-down (ADR 0053): who is on stage and where, their
+ * colors, how the glows look, effects over time, and the text around them.
+ * Each control lives in one section.
+ */
 function Sections({ infoMap, display }: { infoMap: InfoMap; display: DisplaySettings }) {
   const open = useCustomizeUi((s) => s.openSections);
   const toggle = useCustomizeUi((s) => s.toggleSection);
-  const section = (id: EditorSectionId, title: string, children: ReactNode, summary?: ReactNode) => (
-    <PanelSection id={`editor-${id}`} title={title} summary={summary} open={open.includes(id)} onToggle={(solo) => toggle(id, solo)}>
+  const section = (id: EditorSectionId, title: string, children: ReactNode, summary?: ReactNode, nested?: boolean) => (
+    <PanelSection id={`editor-${id}`} title={title} summary={summary} open={open.includes(id)} onToggle={(solo) => toggle(id, solo)} nested={nested}>
       {children}
     </PanelSection>
   );
@@ -164,27 +170,74 @@ function Sections({ infoMap, display }: { infoMap: InfoMap; display: DisplaySett
   const moving = m && (m.shake !== 1 || m.together !== 1 || m.pull);
   const clipCount = display.effectClips?.length ?? 0;
   const kept = useProject((s) => s.motifs?.motifs.filter((x) => x.status === "accepted").length ?? 0);
+  const textOff = Object.values(display.stageText ?? {}).some((v) => v === false || v === "");
   return (
     <>
-      {section("parts", "Parts", <PartsList infoMap={infoMap} display={display} />, hidden > 0 ? `${hidden} hidden` : `${infoMap.instruments.length}`)}
-      {section("colors", "Color groups", <ColorGroups infoMap={infoMap} display={display} />, `${groupCount}`)}
-      {section("palettes", "Palettes", <Palettes infoMap={infoMap} display={display} />, <PaletteSummary />)}
-      {section("stage", "Stage", <StageSettings display={display} />)}
-      {section("movement", "Movement", <MovementSettings infoMap={infoMap} display={display} />, moving ? "Changed" : undefined)}
-      {section("effects", "Effects", <EffectsOverview infoMap={infoMap} />, clipCount > 0 ? `${clipCount}` : undefined)}
-      {section("motifs", "Motifs", <MotifsPanel infoMap={infoMap} />, kept > 0 ? `${kept} kept` : undefined)}
+      {section(
+        "parts",
+        "Parts & positions",
+        <div className="space-y-3">
+          <PartsList infoMap={infoMap} display={display} />
+          <PositionTools />
+        </div>,
+        hidden > 0 ? `${hidden} hidden` : `${infoMap.instruments.length}`,
+      )}
+      {section(
+        "colors",
+        "Colors",
+        <div className="space-y-3">
+          <ColorGroups infoMap={infoMap} display={display} />
+          {section("palettes", "Palettes", <Palettes infoMap={infoMap} display={display} />, <PaletteSummary />, true)}
+        </div>,
+        `${groupCount} ${groupCount === 1 ? "group" : "groups"}`,
+      )}
+      {section("look", "Look", <LookSettings infoMap={infoMap} display={display} />, moving ? "Movement changed" : undefined)}
+      {section(
+        "effects",
+        "Effects",
+        <div className="space-y-0">
+          {section("motifs", "Motifs: find and keep", <MotifsPanel infoMap={infoMap} />, kept > 0 ? `${kept} kept` : undefined, true)}
+          <div className="-mx-3 border-t border-line">
+            <EffectsOverview infoMap={infoMap} />
+          </div>
+        </div>,
+        clipCount > 0 ? `${clipCount} ${clipCount === 1 ? "clip" : "clips"}` : undefined,
+      )}
+      {section("text", "Text on screen", <StageTextSettings display={display} />, textOff ? "Changed" : undefined)}
     </>
   );
 }
 
 type LabelChoice = "off" | "sections" | "parts";
 
-/** What the stage shows: glow size, labels and guides. The saved ones also apply to Preview and the video. */
-function StageSettings({ display }: { display: DisplaySettings }) {
-  const { setGlowScale, setShowLabels, setLabelMode, setReducedMotion, resetPositions } = useProject.getState();
+/** Where the parts sit: start over from an arrangement, editing aids, reset. Dragging happens on the Stage. */
+function PositionTools() {
   const showSeating = useEditor((s) => s.showSeating);
-  const showLegend = useEditor((s) => s.showLegend);
   const locked = useEditor((s) => s.locked);
+  return (
+    <Group title="Positions" hint="Drag a glow on the Stage to move it.">
+      <SwitchRow label="Seating guide" hint="Only while editing" checked={showSeating} onChange={(v) => useEditor.getState().setShowSeating(v)} />
+      <SwitchRow label="Lock positions" hint="Click selects; dragging is off (L)" checked={locked} onChange={(v) => useEditor.getState().setLocked(v)} />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5">
+        <button
+          type="button"
+          onClick={() => useCustomizeUi.getState().setPhase("arrangement", "editor")}
+          className="flex h-7 items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong px-2 text-[12px] text-ink hover:bg-paper-3"
+        >
+          <LayoutGrid size={13} aria-hidden />
+          Arrangement
+        </button>
+        <button type="button" onClick={() => useProject.getState().resetPositions()} className="text-[12px] font-medium text-accent-3 hover:underline">
+          Reset all positions
+        </button>
+      </div>
+    </Group>
+  );
+}
+
+/** How the glows look over the whole piece: size, labels, movement, motion. */
+function LookSettings({ infoMap, display }: { infoMap: InfoMap; display: DisplaySettings }) {
+  const { setGlowScale, setShowLabels, setLabelMode, setReducedMotion } = useProject.getState();
   const labels: LabelChoice = display.showLabels ? display.labelMode : "off";
   const setLabels = (v: LabelChoice) => {
     const p = useProject.getState();
@@ -238,19 +291,11 @@ function StageSettings({ display }: { display: DisplaySettings }) {
         />
       </Group>
 
-      <Group title="Also in Preview and the video">
-        <SwitchRow label="Reduced motion" hint="Fades become instant switches" checked={display.reducedMotion} onChange={setReducedMotion} />
+      <Group title="Movement">
+        <MovementSettings infoMap={infoMap} display={display} />
       </Group>
 
-      <Group title="Only while editing">
-        <SwitchRow label="Seating guide" checked={showSeating} onChange={(v) => useEditor.getState().setShowSeating(v)} />
-        <SwitchRow label="Dynamics legend" checked={showLegend} onChange={(v) => useEditor.getState().setShowLegend(v)} />
-        <SwitchRow label="Lock positions" hint="Click selects; dragging is off (L)" checked={locked} onChange={(v) => useEditor.getState().setLocked(v)} />
-      </Group>
-
-      <button type="button" onClick={resetPositions} className="text-[12px] font-medium text-accent-3 hover:underline">
-        Reset all positions
-      </button>
+      <SwitchRow label="Reduced motion" hint="Fades become instant switches; no particles. Also in Preview and the video." checked={display.reducedMotion} onChange={setReducedMotion} />
     </div>
   );
 }

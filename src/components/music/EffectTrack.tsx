@@ -7,6 +7,7 @@ import { MOTIF_COLORS, MOTIF_COLOR_IDS } from "@/shared/motif-effects";
 import { useProject } from "@/lib/store/project";
 import { clipSpanFor, createClip, duplicateClip, insertEffect, lastUsedEffect, removeClip, retimeClip, useClipUi } from "@/lib/store/effect-clips";
 import { usePreferences } from "@/lib/store/preferences";
+import { useProjectTiming } from "@/lib/store/useProjectTiming";
 import { DEFAULT_EFFECT, EFFECT_DRAG_MIME, effectDef, isEffectType } from "@/lib/effects/registry";
 import { packClipRows, type ClipRows } from "@/lib/effects/rows";
 import { matchesShortcut } from "@/lib/editor/commands";
@@ -48,7 +49,7 @@ export function useEffectTrackLayout(infoMap: InfoMap): EffectTrackLayout {
 }
 /** px at each end of a clip that resize instead of move */
 const HANDLE_PX = 6;
-/** a drag shorter than this (px) is a click: on empty space it only deselects */
+/** a drag shorter than this (px) is a click: on empty space it deselects and moves the playhead there */
 const CLICK_PX = 6;
 
 type Drag =
@@ -65,6 +66,7 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
   /** where a dragged effect would land */
   const [drop, setDrop] = useState<{ start: number; end: number } | null>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const { seekScoreTime } = useProjectTiming();
   const list = useMemo(() => clips ?? [], [clips]);
 
   /** score seconds under a pointer, snapped to the nearest beat */
@@ -152,9 +154,13 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
     if (!drag) return;
     setDrag(null);
     if (drag.kind === "new") {
-      // a drag shorter than a bar becomes a one-bar clip (clipSpanFor); a click only deselects
+      // a drag shorter than a bar becomes a one-bar clip (clipSpanFor)
       if (Math.abs(e.clientX - drag.x0) >= CLICK_PX) createClip(drag.from, drag.to);
-      else useClipUi.getState().select(null);
+      else {
+        // a click on empty space deselects and moves the playhead there
+        useClipUi.getState().select(null);
+        seekScoreTime(rawAt(e.clientX));
+      }
       return;
     }
     if (drag.moved) retimeClip(drag.id, drag.start, drag.end);
