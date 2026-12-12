@@ -18,7 +18,7 @@ FROM node:24-alpine AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
-COPY package.json package-lock.json next.config.ts tsconfig.json ./
+COPY package.json package-lock.json next.config.ts tsconfig.json tsconfig.build.json ./
 COPY src ./src
 # next build type-checks every .ts/.tsx under the context, including the tests
 # in src/ (e.g. src/components/ui/toast.test.tsx). Their jest-dom matchers

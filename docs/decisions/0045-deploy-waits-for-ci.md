@@ -19,11 +19,23 @@ e2e). It runs on pull requests and is callable (`workflow_call`).
 `deploy.yml` runs only on pushes to `main` and manual runs: it calls `ci.yml`
 and deploys when that passes. Only the deploy job holds `id-token: write`.
 
+Pull requests also build the production image (the `image` job), because
+the deploy job is otherwise the first place the Dockerfile runs. `next build`
+type-checks the app and not the tests (`tsconfig.build.json`, set by
+`typescript.tsconfigPath`); tests are type-checked by `npm run typecheck` in
+the same workflow.
+
 ## Consequences
-- A red commit on `main` is not deployed. A deploy starts about as much later
-  as the e2e job takes: about 20 minutes on GitHub's runners since the effects
-  stack (PR #14), 12 of them in `workflow-recording.spec.ts`. Making that
-  spec faster is the way to shorten the wait.
+- A red commit on `main` is not deployed. A deploy starts about 12
+  minutes later than before: the lint and unit job (about 3 minutes), then
+  the e2e job (about 9 since PR #18 shortened the MP4 export in CI; it took
+  17 to 27 minutes on GitHub's runners before that).
+- The image build cannot be broken by a test file any more. It was: two tests
+  under `src/` imported a helper from `tests/` that the Dockerfile did not
+  copy, the build type-checked them, and the three deploys after PR #14
+  failed. The Dockerfile still copies two test files it
+  no longer needs; they are left in place so this change merges cleanly with
+  the fix in PR #19, and can be deleted afterwards.
 - Docs-only pushes to `main` (`docs/**`, `infra/**`, `*.md`) run neither
   workflow; they were already excluded from deploys.
 - Pull requests run one workflow instead of two. A newer push to a pull

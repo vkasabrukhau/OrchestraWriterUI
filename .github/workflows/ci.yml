@@ -107,3 +107,15 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 7
+
+  image:
+    name: Production image builds
+    # Pull requests only: on main the deploy job builds (and pushes) the same
+    # image right after these checks. Without this job a Dockerfile that no
+    # longer builds shows up as a failed deploy, after the merge.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --tag orchestra-visualizer:ci .

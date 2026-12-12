@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
   },
   // The Docker image runs .next/standalone/server.js (see Dockerfile).
   output: "standalone",
+  // The build type-checks the app, not the tests (see tsconfig.build.json).
+  typescript: { tsconfigPath: "tsconfig.build.json" },
   // Load pg with Node's require instead of bundling it (optional native bindings).
   serverExternalPackages: ["pg"],
   // Migrations and seeds are read from disk at runtime (src/server/db/sql-root.ts),

@@ -125,3 +125,56 @@ Append-only. Newest entry at the bottom. Written by `/handoff`.
 - After raising the limits: `npx eslint playwright.config.ts`,
   `npx tsc --noEmit`, and the workflow file parses (e2e job timeout 45,
   services shared with the API job). The PR's next CI run covers the rest.
+
+---
+
+## 2026-12-12 — `main` moved again: merge, and the image build
+
+**Done**
+- Merged `main` a second time: PR #17 (Next.js 16.5.1) and PR #18 (a short
+  MP4 export in CI). One conflict, in `docs/STATE.md`.
+- The production image did not build on `main` or on this branch after
+  PR #14: `next build` type-checked two tests under `src/` that import a
+  helper from `tests/`, which the Dockerfile does not copy. The three deploys
+  after PR #14 failed for this reason. Earlier in this session the image was
+  built before `main` was merged in and not after, so this was missed.
+- `tsconfig.build.json` (set by `typescript.tsconfigPath` in
+  `next.config.ts`): `next build` type-checks the app without the tests.
+  The image builds on this branch without PR #19's extra `COPY`.
+- `ci.yml`: a new `image` job builds the Docker image on pull requests.
+- The numbers in the entry above are out of date: since PR #18 the e2e job
+  takes about 9 minutes on GitHub, so a deploy waits about 12 minutes for
+  CI, not 20. The limits stay at 40 and 45 minutes.
+
+**Decisions**
+- ADR 0045 extended: pull requests build the image; the build does not
+  type-check tests.
+
+**Open questions / blockers**
+- PR #19 (one `COPY` line in the Dockerfile) fixes the same failed deploys.
+  It merges cleanly with this branch in either order. Merging either one
+  to `main` makes deploys work again, and that first deploy carries
+  everything since PR #12 to production: the effects stack, Next.js 16.5.1,
+  and, if this branch is the one merged, this audit too.
+- `next dev` on 16.5.1 appends a block to `AGENTS.md` (PR #17 describes it).
+  It is not committed here; `experimental.agentUpgrade: false` in
+  `next.config.ts` would stop it. Team's choice.
+
+**Next steps**
+1. Decide the order of PR #19 and PR #16. Merging PR #19 first keeps the
+   first production deploy of the effects stack separate from this audit.
+2. When both are in, delete the two `COPY tests/...` lines and their
+   comments from the Dockerfile: the build no longer needs them.
+3. The steps of the first entry, without PR #5 and without the Next.js
+   upgrade.
+
+**Verified by** (after the second merge)
+- `npm ci` from the merged lockfile, `npm run lint`, `npm run typecheck`:
+  clean. `npm test`: 824 pass. `npm run test:api`: 64 pass.
+- `npm run build` with `tsconfig.build.json`: passes on the first attempt;
+  neither tsconfig file is rewritten by `next build` or `next dev`.
+- `docker build .`: passes. The image started against the local stack:
+  `/api/health` 200, `/api/health/db` ok, `/sign-in` 200 with the security
+  headers, Next.js 16.5.1.
+- A trial merge with PR #19's branch: no conflicts.
+- E2E on the merged tree: see the PR's checks.

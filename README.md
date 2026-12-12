@@ -110,7 +110,8 @@ npm run build         # production build
 
 On every pull request, and before every deploy, CI
 (`.github/workflows/ci.yml`) runs lint, typecheck, and the unit, API and
-end-to-end tests on Node 24 (`.nvmrc`). On older Node versions the
+end-to-end tests on Node 24 (`.nvmrc`). Pull requests also build the Docker
+image, so a Dockerfile that no longer builds is caught before the merge. On older Node versions the
 jsdom component tests that read fixtures from disk fail to load.
 
 Alignment accuracy has its own scripts, run with `npx tsx`:
