@@ -194,7 +194,7 @@ MS2). Every branch has a handoff log in `docs/handoffs/`.
 | Xuerui (Sherry) He | Built motif detection and its particle and ring visuals (ADR 0035); effect clips, the effects library and quick insert, and the spotlight, rhythm line and pitch trail effects (ADRs 0036–0038); merged the WebGL stage with the effects (ADR 0039); hiding effects by type (ADR 0040); doubling bands (ADR 0041). Stress-tested Customize and fixed visual and interaction bugs (`fix/customize-stress`). Prepared the MS2 and final submissions. |
 | Zehavi Rodriguez | Further developed the Visualization and worked with Lucas and meg to put some final touches on the app, also worked on the walk through portion of the UI, and workshopped different designs and UI styles with Stella and Megala. Did crash testing of the app with different music files. |
 | Stella Wang | **TODO** |
-| Sulaiman Khydyr uulu | **TODO** |
+| Sulaiman Khydyr uulu | Worked with Val to crash test the app, finalized the back end and fixed a ton of bugs ranging from small to big. Created diagrams for presentation and worked to merge all branches |
 
 ## 5. Status of planned features
 
