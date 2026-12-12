@@ -14,8 +14,10 @@ marker guide ... start on first visit." The box text was agreed step by step
 with the owner.
 
 ## Decision
-- One overlay, `src/components/tour/Tour.tsx`: the page dims; the step's
-  feature is lit in a rounded cut-out with a brass ring; a small box beside it
+- One overlay, `src/components/tour/Tour.tsx`: the page fades toward paper; the step's
+  feature is lit in a rounded cut-out with a ring in the functional blue
+  `--mark` (restyled for Paper and ink, ADR 0048; first built as a dimmed
+  page and a brass ring); a small box beside it
   (count, short title, one or two sentences, key chips) with Back, Next/Done
   and Skip walkthrough; ← → Enter Esc. The lit feature can be used while it
   runs (its keys go to the page while you work in it); the rest of the page
