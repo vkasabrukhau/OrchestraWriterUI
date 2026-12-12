@@ -598,6 +598,8 @@ export function PianoRoll({
             setWaveH(Math.max(24, Math.min(size.h - HANDLES - 40, WAVE + (e.key === "ArrowUp" ? 12 : -12))));
           }}
         />
+        {/* the note handles and the roll, without the waveform: what the walkthrough lights for markers (ADR 0048) */}
+        <div data-tour="roll-notes" className="pointer-events-none absolute inset-x-0 top-0" style={{ height: waveTop }} aria-hidden />
         <div ref={headRef} data-tour="roll-playhead" className="score-playhead pointer-events-none absolute left-0 top-0 h-full w-[2px] rounded-full opacity-0" aria-hidden />
         <ul className="sr-only">
           {pins.map((p) => (

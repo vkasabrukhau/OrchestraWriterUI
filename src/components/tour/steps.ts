@@ -59,14 +59,10 @@ export const SYNC_TOUR: TourStep[] = [
   { id: "play", target: '[data-tour="sync-transport"]', title: "Play", text: "Play, pause and skip.", keys: ["Space"], prepare: showSyncPane("joint") },
   {
     id: "marker",
-    target: "#pane-score, #pane-joint",
+    target: '[data-tour="roll-notes"]',
     title: "Add a marker",
-    text: "Right-click a note you can hear clearly, then drag the marker to where you hear it.",
-    keys: ["A"],
-    prepare: () => {
-      showSyncPane("score")();
-      showRollPlayhead();
-    },
+    text: "Drag a note’s tick at the top to where you hear the note. That places a marker.",
+    prepare: showRollPlayhead,
     callouts: [{ target: PLAYHEAD, label: "Example marker", kind: "marker" }],
   },
   {
