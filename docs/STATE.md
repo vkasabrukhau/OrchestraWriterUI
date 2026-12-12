@@ -65,10 +65,10 @@ Status values: not started · in progress · in review · done · blocked
 - While playing, Preview re-renders React work every frame: with 64 parts at
   4× CPU throttle it runs about 10 fps (Customize 18). Needs a perf pass.
 - The WebGL stage is slow without a GPU (CI, some VMs). Measured with Chrome
-  on software GL (SwiftShader), 1280×720, 14 parts: the orb pass is about 68%
-  of a frame (24 of 36 ms), then the background pass 14%, the half-float clear
-  8% and the finish pass 7%; copying the frame into the 2D canvas is only about
-  5%. A CI runner is about 7× slower than that, so a full MP4 of the 129 s demo
+  on software GL (SwiftShader), 1280×720, 14 parts, a 41 ms frame: rendering
+  is 36 ms, of which the orb pass is about 68% (24 ms), the background pass
+  14%, the half-float clear 9% and the finish pass 8%; copying the frame into
+  the 2D canvas is only 2 ms. A CI runner is about 7× slower than that, so a full MP4 of the 129 s demo
   recording takes ~18 min there. E2E renders a short piece to the end
   (`export-mp4.spec.ts`) and the recording workflow only starts and cancels an
   export on CI (`E2E_FULL_MP4=1` runs it in full). Speeding up the orb shader
