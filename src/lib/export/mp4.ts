@@ -85,6 +85,12 @@ export interface RenderMp4Options {
   keyframeIntervalSec?: number;
   /** draw the "Title · bar N of M" caption (default true) */
   caption?: boolean;
+  /** the caption's title; default `title`; empty leaves it out */
+  captionTitle?: string;
+  /** "bar N of M" in the caption (default true) */
+  barNumber?: boolean;
+  /** the effects key's heading; default "Motifs" or "Effects"; empty leaves it out */
+  keyTitle?: string;
   /** draw a section color key top-left when labels are off (default true) */
   legend?: boolean;
   /** draw the notes that explain what a transform or color rule changes, top-left (default true) */
@@ -215,7 +221,9 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
     const total = exportFrameCount(options.durationSec, frameRate);
     const mode = display.showLabels ? display.labelMode : null;
     const totalMeasures = infoMap.measures.length;
-    const showCaption = options.caption ?? true;
+    const captionTitle = options.captionTitle ?? options.title;
+    const showBar = options.barNumber !== false;
+    const showCaption = (options.caption ?? true) && (captionTitle.trim() !== "" || showBar);
     const legendOptions =
       options.legend === false
         ? null
@@ -239,8 +247,8 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
     // the motif key sits under the legend and its notes; sized with every statement counted, so it never grows mid-video
     const motifKeyAt0 = { x: 16, y: Math.max(16, avoidBottom > 0 ? avoidBottom + 8 : 16) };
     const motifKeyBox =
-      showMotifs && options.legend !== false && options.effectsKey !== false
-        ? motifKeyBounds(ctx, { ...motifKeyAt0, items: [...(motifFx ? motifKeyAt(motifFx.index, Infinity) : []), ...trailKeyItems(effectLayers, null, trailColor), ...bandKeyItems(effectLayers.bands, null)], style })
+      showMotifs && options.effectsKey !== false
+        ? motifKeyBounds(ctx, { ...motifKeyAt0, title: options.keyTitle, items: [...(motifFx ? motifKeyAt(motifFx.index, Infinity) : []), ...trailKeyItems(effectLayers, null, trailColor), ...bandKeyItems(effectLayers.bands, null)], style })
         : null;
     const keyRight = motifKeyBox && motifKeyBox.width > 0 ? motifKeyBox.x + motifKeyBox.width : 0;
     const keyBottom = motifKeyBox && motifKeyBox.height > 0 ? motifKeyBox.y + motifKeyBox.height : 0;
@@ -275,8 +283,8 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
       if (showNotes) drawLegendNotes(ctx, 16, notesY, legendNotes(infoMap, display, tScore), style);
       // the transforms' own labels (ADR 0044), as the stage draws them
       drawTransformLabels(ctx, transformLabelsAt(display, tScore, display.reducedMotion), { width: lw, height: lh, style });
-      if (motifKeyBox) drawMotifKey(ctx, { ...motifKeyAt0, items: [...(motifFx ? motifKeyAt(motifFx.index, tScore) : []), ...trailKeyItems(effectLayers, tScore, trailColor), ...bandKeyItems(effectLayers.bands, tScore)], style });
-      if (showCaption) drawCaption(ctx, { title: options.title, detail: captionDetail(measureAtScoreTime(infoMap, tScore), totalMeasures) }, { width: lw, height: lh, style });
+      if (motifKeyBox) drawMotifKey(ctx, { ...motifKeyAt0, title: options.keyTitle, items: [...(motifFx ? motifKeyAt(motifFx.index, tScore) : []), ...trailKeyItems(effectLayers, tScore, trailColor), ...bandKeyItems(effectLayers.bands, tScore)], style });
+      if (showCaption) drawCaption(ctx, { title: captionTitle, detail: showBar ? captionDetail(measureAtScoreTime(infoMap, tScore), totalMeasures) : "" }, { width: lw, height: lh, style });
 
       const vf = new VideoFrame(canvas, { timestamp: frameTimestampUs(i, frameRate), duration: frameDurationUs(frameRate) });
       try {

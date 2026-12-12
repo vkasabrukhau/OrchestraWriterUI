@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  motifKeyTitle,
   LABEL_BLOCK_HEIGHT,
   LABEL_MIN_GAP,
   LABEL_TOP_INSET,
@@ -425,5 +426,14 @@ describe("drawLegend", () => {
     const { ctx, calls } = legendCtx();
     expect(drawLegend(ctx as never, { ...base, sectionsPresent: ["Strings", "Brass"], width: 120, height: 60 }).width).toBe(0);
     expect(calls.some((c) => c.op === "fillText")).toBe(false);
+  });
+});
+
+describe("motifKeyTitle", () => {
+  it("says Motifs only when every row is a motif", () => {
+    expect(motifKeyTitle([{ motifId: "m1" }, { motifId: "m2" }])).toBe("Motifs");
+    expect(motifKeyTitle([{ motifId: "m1" }, { motifId: "clip-abc" }])).toBe("Effects");
+    expect(motifKeyTitle([{ motifId: "trail:clip-a" }])).toBe("Effects");
+    expect(motifKeyTitle([{ motifId: "band:clip-a:octave" }])).toBe("Effects");
   });
 });

@@ -396,11 +396,12 @@ export function drawCaption(
   ctx.font = `600 13px ${style.serif}`;
   ctx.fillStyle = style.textStrong;
   const title = caption.title.trim();
+  const detail = caption.detail.trim();
   ctx.fillText(title, x, y);
   const titleW = title ? ctx.measureText(title).width : 0;
   ctx.font = `500 12px ${style.sans}`;
   ctx.fillStyle = style.text;
-  ctx.fillText(title ? `  ·  ${caption.detail}` : caption.detail, x + titleW, y);
+  if (detail) ctx.fillText(title ? `  ·  ${detail}` : detail, x + titleW, y);
   ctx.restore();
 }
 
@@ -508,14 +509,23 @@ function legendLayout(ctx: LegendCtx, options: DrawLegendOptions): LegendBox {
 
 /** Logical px. Mirrors MotifKey (src/components/visualizer/MotifKey.tsx). */
 export const MOTIF_KEY_METRICS = { padX: 12, padY: 8, title: 9.5, titleGap: 4, row: 18, glyph: 12, glyphGap: 8, text: 11, countGap: 10 } as const;
-const MOTIF_KEY_TITLE = "MOTIFS";
+/** The key's heading: "Motifs" when every row is a motif, else "Effects" (clips, pitch trails, doubling bands). */
+export function motifKeyTitle(items: Pick<MotifKeyItem, "motifId">[]): string {
+  return items.every((i) => !/^(clip-|trail:|band:)/.test(i.motifId)) ? "Motifs" : "Effects";
+}
 
 export interface DrawMotifKeyOptions {
   /** top-left corner, logical px */
   x: number;
   y: number;
   items: MotifKeyItem[];
+  /** the heading; default by motifKeyTitle; empty leaves it out */
+  title?: string;
   style?: LabelStyle;
+}
+
+function keyTitleOf(options: DrawMotifKeyOptions): string {
+  return (options.title ?? motifKeyTitle(options.items)).trim().toUpperCase();
 }
 
 function motifKeySize(ctx: LabelCtx, options: DrawMotifKeyOptions) {
@@ -526,10 +536,13 @@ function motifKeySize(ctx: LabelCtx, options: DrawMotifKeyOptions) {
   const nameW = Math.max(0, ...options.items.map((i) => ctx.measureText(i.name).width));
   ctx.font = `500 ${m.text - 1}px ${style.sans}`;
   const countW = Math.max(0, ...options.items.map((i) => (i.count > 0 ? ctx.measureText(`×${i.count}`).width : 0)));
+  const title = keyTitleOf(options);
+  ctx.font = `600 ${m.title}px ${style.sans}`;
+  const titleW = title ? ctx.measureText(title).width + 1.71 * title.length : 0;
   ctx.restore();
   return {
-    width: m.padX * 2 + m.glyph + m.glyphGap + nameW + (countW > 0 ? m.countGap + countW : 0),
-    height: m.padY * 2 + m.title + m.titleGap + m.row * options.items.length,
+    width: m.padX * 2 + Math.max(titleW, m.glyph + m.glyphGap + nameW + (countW > 0 ? m.countGap + countW : 0)),
+    height: m.padY * 2 + (title ? m.title + m.titleGap : 0) + m.row * options.items.length,
   };
 }
 
@@ -552,10 +565,12 @@ export function drawMotifKey(ctx: CanvasRenderingContext2D, options: DrawMotifKe
   ctx.textBaseline = "top";
   ctx.font = `600 ${m.title}px ${style.sans}`;
   ctx.fillStyle = style.textMuted;
-  withTracking(ctx, 1.71, () => ctx.fillText(MOTIF_KEY_TITLE, box.x + m.padX, box.y + m.padY));
+  const title = keyTitleOf(options);
+  if (title) withTracking(ctx, 1.71, () => ctx.fillText(title, box.x + m.padX, box.y + m.padY));
+  const top = title ? m.title + m.titleGap : 0;
   ctx.textBaseline = "middle";
   options.items.forEach((item, i) => {
-    const y = box.y + m.padY + m.title + m.titleGap + m.row * i + m.row / 2;
+    const y = box.y + m.padY + top + m.row * i + m.row / 2;
     if (item.bandKind !== undefined) drawBandGlyph(ctx, item.bandKind, box.x + m.padX + m.glyph / 2, y, m.glyph / 2, item.color);
     else if (item.trailAngle !== undefined) drawTrailGlyph(ctx, item.trailAngle, box.x + m.padX + m.glyph / 2, y, m.glyph / 2, item.color);
     else drawMotifGlyph(ctx, item.preset, box.x + m.padX + m.glyph / 2, y, m.glyph / 2, item.color);

@@ -29,6 +29,16 @@ export interface ExportMp4Options {
   transformNotes?: boolean;
   /** draw the key for motifs and effects (pitch trails, doubling bands), top-left (default true) */
   effectsKey?: boolean;
+  /** the effects key's heading; default "Motifs" or "Effects"; empty leaves it out */
+  effectsKeyTitle?: string;
+  /** the section color key, top-left, drawn when part labels are off (default true) */
+  colorKey?: boolean;
+  /** the caption along the bottom (default true) */
+  caption?: boolean;
+  /** the caption's title; default the project title; empty leaves it out */
+  captionTitle?: string;
+  /** "bar N of M" in the caption (default true) */
+  barNumber?: boolean;
 }
 
 /**

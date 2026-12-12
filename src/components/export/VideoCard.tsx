@@ -44,8 +44,14 @@ export function VideoCard({
   const [resolution, setResolution] = useState<Resolution>(prefResolution);
   const [frameRate, setFrameRate] = useState<FrameRate>(String(prefFrameRate) as FrameRate);
   const [audio, setAudio] = useState<Audio>(hasRecording ? "uploaded" : "generated");
+  const projectTitle = useProject((s) => s.summary?.title ?? "");
   const [transformNotes, setTransformNotes] = useState(true);
   const [effectsKey, setEffectsKey] = useState(true);
+  const [effectsKeyTitle, setEffectsKeyTitle] = useState<string | null>(null);
+  const [colorKey, setColorKey] = useState(true);
+  const [caption, setCaption] = useState(true);
+  const [captionTitle, setCaptionTitle] = useState<string | null>(null);
+  const [barNumber, setBarNumber] = useState(true);
   // follows the resolution until the user types a name
   const [customName, setCustomName] = useState<string | null>(null);
   const filename = customName ?? `${defaultName}-${resolution}`;
@@ -72,7 +78,23 @@ export function VideoCard({
     try {
       // the render reads display settings and markers from the server copy
       await useProject.getState().saveNow();
-      await start(() => api.exportMp4({ projectId, filename: name, resolution, frameRate: fps, audio: source, transformNotes, effectsKey }));
+      await start(() =>
+        api.exportMp4({
+          projectId,
+          filename: name,
+          resolution,
+          frameRate: fps,
+          audio: source,
+          transformNotes,
+          effectsKey,
+          colorKey,
+          caption,
+          barNumber,
+          // untouched fields keep the defaults: the project title, and "Motifs" or "Effects" by what the key lists
+          ...(captionTitle !== null ? { captionTitle } : {}),
+          ...(effectsKeyTitle !== null ? { effectsKeyTitle } : {}),
+        }),
+      );
     } catch (err) {
       setStartError(err instanceof Error ? err.message : "The render could not start.");
     }
@@ -119,16 +141,38 @@ export function VideoCard({
             ]}
           />
         </SettingRow>
+      </div>
+
+      <fieldset className="mt-5 space-y-3 border-t border-line pt-4" disabled={running}>
+        <legend className="float-left mb-1 w-full text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">Text in the video</legend>
+        <SettingRow label="Color key">
+          <Toggle size="sm" checked={colorKey} onChange={setColorKey} disabled={running} ariaLabel="Show the color key in the video" />
+        </SettingRow>
         <SettingRow label="Transform notes">
           <Toggle size="sm" checked={transformNotes} onChange={setTransformNotes} disabled={running} ariaLabel="Show transform notes in the video" />
         </SettingRow>
         <SettingRow label="Effects key">
           <Toggle size="sm" checked={effectsKey} onChange={setEffectsKey} disabled={running} ariaLabel="Show the effects key in the video" />
         </SettingRow>
+        {effectsKey && (
+          <TextRow label="Heading" value={effectsKeyTitle} placeholder="Motifs or Effects, by what it lists" onChange={setEffectsKeyTitle} ariaLabel="Effects key heading" />
+        )}
+        <SettingRow label="Caption">
+          <Toggle size="sm" checked={caption} onChange={setCaption} disabled={running} ariaLabel="Show the caption in the video" />
+        </SettingRow>
+        {caption && (
+          <>
+            <TextRow label="Title" value={captionTitle ?? projectTitle} placeholder="No title" onChange={setCaptionTitle} ariaLabel="Caption title" />
+            <SettingRow label="Bar number">
+              <Toggle size="sm" checked={barNumber} onChange={setBarNumber} disabled={running} ariaLabel="Show the bar number in the caption" />
+            </SettingRow>
+          </>
+        )}
         <p className="text-xs leading-relaxed text-ink-3">
-          The top-left boxes: notes that say what a transform changes, and the key that names each motif and effect. The effects themselves still play.
+          The color key shows when part labels are off. Effects still play without their key; rename a clip in Customize to change its line in the key. Leave a
+          field empty to drop that text.
         </p>
-      </div>
+      </fieldset>
 
       <div className="mt-5 flex-1">
         <FilenameField id="video-filename" value={filename} onChange={setCustomName} suffix=".mp4" disabled={running} />
@@ -169,6 +213,23 @@ export function VideoCard({
         )}
       </div>
     </section>
+  );
+}
+
+function TextRow({ label, value, placeholder, onChange, ariaLabel }: { label: string; value: string | null; placeholder: string; onChange: (v: string) => void; ariaLabel: string }) {
+  return (
+    <div className="flex items-center justify-between gap-4 pl-3">
+      <span className="text-[13px] text-ink-3">{label}</span>
+      <input
+        type="text"
+        value={value ?? ""}
+        maxLength={120}
+        placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={ariaLabel}
+        className="h-8 w-56 min-w-0 rounded-[var(--radius-sm)] border border-line-strong bg-paper px-2 text-[13px] text-ink outline-none placeholder:text-ink-3 focus:border-brass disabled:opacity-60"
+      />
+    </div>
   );
 }
 

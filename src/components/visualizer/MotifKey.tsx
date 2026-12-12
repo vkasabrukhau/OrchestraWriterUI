@@ -1,5 +1,6 @@
 "use client";
 
+import { motifKeyTitle } from "@/lib/visualizer/labels";
 import type { MotifParticlePreset } from "@/shared/motif-effects";
 import type { MotifKeyItem } from "@/lib/visualizer";
 import { cx } from "@/lib/utils/format";
@@ -84,8 +85,8 @@ export function BandGlyph({ kind, color, size = 14 }: { kind: "unison" | "octave
 export function MotifKey({ items, reducedMotion, className }: { items: MotifKeyItem[]; reducedMotion?: boolean; className?: string }) {
   if (items.length === 0) return null;
   return (
-    <div className={cx("stage-glass pointer-events-none rounded-xl px-3 py-2", className)} aria-label="Motif key" role="group">
-      <p className="mb-1 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-stage-text-3">Motifs</p>
+    <div className={cx("stage-glass pointer-events-none rounded-xl px-3 py-2", className)} aria-label={`${motifKeyTitle(items)} key`} role="group">
+      <p className="mb-1 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-stage-text-3">{motifKeyTitle(items)}</p>
       <ul className="space-y-1">
         {items.map((m) => (
           <li
