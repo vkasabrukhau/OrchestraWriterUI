@@ -1,6 +1,6 @@
 // Profile (app.profiles + auth.users), storage usage, and account deletion.
 import { readPalettes } from "@/shared/palettes";
-import { DEFAULT_PREFERENCES, type Preferences, type ProfileDto, type UsageDto } from "@/shared/api";
+import { DEFAULT_PREFERENCES, cleanToursDone, type Preferences, type ProfileDto, type UsageDto } from "@/shared/api";
 import type { Director } from "@/shared/domain";
 import { cleanRecentEffects } from "@/shared/effect-clips";
 import { query, withTransaction } from "../db/client";
@@ -45,7 +45,7 @@ export function mergePreferences(stored: unknown): Preferences {
   if (Array.isArray(s.recentEffects)) out.recentEffects = cleanRecentEffects(s.recentEffects);
   if (s.palettes !== undefined) out.palettes = readPalettes(s.palettes);
   if (typeof s.activePalette === "string" && s.activePalette) out.activePalette = s.activePalette;
-  if (typeof s.markerGuideDone === "boolean") out.markerGuideDone = s.markerGuideDone;
+  if (Array.isArray(s.toursDone)) out.toursDone = cleanToursDone(s.toursDone);
   return out;
 }
 

@@ -38,7 +38,7 @@ export function Menu({
           sideOffset={sideOffset}
           collisionPadding={8}
           aria-label={ariaLabel}
-          className={cx("pop-in z-50 min-w-48 rounded-lg border border-line bg-paper-2 p-1.5 shadow-lg", className)}
+          className={cx("pop-in z-50 min-w-48 rounded-lg bg-paper-2 p-1.5 shadow-lg ring-1 ring-line", className)}
         >
           {children}
         </DropdownMenu.Content>

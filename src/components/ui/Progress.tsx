@@ -4,7 +4,7 @@ import { Progress as RadixProgress } from "radix-ui";
 import { cx } from "@/lib/utils/format";
 
 const fills = {
-  brass: "brass-gradient",
+  accent: "bg-accent",
   ink: "bg-ink",
   ok: "bg-ok",
   danger: "bg-danger",
@@ -14,7 +14,7 @@ const fills = {
 export function Progress({
   value,
   className,
-  tone = "brass",
+  tone = "accent",
   indeterminate,
   ariaLabel,
 }: {
@@ -33,10 +33,10 @@ export function Progress({
       value={indeterminate ? null : Math.round(clamped * 100)}
       max={100}
       aria-label={ariaLabel}
-      className={cx("h-1.5 w-full overflow-hidden rounded-full bg-paper-4", className)}
+      className={cx("h-1 w-full overflow-hidden rounded-full bg-paper-4", className)}
     >
       <RadixProgress.Indicator
-        className={cx("h-full rounded-full transition-[width] duration-300 ease-out", fills[tone], indeterminate && "shimmer")}
+        className={cx("h-full rounded-full transition-[width] duration-500 ease-out", fills[tone], indeterminate && "shimmer")}
         style={{ width: `${clamped * 100}%` }}
       />
     </RadixProgress.Root>

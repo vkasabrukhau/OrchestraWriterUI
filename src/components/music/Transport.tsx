@@ -176,8 +176,8 @@ export function Transport({
           aria-label={playing ? "Pause" : "Play"}
           aria-busy={loading || undefined}
           className={cx(
-            "grid h-11 w-11 shrink-0 place-items-center rounded-full shadow-md transition-transform active:scale-95 disabled:opacity-40 disabled:active:scale-100",
-            onStage ? "bg-stage-text text-stage" : "bg-ink text-paper",
+            "press focus-round grid h-11 w-11 shrink-0 place-items-center rounded-full shadow-md disabled:cursor-not-allowed disabled:opacity-40",
+            onStage ? "bg-stage-text text-stage" : "bg-ink text-paper hover:bg-accent-2",
           )}
         >
           {playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" className="translate-x-[1px]" />}
@@ -192,14 +192,14 @@ export function Transport({
       )}
       <span className={cx("tnum text-[13px] w-11 shrink-0", text)}>{formatTime(time)}</span>
       {offerCue && cue && (
-        <span className={cx("flex shrink-0 items-center rounded-full text-[12px]", onStage ? "bg-white/10 text-stage-text" : "bg-paper-3 text-ink-2")}>
+        <span className={cx("flex shrink-0 items-center rounded-full text-[12px]", onStage ? "bg-ink/[0.06] text-stage-text" : "bg-paper-3 text-ink-2")}>
           <Tooltip label="Play from the start point (Enter)">
-            <button type="button" onClick={playFromCue} className="flex items-center gap-1.5 rounded-full py-1 pl-2.5 pr-1.5 hover:text-ink" aria-label={`Play from ${cue.label}`}>
+            <button type="button" onClick={playFromCue} className="press focus-round flex items-center gap-1.5 rounded-full py-1 pl-2.5 pr-1.5 hover:text-ink" aria-label={`Play from ${cue.label}`}>
               <Play size={11} fill="currentColor" aria-hidden />
               <span className="tnum">From {cue.label}</span>
             </button>
           </Tooltip>
-          <button type="button" onClick={() => setCue(null)} className="mr-1 rounded-full p-0.5 opacity-60 hover:opacity-100" aria-label="Clear the start point">
+          <button type="button" onClick={() => setCue(null)} className="press focus-round mr-1 rounded-full p-0.5 opacity-60 hover:opacity-100" aria-label="Clear the start point">
             <X size={11} />
           </button>
         </span>
@@ -214,7 +214,7 @@ export function Transport({
               <button
                 type="button"
                 onClick={() => setRate(rate === 1 ? 0.75 : rate === 0.75 ? 0.5 : 1)}
-                className={cx("tnum h-8 rounded-full px-2.5 text-[12px] font-medium", onStage ? "text-stage-text-2 hover:bg-white/10" : "text-ink-3 hover:bg-paper-3")}
+                className={cx("press focus-round tnum h-8 rounded-full px-2.5 text-[12px] font-medium", onStage ? "text-stage-text-2 hover:bg-ink/[0.06] hover:text-stage-text" : "text-ink-3 hover:bg-paper-3 hover:text-ink")}
                 aria-label={`Playback speed ${rate}×`}
               >
                 {rate}×
@@ -233,7 +233,8 @@ export function Transport({
               aria-label={range ? "Stop repeating the passage" : "Loop"}
               aria-pressed={loop || !!range}
               onClick={() => (range ? setRange(null) : toggleLoop())}
-              className={loop || range ? "text-brass" : ""}
+              // on: a soft well under the icon (the accent is ink, so a color change alone would not show); the glass button takes a ring
+              className={loop || range ? (onStage ? "ring-1 ring-ink/40" : "bg-accent-soft text-ink") : ""}
             >
               <Repeat size={15} />
             </Button>
@@ -298,7 +299,7 @@ export function EditorTransport({
   const { toggle, seek, skip, setRate, toggleMute, toggleLoop } = usePlayback.getState();
   const loading = hasEngine && !ready && !error;
   const unavailable = hasEngine && !ready && !!error;
-  const icon = "grid h-7 w-7 shrink-0 place-items-center rounded-[var(--radius-sm)] text-ink-2 hover:bg-paper-3 hover:text-ink";
+  const icon = "press grid h-7 w-7 shrink-0 place-items-center rounded-[var(--radius-sm)] text-ink-2 hover:bg-paper-3 hover:text-ink";
 
   return (
     // narrow windows: the scrubber gets its own row under the buttons
@@ -318,7 +319,7 @@ export function EditorTransport({
           disabled={unavailable}
           aria-label={playing ? "Pause" : "Play"}
           aria-busy={loading || undefined}
-          className="mx-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink text-paper shadow-sm transition-transform hover:bg-ink-2 active:scale-95 disabled:opacity-40"
+          className="press focus-round mx-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink text-paper shadow-sm hover:bg-accent-2 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {playing ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" className="translate-x-[1px]" />}
         </button>
@@ -329,7 +330,7 @@ export function EditorTransport({
         </button>
       </Tooltip>
       <Tooltip label="Loop">
-        <button type="button" className={cx(icon, loop && "bg-brass-soft text-brass-3")} aria-label="Loop" aria-pressed={loop} onClick={toggleLoop}>
+        <button type="button" className={cx(icon, loop && "bg-accent-soft text-ink")} aria-label="Loop" aria-pressed={loop} onClick={toggleLoop}>
           <Repeat size={14} />
         </button>
       </Tooltip>
@@ -342,7 +343,7 @@ export function EditorTransport({
         <button
           type="button"
           onClick={() => setRate(rate === 1 ? 0.75 : rate === 0.75 ? 0.5 : 1)}
-          className="tnum h-7 shrink-0 rounded-[var(--radius-sm)] px-2 text-[11.5px] font-medium text-ink-2 hover:bg-paper-3"
+          className="press tnum h-7 shrink-0 rounded-[var(--radius-sm)] px-2 text-[11.5px] font-medium text-ink-2 hover:bg-paper-3 hover:text-ink"
         >
           {rate}×
         </button>

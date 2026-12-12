@@ -8,7 +8,7 @@ import { barNumber } from "./bars";
 
 /**
  * The whole piece in one strip, proportional to score time (playback order):
- * rehearsal marks, tempo changes, the bars on screen (outlined), the passage
+ * rehearsal marks, tempo changes, the bars on screen (a raised thumb on the track), the passage
  * being repeated, Sync markers, the start point and the playhead (moved by
  * EngravedScore). Clicking shows that place without moving playback;
  * Shift-click makes it the start point; a double click plays from there. Built from the info map only, so it scales to
@@ -71,7 +71,7 @@ export function ScoreRuler({
   return (
     <div className="px-1 pb-2">
       <div
-        className="relative h-7 cursor-pointer select-none rounded-md border border-line bg-paper-2"
+        className="relative h-7 cursor-pointer select-none rounded-md bg-paper-3"
         role="slider"
         aria-label="Score overview: click to show a place, Shift-click to start there, double-click to play"
         aria-valuemin={1}
@@ -99,7 +99,7 @@ export function ScoreRuler({
       >
         {range && <div className="absolute inset-y-0 bg-[var(--score-range)]" style={{ left: pct(range.start), width: `calc(${pct(range.end)} - ${pct(range.start)})` }} aria-hidden />}
         {boxes.map((b, i) => (
-          <div key={i} className="absolute inset-y-0.5 rounded-[3px] border border-ink-3/70 bg-ink/[0.04]" style={{ left: pct(b.start), width: `max(3px, calc(${pct(b.end)} - ${pct(b.start)}))` }} aria-hidden />
+          <div key={i} className="absolute inset-y-0.5 rounded-[4px] bg-paper-2 shadow-sm" style={{ left: pct(b.start), width: `max(3px, calc(${pct(b.end)} - ${pct(b.start)}))` }} aria-hidden />
         ))}
         {marks.map((l, i) => {
           const m = ms[l.measure - 1];
@@ -110,13 +110,13 @@ export function ScoreRuler({
               <span className="ml-0.5 rounded-[2px] border border-ink-3/60 bg-paper px-[3px] text-[9.5px] font-semibold leading-[13px] text-ink-2">{l.text}</span>
             </span>
           ) : (
-            <span key={i} className="absolute bottom-0 h-2 w-px bg-brass-3/70" style={{ left: pct(m.startTime) }} title={l.text} aria-hidden />
+            <span key={i} className="absolute bottom-0 h-2 w-px bg-accent-3/70" style={{ left: pct(m.startTime) }} title={l.text} aria-hidden />
           );
         })}
         {markers?.map((mk, i) => {
           const m = ms[mk.measure - 1];
           if (!m) return null;
-          return <span key={`mk${i}`} className="absolute -top-px h-2.5 w-[2px] rounded-b-sm bg-brass" style={{ left: pct(m.startTime + mk.position * m.duration) }} aria-hidden />;
+          return <span key={`mk${i}`} className="absolute -top-px h-2.5 w-[2px] rounded-b-sm bg-accent" style={{ left: pct(m.startTime + mk.position * m.duration) }} aria-hidden />;
         })}
         {cue && ms[cue.measure - 1] && (
           <span

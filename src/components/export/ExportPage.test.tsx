@@ -116,6 +116,25 @@ describe("ExportPage", () => {
     expect(await screen.findByText("orchestra-demo.ovproj")).toBeInTheDocument();
   });
 
+  it("has one primary action, keeps each output's explanation behind its info button, and gives an empty history no sheet", async () => {
+    api.listExports.mockResolvedValue([]);
+    render(<ExportPage projectId="p1" />);
+
+    expect(await screen.findByText("Nothing exported yet. Saved project files and videos appear here.")).toBeInTheDocument();
+    const history = screen.getByRole("region", { name: "Export history" });
+    expect(within(history).queryByRole("list")).not.toBeInTheDocument();
+
+    expect(screen.getByRole("button", { name: "About the video" })).toHaveAccessibleDescription("The visualization with audio, rendered with the same stage as Preview. Its caption, keys and notes are set in Customize, under Text on screen.");
+    expect(screen.getByRole("button", { name: "About the project file" })).toHaveAccessibleDescription(/every display setting in one \.ovproj file\. Open it later from Import\./);
+    // the option groups and the filename fields lost their visible labels, not their names
+    for (const name of ["Resolution", "Frame rate", "Audio"]) expect(screen.getByRole("radiogroup", { name })).toBeInTheDocument();
+    expect(screen.getAllByLabelText("Filename")).toHaveLength(2);
+
+    // the video is the product; the project file is a save
+    expect(screen.getByRole("button", { name: "Render MP4" })).toHaveClass("bg-accent");
+    expect(screen.getByRole("button", { name: "Save project file" })).not.toHaveClass("bg-accent");
+  });
+
   it("renders an MP4 and shows the result with codec, warnings and a download link", async () => {
     const job = createJob<ExportResult>("export-mp4");
     api.exportMp4.mockResolvedValue(job);

@@ -11,7 +11,7 @@ import type { Transform } from "@/shared/display";
  */
 
 /** "loading" until the page has read `display.layout` once for this visit */
-export type CustomizePhase = "loading" | "style" | "arrangement" | "editor";
+export type CustomizePhase = "loading" | "arrangement" | "editor";
 
 /** what the Editor panel is editing */
 export type EditorContext =
@@ -22,8 +22,15 @@ export type EditorContext =
   | { kind: "layer"; id: string }
   | { kind: "effect"; id: string };
 
-/** the Editor panel's sections (ADR 0029, 0030); "effects" and "motifs" since ADR 0039 */
-export type EditorSectionId = "parts" | "colors" | "palettes" | "stage" | "movement" | "effects" | "motifs" | "t-color" | "t-movement" | "t-size";
+/**
+ * The Editor panel's sections, top-down (ADR 0053): Parts & positions, Colors
+ * (with Palettes inside), Look, Effects (with Motifs inside), Text on screen;
+ * and the transform view's sections.
+ */
+export type EditorSectionId = "parts" | "colors" | "palettes" | "look" | "effects" | "motifs" | "text" | "t-color" | "t-movement" | "t-size" | "t-label";
+
+/** a subsection opens with the section it sits in */
+const PARENT: Partial<Record<EditorSectionId, EditorSectionId>> = { palettes: "colors", motifs: "effects" };
 
 /** the stage is waiting for a click to set a pull's point */
 export type PickTarget = { kind: "movement" } | { kind: "transform"; id: string };
@@ -34,7 +41,7 @@ interface CustomizeUiState {
   /** the info map the phase was read for: a replaced score reads it again (setup reruns) */
   latchedFor: object | null;
   /** where Arrangement returns to on Back */
-  arrangementFrom: "style" | "editor";
+  arrangementFrom: "setup" | "editor";
   context: EditorContext;
   openSections: EditorSectionId[];
   picking: PickTarget | null;
@@ -46,7 +53,7 @@ interface CustomizeUiState {
   clipboard: Transform | null;
   setClipboard: (t: Transform | null) => void;
   bind: (projectId: string) => void;
-  setPhase: (phase: CustomizePhase, from?: "style" | "editor") => void;
+  setPhase: (phase: CustomizePhase, from?: "setup" | "editor") => void;
   /** read the phase for this score once (see `initialPhase`) */
   latch: (phase: CustomizePhase, infoMap: object | null) => void;
   setContext: (context: EditorContext) => void;
@@ -58,14 +65,14 @@ interface CustomizeUiState {
   openSection: (id: EditorSectionId) => void;
 }
 
-const ALL_SECTIONS: EditorSectionId[] = ["parts", "colors", "palettes", "stage", "movement", "effects", "motifs", "t-color", "t-movement", "t-size"];
+const ALL_SECTIONS: EditorSectionId[] = ["parts", "colors", "palettes", "look", "effects", "motifs", "text", "t-color", "t-movement", "t-size", "t-label"];
 
 const initial = {
   phase: "loading" as CustomizePhase,
   latchedFor: null as object | null,
-  arrangementFrom: "style" as const,
+  arrangementFrom: "setup" as const,
   context: { kind: "global" } as EditorContext,
-  openSections: ["parts", "colors", "stage", "t-color", "t-movement", "t-size"] as EditorSectionId[],
+  openSections: ["parts", "colors", "look", "t-color", "t-movement", "t-size", "t-label"] as EditorSectionId[],
   picking: null as PickTarget | null,
   checked: null as string[] | null,
   range: null as { start: number; end: number; layer?: string } | null,
@@ -81,7 +88,7 @@ export const useCustomizeUi = create<CustomizeUiState>((set, get) => ({
     set({ projectId, ...initial, openSections: get().openSections });
   },
   setPhase: (phase, from) => set(from ? { phase, arrangementFrom: from } : { phase }),
-  latch: (phase, latchedFor) => set({ phase, latchedFor, arrangementFrom: "style", context: { kind: "global" }, picking: null, checked: null, range: null }),
+  latch: (phase, latchedFor) => set({ phase, latchedFor, arrangementFrom: "setup", context: { kind: "global" }, picking: null, checked: null, range: null }),
   setContext: (context) => set({ context, picking: null }),
   setPicking: (picking) => set({ picking }),
   setChecked: (checked) => set({ checked }),
@@ -97,7 +104,7 @@ export const useCustomizeUi = create<CustomizeUiState>((set, get) => ({
     set((s) => ({
       context: { kind: "global" },
       picking: null,
-      openSections: s.openSections.includes(id) ? s.openSections : ALL_SECTIONS.filter((x) => x === id || s.openSections.includes(x)),
+      openSections: ALL_SECTIONS.filter((x) => x === id || x === PARENT[id] || s.openSections.includes(x)),
     })),
 }));
 
@@ -114,8 +121,8 @@ export function stackRows<T extends { id: string; start: number; end: number }>(
   return out;
 }
 
-/** The phase to open with, read once per visit from the saved layout and the URL hash. */
-export function initialPhase(layout: { confirmed: boolean } | undefined, hash: string): CustomizePhase {
+/** The phase to open with, read once per visit from the saved layout. */
+export function initialPhase(layout: { confirmed: boolean } | undefined): CustomizePhase {
   if (!layout || layout.confirmed) return "editor";
-  return hash === "#arrangement" ? "arrangement" : "style";
+  return "arrangement";
 }

@@ -23,8 +23,14 @@ export function ColorSwatch({
   const s = size === "sm" ? "h-4 w-4" : size === "lg" ? "h-9 w-9" : "h-6 w-6";
   return (
     <span
-      // the input is invisible, so the swatch shows its keyboard focus
-      className={cx("relative inline-flex shrink-0 ring-1 ring-black/10 shadow-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brass", disabled && "opacity-45", shape === "round" ? "rounded-full" : "rounded-[3px]", s, className)}
+      // the input is invisible, so the swatch shows its keyboard focus; the hairline keeps a pale color's edge on paper
+      className={cx(
+        "press relative inline-flex shrink-0 ring-1 ring-line-strong focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent",
+        disabled ? "opacity-45" : "hover:ring-ink-3",
+        shape === "round" ? "rounded-full" : "rounded-[var(--radius-xs)]",
+        s,
+        className,
+      )}
       style={{ background: value }}
     >
       <input

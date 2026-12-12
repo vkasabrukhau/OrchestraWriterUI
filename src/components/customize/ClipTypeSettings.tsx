@@ -65,7 +65,7 @@ export function RhythmLineSettings({ clip, edit }: { clip: RhythmLineClip; edit:
   return (
     <PropSection title="Rhythm line" labelledBy="clip-rhythm-title">
       <p className="text-[10.5px] leading-relaxed text-ink-3">
-        Every visible part lights the line under its seat, in its section&rsquo;s color, when it starts a note. The line takes the conductor point&rsquo;s place while the clip shows.
+        Every visible part lights the line under its seat, in its section&rsquo;s color, when it starts a note..
       </p>
       <div>
         <PropLabel id={`clip-accent-${clip.id}`}>Accent</PropLabel>
@@ -123,7 +123,7 @@ export function PitchTrailSettings({ clip, edit }: { clip: PitchTrailClip; edit:
           </PropLabel>
           <div className="mb-1.5 grid grid-cols-4 gap-1.5" role="group" aria-labelledby={`clip-angle-${clip.id}`}>
             {DIRECTIONS.map(({ angle, label, Icon }) => (
-              <EditorButton key={angle} onClick={() => edit((c) => ({ ...c, angle }))} aria-pressed={Math.round(clip.angle) === angle} className={Math.round(clip.angle) === angle ? "bg-paper-3 ring-1 ring-brass" : undefined} title={`Drift ${label.toLowerCase()}`}>
+              <EditorButton key={angle} onClick={() => edit((c) => ({ ...c, angle }))} aria-pressed={Math.round(clip.angle) === angle} className={Math.round(clip.angle) === angle ? "bg-paper-3 ring-1 ring-accent" : undefined} title={`Drift ${label.toLowerCase()}`}>
                 <Icon size={12} aria-hidden />
                 <span className="sr-only">{`Drift ${label.toLowerCase()}`}</span>
               </EditorButton>

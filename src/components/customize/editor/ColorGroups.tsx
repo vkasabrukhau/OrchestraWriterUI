@@ -11,15 +11,17 @@ import { useProject } from "@/lib/store/project";
 import { useEditor } from "@/lib/store/editor";
 import { useCustomizeUi } from "@/lib/store/customize-ui";
 import { cx } from "@/lib/utils/format";
-import { FieldBox, bareInput } from "@/components/editor/parts";
-import { Group, LinkButton, PartChecklist, RuleRows, RuleStrip } from "./rules";
+import { nextFreeName, sameName } from "@/lib/utils/names";
+import { EditorButton, FieldBox, bareInput } from "@/components/editor/parts";
+import { Blocks, Caption, Hint, Row, TextButton, rowPress } from "./fields";
+import { RuleRows, RuleStrip } from "./rules";
 
-/** What a rule does, in a few words (the group rows and the legend use it). */
+/** What a rule does, in a few words (the group rows use it). Depth of color is the written dynamic's channel (ADR 0048). */
 export function ruleSummary(rule: ColorRule): string {
   const bits: string[] = [];
   if (rule.hue.by !== "none" && (rule.hue.spread > 0 || (rule.hue.low && rule.hue.low !== rule.hue.high))) bits.push(`hue by ${rule.hue.by}`);
   if (rule.saturation.by !== "none") bits.push(`saturation by ${rule.saturation.by}`);
-  if (!brightnessIsDefault(rule.brightness)) bits.push(rule.brightness.by === "none" ? "fixed brightness" : `brightness by ${rule.brightness.by}`);
+  if (!brightnessIsDefault(rule.brightness)) bits.push(rule.brightness.by === "none" ? "fixed depth" : `depth by ${rule.brightness.by}`);
   return bits.join(" · ");
 }
 
@@ -38,52 +40,42 @@ export function ColorGroups({ infoMap, display }: { infoMap: InfoMap; display: D
     useCustomizeUi.getState().setContext({ kind: "group", id });
   };
   const create = () => {
-    const id = useProject.getState().createGroup(`Group ${groups.filter((g) => !g.section).length + 1}`, []);
+    const id = useProject.getState().createGroup(nextFreeName("Group", groups.map((g) => g.name)), []);
     if (id) open(id);
   };
 
   return (
-    <div className="space-y-2.5">
-      <p className="text-[12px] leading-snug text-ink-2">Each color group shares a color rule. Brightness shows the written dynamic, from pp to fff, unless a group says otherwise.</p>
-      <ul aria-label="Color groups" className="-mx-1.5 space-y-0.5">
+    <div className="space-y-1.5">
+      <ul aria-label="Color groups" className="-mx-1.5">
         {groups.map((g) => {
           const n = counts.get(g.id) ?? 0;
           const summary = ruleSummary(g.rule);
           return (
             <li key={g.id}>
-              <button
-                type="button"
-                onClick={() => open(g.id)}
-                className={cx("focus-round flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-1.5 py-1 text-left hover:bg-paper-2", n === 0 && "opacity-60")}
-              >
-                <span className="w-10 shrink-0">
-                  <RuleStrip rule={g.rule} base={g.rule.hue.base} compact />
+              <button type="button" onClick={() => open(g.id)} className="group/row flex h-8 w-full rounded-[var(--radius-sm)] px-1.5 text-left transition-colors duration-100 hover:bg-paper-3">
+                <span className={cx("flex h-full min-w-0 flex-1 items-center gap-2.5", rowPress, n === 0 && "opacity-60")}>
+                  <span className="w-8 shrink-0">
+                    <RuleStrip rule={g.rule} base={g.rule.hue.base} compact />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[12px] text-ink">{g.name}</span>
+                  {summary && <span className="max-w-[45%] shrink-0 truncate text-[11px] text-ink-3">{summary}</span>}
+                  <span className="tnum min-w-4 shrink-0 text-right text-[11px] text-ink-3">{n === 0 ? "empty" : n}</span>
                 </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[12px] text-ink">{g.name}</span>
-                  {summary && <span className="block truncate text-[11.5px] text-ink-2">{summary}</span>}
-                </span>
-                <span className="tnum shrink-0 text-[11.5px] text-ink-2">{n === 0 ? "empty" : n}</span>
               </button>
             </li>
           );
         })}
       </ul>
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={create}
-          disabled={groups.length >= MAX_GROUPS}
-          className="flex h-7 items-center gap-1 rounded-[var(--radius-sm)] border border-line-strong px-2 text-[12px] text-ink hover:bg-paper-3 disabled:opacity-50"
-        >
+      <div className="flex items-center gap-1.5">
+        <EditorButton onClick={create} disabled={groups.length >= MAX_GROUPS}>
           <Plus size={12} aria-hidden />
           New group
-        </button>
-        <LinkButton onClick={() => useProject.getState().resetColors()} disabled={!custom}>
+        </EditorButton>
+        <Hint text="The parts of a color group share one color rule. Depth of color shows the written dynamic, pp to fff, unless a group’s rule says otherwise. To group parts: in Parts, choose Select, tick them, then Make a color group." />
+        <TextButton onClick={() => useProject.getState().resetColors()} disabled={!custom} className="-mr-1.5 ml-auto">
           Reset all colors
-        </LinkButton>
+        </TextButton>
       </div>
-      <p className="text-[11.5px] leading-snug text-ink-2">Tip: in Parts, choose Select, tick parts, then Make a color group.</p>
     </div>
   );
 }
@@ -92,104 +84,90 @@ export function ColorGroups({ infoMap, display }: { infoMap: InfoMap; display: D
 export function GroupContext({ infoMap, display, group }: { infoMap: InfoMap; display: DisplaySettings; group: ColorGroup }) {
   const { groups, groupOf } = groupsOf(infoMap, display);
   const members = infoMap.instruments.filter((i) => groupOf[i.id] === group.id);
-  const [adding, setAdding] = useState(false);
-  const [showAll, setShowAll] = useState(false);
   const p = useProject.getState();
   const others = groups.filter((g) => g.id !== group.id).map((g) => g.rule.hue.base);
-  const shown = showAll ? members : members.slice(0, 8);
 
   return (
-    <section aria-label="Color group" className="space-y-4 px-3 py-2.5">
-      <GroupName key={group.id} group={group} onCommit={(name) => p.renameGroup(group.id, name)} />
-
-      <Group title={`Parts (${members.length})`}>
-        {members.length === 0 ? (
-          <p className="text-[12px] text-ink-2">No parts yet. Add some, or tick them in Parts → Select.</p>
-        ) : (
-          <div className="flex flex-wrap gap-1">
-            {shown.map((m) => (
-              <span key={m.id} className="flex h-6 items-center gap-1 rounded-full border border-line-strong pl-2 pr-1 text-[11.5px] text-ink">
-                {m.name}
-                {!group.section || (display.sections[m.id] ?? m.section) !== group.section ? (
-                  <button
-                    type="button"
-                    // back to its section's group (recreated if it was deleted)
-                    onClick={() => p.ungroupParts([m.id])}
-                    aria-label={`Remove ${m.name} from ${group.name}`}
-                    className="grid h-4 w-4 place-items-center rounded-full text-ink-3 hover:bg-paper-3 hover:text-ink"
-                  >
-                    ×
-                  </button>
-                ) : null}
-              </span>
-            ))}
-            {members.length > 8 && (
-              <button type="button" onClick={() => setShowAll((v) => !v)} className="h-6 rounded-full px-2 text-[11.5px] text-brass-3 hover:underline">
-                {showAll ? "Fewer" : `+${members.length - 8}`}
-              </button>
-            )}
+    <section aria-label="Color group" className="px-3 py-2.5">
+      <Blocks>
+        <div>
+          <GroupName key={group.id} group={group} others={groups.filter((g) => g.id !== group.id).map((g) => g.name)} onCommit={(name) => p.renameGroup(group.id, name)} />
+          <Caption>{`Parts · ${members.length}`}</Caption>
+          <p className="pb-1 text-[12px] leading-snug text-ink-2">
+            {members.length === 0 ? "No parts yet." : members.slice(0, 6).map((m) => m.name).join(", ") + (members.length > 6 ? ` and ${members.length - 6} more` : "")}
+          </p>
+          {/* membership is edited in one place: the Parts list (ADR 0053) */}
+          <div className="flex min-h-7 items-center">
+            <TextButton onClick={() => useCustomizeUi.getState().openSection("parts")} className="-ml-1.5">
+              Change which parts, in Parts &amp; positions
+            </TextButton>
           </div>
-        )}
-        <LinkButton onClick={() => setAdding((v) => !v)}>{adding ? "Done adding" : "Add parts…"}</LinkButton>
-        {adding && (
-          <PartChecklist
-            infoMap={infoMap}
-            display={display}
-            selected={members.map((m) => m.id)}
-            onChange={(ids) => {
-              const added = ids.filter((id) => groupOf[id] !== group.id);
-              if (added.length) p.moveToGroup(added, group.id);
-              // unticked parts go back to their section's group, in one step
-              const removed = members.filter((m) => !ids.includes(m.id)).map((m) => m.id);
-              if (removed.length) p.ungroupParts(removed);
+        </div>
+
+        <div role="region" aria-label="Color rule">
+          <RuleRows idPrefix={`g-${group.id}`} rule={group.rule} fallback={group.rule} onChange={(r, merge) => p.setGroupRule(group.id, { ...group.rule, ...r } as ColorRule, merge ? { merge } : undefined)} otherBases={others} />
+        </div>
+
+        <div>
+          <TextButton
+            className="-ml-1.5"
+            onClick={() => {
+              p.deleteGroup(group.id);
+              useCustomizeUi.getState().setContext({ kind: "global" });
             }}
-          />
-        )}
-      </Group>
-
-      <Group title="Color rule" region="Color rule">
-        <RuleRows idPrefix={`g-${group.id}`} rule={group.rule} fallback={group.rule} onChange={(r, merge) => p.setGroupRule(group.id, { ...group.rule, ...r } as ColorRule, merge ? { merge } : undefined)} otherBases={others} />
-      </Group>
-
-      <div className="border-t border-line pt-2.5">
-        <LinkButton
-          onClick={() => {
-            p.deleteGroup(group.id);
-            useCustomizeUi.getState().setContext({ kind: "global" });
-          }}
-        >
-          {group.section ? `Delete group (its parts go back to ${group.section})` : "Delete group (its parts go back to their sections)"}
-        </LinkButton>
-      </div>
+          >
+            {group.section ? `Delete group (its parts go back to ${group.section})` : "Delete group (its parts go back to their sections)"}
+          </TextButton>
+        </div>
+      </Blocks>
     </section>
   );
 }
 
-function GroupName({ group, onCommit }: { group: ColorGroup; onCommit: (name: string) => void }) {
+function GroupName({ group, others, onCommit }: { group: ColorGroup; others: string[]; onCommit: (name: string) => boolean }) {
   const [draft, setDraft] = useState<string | null>(null);
+  /** the name another group already has: kept out, and said why */
+  const [taken, setTaken] = useState<string | null>(null);
   const commit = () => {
-    if (draft !== null && draft.trim() && draft.trim() !== group.name) onCommit(draft);
+    const next = draft?.trim() ?? "";
+    if (draft !== null && next && next !== group.name) {
+      const clash = others.find((n) => sameName(n, next));
+      if (clash || !onCommit(next)) setTaken(clash ?? next);
+      else setTaken(null);
+    }
     setDraft(null);
   };
+  const id = `group-name-${group.id}`;
   return (
-    <label className="block space-y-1">
-      <span className="text-[11.5px] font-medium text-ink-2">Name</span>
-      <FieldBox>
-        <input
-          value={draft ?? group.name}
-          onChange={(e) => setDraft(e.target.value.slice(0, 80))}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commit();
-            if (e.key === "Escape") {
-              e.stopPropagation();
-              setDraft(null);
-            }
-          }}
-          aria-label="Group name"
-          className={bareInput}
-        />
-      </FieldBox>
-    </label>
+    <>
+      <Row label="Name" htmlFor={id}>
+        <FieldBox className="min-w-0 flex-1">
+          <input
+            id={id}
+            value={draft ?? group.name}
+            onChange={(e) => {
+              setDraft(e.target.value.slice(0, 80));
+              setTaken(null);
+            }}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commit();
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                setDraft(null);
+              }
+            }}
+            aria-label="Group name"
+            aria-describedby={taken ? `group-name-taken-${group.id}` : undefined}
+            className={bareInput}
+          />
+        </FieldBox>
+      </Row>
+      {taken && (
+        <p id={`group-name-taken-${group.id}`} role="status" className="pb-1 text-[11.5px] text-danger">
+          Another group is called {taken}
+        </p>
+      )}
+    </>
   );
 }

@@ -22,7 +22,6 @@ import {
   drawMotifKey,
   motifKeyBounds,
   drawCaption,
-  drawGuides,
   drawLabels,
   drawLegend,
   drawLegendNotes,
@@ -30,10 +29,12 @@ import {
   measureAtScoreTime,
   placeLabels,
   resolveLabelStyle,
+  hexToUnitRgb,
   resolveStagePalette,
   retargetLeaders,
   visibleSections,
 } from "@/lib/visualizer";
+import { drawTransformLabels, transformLabelsAt } from "@/lib/visualizer/transform-labels";
 import { composeFrame, displayLayer, GlowTrack, legendNotes, prepareEvents, WebGLGlowRenderer, type AudioDrive } from "@/lib/visualizer/glow";
 import {
   AUDIO_BITRATE,
@@ -86,8 +87,18 @@ export interface RenderMp4Options {
   keyframeIntervalSec?: number;
   /** draw the "Title · bar N of M" caption (default true) */
   caption?: boolean;
-  /** draw the pp → fff legend (and a section color key when labels are off) top-left (default true) */
+  /** the caption's title; default `title`; empty leaves it out */
+  captionTitle?: string;
+  /** "bar N of M" in the caption (default true) */
+  barNumber?: boolean;
+  /** the effects key's heading; default "Motifs" or "Effects"; empty leaves it out */
+  keyTitle?: string;
+  /** draw a section color key top-left when labels are off (default true) */
   legend?: boolean;
+  /** draw the notes that explain what a transform or color rule changes, top-left (default true) */
+  notes?: boolean;
+  /** draw the key for motifs and effects (pitch trails, doubling bands), top-left (default true); the effects themselves still draw */
+  effectsKey?: boolean;
   /** kept motifs draw rings, particles and a key (ADR 0035), unless display.showMotifs is off */
   motifs?: MotifMap | null;
 }
@@ -146,7 +157,7 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
   const lw = EXPORT_LOGICAL.width;
   const lh = EXPORT_LOGICAL.height;
 
-  // the guides use the same --stage* tokens (Direction A or B) as Preview
+  // the video's paper is the same --stage token as Preview's
   const palette = resolveStagePalette();
 
   const bitrate = options.videoBitrate ?? defaultVideoBitrate(resolution, frameRate);
@@ -188,7 +199,8 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
   // Created after the encoder probes, so nothing can throw between here and
   // the finally that releases the context.
   const glCanvas = document.createElement("canvas");
-  const renderer = new WebGLGlowRenderer({ preserveDrawingBuffer: true, releaseContext: true });
+  // the video's stage is the same paper as the page's (ADR 0048)
+  const renderer = new WebGLGlowRenderer({ preserveDrawingBuffer: true, releaseContext: true, paper: hexToUnitRgb(palette.paper) ?? undefined });
   const canvas = document.createElement("canvas");
   let lost: string | null = null;
   try {
@@ -215,9 +227,14 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
     const total = exportFrameCount(options.durationSec, frameRate);
     const mode = display.showLabels ? display.labelMode : null;
     const totalMeasures = infoMap.measures.length;
-    const showCaption = options.caption ?? true;
+    // the text besides the part labels follows display.stageText, as the stage does (ADR 0051); options override it
+    const text = display.stageText ?? {};
+    const captionTitle = options.captionTitle ?? text.captionTitle ?? options.title;
+    const showBar = (options.barNumber ?? text.barNumber) !== false;
+    const showCaption = (options.caption ?? text.caption) !== false && (captionTitle.trim() !== "" || showBar);
+    const keyTitle = options.keyTitle ?? text.effectsKeyTitle;
     const legendOptions =
-      options.legend === false
+      (options.legend ?? text.colorKey) === false
         ? null
         : {
             width: lw,
@@ -232,14 +249,15 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
     const legend = legendOptions ? legendBounds(ctx, legendOptions) : null;
     // rule and transform lines go under the legend; labels keep clear of the most there can be, so they don't jump
     const notesY = legend && legend.height > 0 ? legend.y + legend.height + 8 : 16;
-    const allNotes = drawLegendNotes(ctx, 16, notesY, legendNotes(infoMap, display, 0, true), style, false);
+    const showNotes = (options.notes ?? text.notes) !== false;
+    const allNotes = drawLegendNotes(ctx, 16, notesY, showNotes ? legendNotes(infoMap, display, 0, true) : [], style, false);
     const avoidRight = Math.max(legend ? legend.x + legend.width : 0, allNotes.width > 0 ? allNotes.x + allNotes.width : 0);
     const avoidBottom = Math.max(legend ? legend.y + legend.height : 0, allNotes.height > 0 ? allNotes.y + allNotes.height : 0);
     // the motif key sits under the legend and its notes; sized with every statement counted, so it never grows mid-video
     const motifKeyAt0 = { x: 16, y: Math.max(16, avoidBottom > 0 ? avoidBottom + 8 : 16) };
     const motifKeyBox =
-      showMotifs && options.legend !== false
-        ? motifKeyBounds(ctx, { ...motifKeyAt0, items: [...(motifFx ? motifKeyAt(motifFx.index, Infinity) : []), ...trailKeyItems(effectLayers, null, trailColor), ...bandKeyItems(effectLayers.bands, null)], style })
+      showMotifs && (options.effectsKey ?? text.effectsKey) !== false
+        ? motifKeyBounds(ctx, { ...motifKeyAt0, title: keyTitle, items: [...(motifFx ? motifKeyAt(motifFx.index, Infinity) : []), ...trailKeyItems(effectLayers, null, trailColor), ...bandKeyItems(effectLayers.bands, null)], style })
         : null;
     const keyRight = motifKeyBox && motifKeyBox.width > 0 ? motifKeyBox.x + motifKeyBox.width : 0;
     const keyBottom = motifKeyBox && motifKeyBox.height > 0 ? motifKeyBox.y + motifKeyBox.height : 0;
@@ -266,16 +284,16 @@ export async function renderMp4(options: RenderMp4Options): Promise<RenderMp4Res
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (sprites) drawEffects(ctx, sprites, { w: lw, h: lh });
-      // the rhythm line takes the conductor point's place while it shows
-      const conductorFade = sprites?.conductorFade ?? 0;
-      drawGuides(ctx, { width: lw, height: lh, palette, seating: true, conductor: true, conductorOpacity: 1 - conductorFade });
+      // no seating grid or conductor mark in video: the grid is an editing aid only (ADR 0049)
       const rendered = new Map(composed.rendered.map((r) => [r.id, r]));
       const layout = mode ? retargetLeaders(placeLabels(computeLabels(infoMap, display, composed.activity, mode, false, composed.remapped, composed.colors), lw, lh, placeOptions), rendered, lw, lh) : [];
-      drawLabels(ctx, layout, { width: lw, height: lh, showConductor: conductorFade <= 0.5, style });
+      drawLabels(ctx, layout, { width: lw, height: lh, style });
       if (legendOptions) drawLegend(ctx, legendOptions);
-      drawLegendNotes(ctx, 16, notesY, legendNotes(infoMap, display, tScore), style);
-      if (motifKeyBox) drawMotifKey(ctx, { ...motifKeyAt0, items: [...(motifFx ? motifKeyAt(motifFx.index, tScore) : []), ...trailKeyItems(effectLayers, tScore, trailColor), ...bandKeyItems(effectLayers.bands, tScore)], style });
-      if (showCaption) drawCaption(ctx, { title: options.title, detail: captionDetail(measureAtScoreTime(infoMap, tScore), totalMeasures) }, { width: lw, height: lh, style });
+      if (showNotes) drawLegendNotes(ctx, 16, notesY, legendNotes(infoMap, display, tScore), style);
+      // the transforms' own labels (ADR 0050), as the stage draws them
+      drawTransformLabels(ctx, transformLabelsAt(display, tScore, display.reducedMotion), { width: lw, height: lh, style });
+      if (motifKeyBox) drawMotifKey(ctx, { ...motifKeyAt0, title: keyTitle, items: [...(motifFx ? motifKeyAt(motifFx.index, tScore) : []), ...trailKeyItems(effectLayers, tScore, trailColor), ...bandKeyItems(effectLayers.bands, tScore)], style });
+      if (showCaption) drawCaption(ctx, { title: captionTitle, detail: showBar ? captionDetail(measureAtScoreTime(infoMap, tScore), totalMeasures) : "" }, { width: lw, height: lh, style });
 
       const vf = new VideoFrame(canvas, { timestamp: frameTimestampUs(i, frameRate), duration: frameDurationUs(frameRate) });
       try {

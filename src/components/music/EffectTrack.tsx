@@ -7,8 +7,10 @@ import { MOTIF_COLORS, MOTIF_COLOR_IDS } from "@/shared/motif-effects";
 import { useProject } from "@/lib/store/project";
 import { clipSpanFor, createClip, duplicateClip, insertEffect, lastUsedEffect, removeClip, retimeClip, useClipUi } from "@/lib/store/effect-clips";
 import { usePreferences } from "@/lib/store/preferences";
+import { useProjectTiming } from "@/lib/store/useProjectTiming";
 import { DEFAULT_EFFECT, EFFECT_DRAG_MIME, effectDef, isEffectType } from "@/lib/effects/registry";
 import { packClipRows, type ClipRows } from "@/lib/effects/rows";
+import { matchesShortcut } from "@/lib/editor/commands";
 import { cx } from "@/lib/utils/format";
 
 /**
@@ -18,8 +20,8 @@ import { cx } from "@/lib/utils/format";
  * (ADR 0037), drag a clip to move it, drag its edges to resize; everything
  * snaps to beats. Clips that overlap in time get their own sub-row, the later
  * (winning) one above; the row grows to fit (`useEffectTrackLayout`).
- * Click a clip to edit it in the Editor panel; Delete removes it and Cmd/Ctrl+D
- * duplicates it. Clips later in the list are drawn on top, and win where they
+ * Click a clip to edit it in the Editor panel; Delete removes it and Cmd+D
+ * (Ctrl+D off macOS) duplicates it. Clips later in the list are drawn on top, and win where they
  * overlap on the same part.
  */
 
@@ -47,8 +49,8 @@ export function useEffectTrackLayout(infoMap: InfoMap): EffectTrackLayout {
 }
 /** px at each end of a clip that resize instead of move */
 const HANDLE_PX = 6;
-/** a drag shorter than this (px) is a click */
-const CLICK_PX = 4;
+/** a drag shorter than this (px) is a click: on empty space it deselects and moves the playhead there */
+const CLICK_PX = 6;
 
 type Drag =
   | { kind: "new"; from: number; to: number; x0: number }
@@ -64,6 +66,7 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
   /** where a dragged effect would land */
   const [drop, setDrop] = useState<{ start: number; end: number } | null>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  const { seekScoreTime } = useProjectTiming();
   const list = useMemo(() => clips ?? [], [clips]);
 
   /** score seconds under a pointer, snapped to the nearest beat */
@@ -88,7 +91,8 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         removeClip(id);
-      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d") {
+      } else if (matchesShortcut(e, { key: "d", mod: true })) {
+        // the platform's modifier only, like ⌘Z (Cmd on macOS, Ctrl elsewhere)
         e.preventDefault();
         duplicateClip(id);
       }
@@ -150,8 +154,13 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
     if (!drag) return;
     setDrag(null);
     if (drag.kind === "new") {
-      if (Math.abs(e.clientX - drag.x0) >= CLICK_PX && drag.to !== drag.from) createClip(drag.from, drag.to);
-      else useClipUi.getState().select(null);
+      // a drag shorter than a bar becomes a one-bar clip (clipSpanFor)
+      if (Math.abs(e.clientX - drag.x0) >= CLICK_PX) createClip(drag.from, drag.to);
+      else {
+        // a click on empty space deselects and moves the playhead there
+        useClipUi.getState().select(null);
+        seekScoreTime(rawAt(e.clientX));
+      }
       return;
     }
     if (drag.moved) retimeClip(drag.id, drag.start, drag.end);
@@ -192,7 +201,7 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
       tabIndex={0}
       role="listbox"
       aria-label="Effect clips. Drag on empty space to add a clip of the effect used last, or press E to choose an effect; select a clip and press Delete to remove it or Command-D to duplicate it."
-      className={cx("relative shrink-0 cursor-crosshair touch-none bg-paper-2 outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-brass", mode !== "clips" && "opacity-60")}
+      className={cx("relative shrink-0 cursor-crosshair touch-none bg-paper-2 outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent", mode !== "clips" && "opacity-60")}
       style={{ width, height: layout.height }}
       onPointerDown={onTrackDown}
       onPointerMove={onMove}
@@ -223,7 +232,7 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
             onPointerDown={(e) => onClipDown(e, c)}
             className={cx(
               "absolute flex cursor-grab items-center overflow-hidden rounded-[4px] border bg-stage text-[10.5px] font-semibold text-stage-text active:cursor-grabbing",
-              sel ? "border-brass ring-1 ring-brass" : "border-stage-line",
+              sel ? "border-accent ring-1 ring-accent" : "border-stage-line",
               (!c.enabled || typeHidden) && "opacity-45",
             )}
             style={{
@@ -232,7 +241,8 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
               width: w,
               height: ROW_H,
               zIndex: i + 1,
-              backgroundImage: c.enabled ? undefined : "repeating-linear-gradient(135deg, transparent 0 4px, rgba(255,255,255,0.12) 4px 6px)",
+              // a muted clip is hatched, in the stage's ink so it shows on paper
+              backgroundImage: c.enabled ? undefined : "repeating-linear-gradient(135deg, transparent 0 4px, var(--stage-text-3) 4px 5px)",
             }}
           >
             <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: hue }} aria-hidden />
@@ -255,7 +265,7 @@ export function EffectTrack({ infoMap, pxPerSec, width, layout }: { infoMap: Inf
       })}
       {preview && (
         <div
-          className="pointer-events-none absolute rounded-[4px] border border-dashed border-brass bg-brass-soft/60"
+          className="pointer-events-none absolute rounded-[4px] border border-dashed border-accent bg-accent-soft/60"
           style={{ left: preview.start * pxPerSec, top: PAD, width: Math.max(2, (preview.end - preview.start) * pxPerSec), height: layout.height - PAD * 2, zIndex: 999 }}
           aria-hidden
         />

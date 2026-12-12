@@ -6,6 +6,7 @@ import type { ExportDto } from "@/shared/api";
 import { api, errorMessage } from "@/lib/api";
 import { formatBytes, relativeTime } from "@/lib/utils/format";
 import { Button } from "@/components/ui/Button";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { toast } from "@/components/ui/toast";
 
 export interface HistoryState {
@@ -38,56 +39,62 @@ export function ExportHistory({ state, onRetry }: { state: HistoryState; onRetry
     }
   };
 
+  const empty = state.rows.length === 0;
+
+  // No sheet until there is something to list: an empty history is one quiet
+  // line, and a loading one shows nothing (the rows fade in when they arrive).
   return (
-    <section className="card p-5 md:p-6" aria-labelledby="export-history-title">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 id="export-history-title" className="font-serif text-xl text-ink">
-          Export history
-        </h2>
-        {state.status === "ready" && state.rows.length > 0 && <span className="tnum text-xs text-ink-3">{state.rows.length} files</span>}
-      </div>
-
-      {state.status === "loading" && state.rows.length === 0 && (
-        <div className="space-y-3" aria-busy="true">
-          <div className="h-10 rounded-[var(--radius)] shimmer" />
-          <div className="h-10 rounded-[var(--radius)] shimmer" />
-        </div>
-      )}
-
+    <section aria-label="Export history" aria-busy={state.status === "loading" || undefined}>
       {state.status === "error" && (
-        <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]" role="alert">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 px-1 text-[13px]" role="alert">
           <span className="text-danger">{state.error}</span>
-          <Button variant="outline" size="sm" leading={<RefreshCw size={13} />} onClick={onRetry}>
+          <Button variant="outline" size="sm" leading={<RefreshCw size={13} aria-hidden />} onClick={onRetry}>
             Retry
           </Button>
         </div>
       )}
 
-      {state.status === "ready" && state.rows.length === 0 && <p className="text-[13px] text-ink-3">Nothing exported yet. Saved project files and videos appear here.</p>}
+      {state.status === "ready" && empty && <p className="fade-up px-1 text-center text-[12px] text-ink-3">Nothing exported yet. Saved project files and videos appear here.</p>}
 
-      {state.rows.length > 0 && (
-        <ul className="divide-y divide-line">
-          {state.rows.map((r) => (
-            <li key={r.id} className="flex items-center gap-3 py-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-paper-3 text-ink-2" aria-hidden>
-                {r.kind === "mp4" ? <Film size={14} /> : <Package size={14} />}
+      {!empty && (
+        <div className="fade-up">
+          <p className="mb-2 flex items-baseline justify-between gap-3 px-1 text-[12px] text-ink-3">
+            <span>Export history</span>
+            {state.status === "ready" && (
+              <span className="tnum">
+                {state.rows.length} {state.rows.length === 1 ? "file" : "files"}
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm text-ink">{r.filename}</p>
-                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
-                  <span>{describe(r)}</span>
-                  <span className="text-ink-4">·</span>
-                  <span className="tnum">{formatBytes(r.bytes)}</span>
-                  <span className="text-ink-4">·</span>
-                  <span>{relativeTime(r.createdAt)}</span>
-                </p>
-              </div>
-              <Button variant="ghost" size="sm" loading={opening === r.id} leading={<Download size={13} />} onClick={() => void download(r)} aria-label={`Download ${r.filename}`}>
-                <span className="sr-only sm:not-sr-only">Download</span>
-              </Button>
-            </li>
-          ))}
-        </ul>
+            )}
+          </p>
+          <ul className="card divide-y divide-line px-4">
+            {state.rows.map((r) => (
+              <li key={r.id} className="flex items-center gap-3 py-2.5">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-paper-3 text-ink-2" aria-hidden>
+                  {r.kind === "mp4" ? <Film size={14} /> : <Package size={14} />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-medium text-ink">{r.filename}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
+                    <span>{describe(r)}</span>
+                    <span className="text-ink-4" aria-hidden>
+                      ·
+                    </span>
+                    <span className="tnum">{formatBytes(r.bytes)}</span>
+                    <span className="text-ink-4" aria-hidden>
+                      ·
+                    </span>
+                    <span>{relativeTime(r.createdAt)}</span>
+                  </p>
+                </div>
+                <Tooltip label="Download">
+                  <Button variant="ghost" size="icon-sm" loading={opening === r.id} onClick={() => void download(r)} aria-label={`Download ${r.filename}`}>
+                    {opening !== r.id && <Download size={14} aria-hidden />}
+                  </Button>
+                </Tooltip>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );

@@ -12,11 +12,18 @@ import { useProjectTiming } from "@/lib/store/useProjectTiming";
 import { SYNC_STYLES, methodForStyle, type SyncStyle } from "@/lib/align/methods";
 import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/ui/Segmented";
+import { Tooltip } from "@/components/ui/Tooltip";
+import { cx } from "@/lib/utils/format";
 import { JobLine } from "@/components/export/shared";
 import { barsText, pendingRanges, recomputeLabel } from "../markers/markerName";
 import { useDisplayedMarkers } from "../markers/useDisplayedMarkers";
 import { useSyncActions } from "../workspace/SyncActions";
+import { compactField, textButton } from "../workspace/tools";
 import { SidebarSection } from "./SidebarSection";
+
+// Explanations that sit behind a tooltip (ADR 0048); each is also the control's description for assistive tech.
+const PENDING_HINT = "Placing a marker changes nothing you hear until you recompute.";
+const RANGE_HINT = "Shift-click two notes in the score to pick bars (this also repeats them).";
 
 /** "Bars 6–16 recomputed · 3 markers applied · 1 still pending · 81% average" */
 export function resultLine(r: AlignResult): string {
@@ -74,16 +81,20 @@ export function SyncSection({ infoMap, job, lastResult, startError }: { infoMap:
   return (
     <SidebarSection id="sync" title="Sync" summary={pending.length ? `${pending.length} pending` : undefined}>
       {pending.length > 0 ? (
-        <div className="mb-3 rounded bg-paper-2 p-2 text-[12px]">
+        <div className="mb-3 text-[12px]">
           <p className="text-ink-2">
             {pending.length} marker change{pending.length === 1 ? "" : "s"} pending in {ranges.map(barsText).join(", ")}.
           </p>
-          <Button size="sm" className="mt-1.5" leading={<RefreshCw size={12} />} onClick={() => recompute(ranges)} disabled={running} data-recompute-button>
+          <Button variant="secondary" size="sm" className="mt-1.5" leading={<RefreshCw size={12} />} onClick={() => recompute(ranges)} disabled={running} data-recompute-button>
             {recomputeLabel(ranges, pending.length)}
           </Button>
         </div>
       ) : (
-        <p className="mb-3 text-[12px] text-ink-3">No pending markers. Placing a marker changes nothing you hear until you recompute.</p>
+        <Tooltip label={PENDING_HINT}>
+          <p className="mb-3 w-fit text-[12px] text-ink-3">
+            No pending markers.<span className="sr-only"> {PENDING_HINT}</span>
+          </p>
+        </Tooltip>
       )}
 
       <form
@@ -94,30 +105,47 @@ export function SyncSection({ infoMap, job, lastResult, startError }: { infoMap:
         }}
       >
         <div className="flex items-center gap-1.5 text-[12px]">
-          <label className="text-ink-3" htmlFor="sync-from">
-            Bars
-          </label>
-          <input id="sync-from" className="h-7 w-16 rounded border border-line bg-paper px-1.5 tnum" placeholder="1" value={syncFrom} onChange={(e) => setUi({ syncFrom: e.target.value })} aria-label="Re-sync from bar" />
-          <span aria-hidden>–</span>
-          <input className="h-7 w-16 rounded border border-line bg-paper px-1.5 tnum" placeholder={String(count)} value={syncTo} onChange={(e) => setUi({ syncTo: e.target.value })} aria-label="Re-sync to bar" />
-          <button type="button" className="text-[11px] text-brass-3 hover:underline" onClick={() => setUi({ syncFrom: "", syncTo: "" })}>
+          <Tooltip label={RANGE_HINT}>
+            <label className="text-ink-3" htmlFor="sync-from">
+              Bars
+            </label>
+          </Tooltip>
+          <input
+            id="sync-from"
+            className={cx(compactField, "tnum w-16")}
+            placeholder="1"
+            value={syncFrom}
+            onChange={(e) => setUi({ syncFrom: e.target.value })}
+            aria-label="Re-sync from bar"
+            aria-describedby="sync-range-hint"
+          />
+          <span className="text-ink-4" aria-hidden>
+            –
+          </span>
+          <input className={cx(compactField, "tnum w-16")} placeholder={String(count)} value={syncTo} onChange={(e) => setUi({ syncTo: e.target.value })} aria-label="Re-sync to bar" />
+          <button type="button" className={cx(textButton, "ml-1 text-[11px]")} onClick={() => setUi({ syncFrom: "", syncTo: "" })}>
             Whole piece
           </button>
+          <span id="sync-range-hint" className="sr-only">
+            {RANGE_HINT}
+          </span>
         </div>
-        <p className="text-[11px] text-ink-3">Shift-click two notes in the score to pick bars (this also repeats them).</p>
-        <div className="flex items-center gap-2">
-          <Segmented<SyncStyle>
-            size="sm"
-            ariaLabel="Sync method"
-            value={style}
-            onChange={setStyle}
-            options={SYNC_STYLES.map((s) => ({ value: s.style, label: s.label, disabled: !methodForStyle(s.style) }))}
-          />
-          <span className="text-[11px] text-ink-3">{methodForStyle(style)?.description ?? "Not available yet"}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* what the chosen method does is its tooltip */}
+          <Tooltip label={methodForStyle(style)?.description ?? "Not available yet"}>
+            <Segmented<SyncStyle>
+              size="sm"
+              ariaLabel="Sync method"
+              value={style}
+              onChange={setStyle}
+              options={SYNC_STYLES.map((s) => ({ value: s.style, label: s.label, disabled: !methodForStyle(s.style) }))}
+            />
+          </Tooltip>
+          <span className="sr-only">{methodForStyle(style)?.description ?? "Not available yet"}</span>
+          <Button type="submit" size="sm" variant="secondary" leading={<RefreshCw size={12} className={running ? "animate-spin" : ""} />} disabled={running}>
+            Run sync
+          </Button>
         </div>
-        <Button type="submit" size="sm" variant="outline" leading={<RefreshCw size={12} className={running ? "animate-spin" : ""} />} disabled={running}>
-          Run sync
-        </Button>
       </form>
 
       <div className="mt-2 text-[12px]" aria-live="polite">

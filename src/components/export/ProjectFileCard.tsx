@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { useProject } from "@/lib/store/project";
 import { Button } from "@/components/ui/Button";
 import { useProjectJob } from "@/components/import/projectJobs";
-import { FailureRow, FilenameField, isActive, JobLine, ResultRow, slugify } from "./shared";
+import { FailureRow, FilenameField, InfoTip, isActive, JobLine, ResultRow, slugify } from "./shared";
 
 export function ProjectFileCard({ projectId, defaultName, onExported }: { projectId: string; defaultName: string; onExported: () => void }) {
   const [filename, setFilename] = useState(defaultName);
@@ -28,30 +28,39 @@ export function ProjectFileCard({ projectId, defaultName, onExported }: { projec
     }
   };
 
-  return (
-    <section className="card flex flex-col p-6" aria-labelledby="project-file-title">
-      <h2 id="project-file-title" className="font-serif text-xl text-ink">
-        Project file
-      </h2>
-      <p className="mt-2 text-sm leading-relaxed text-ink-2">
-        The score, the recording, alignment markers and every display setting in one .ovproj file. Open it later from Import.
-      </p>
+  const idle = !job && !startError;
 
-      <div className="mt-5 flex-1">
-        <FilenameField id="project-filename" value={filename} onChange={setFilename} suffix=".ovproj" disabled={running} />
+  return (
+    <section className="p-5 md:p-6" aria-labelledby="project-file-title">
+      <div className="flex items-center gap-1">
+        <h2 id="project-file-title" className="text-[15px] font-medium text-ink">
+          Project file
+        </h2>
+        <InfoTip
+          about="About the project file"
+          text="The score, the recording, alignment markers and every display setting in one .ovproj file. Open it later from Import."
+        />
       </div>
 
-      <div className="mt-6">
-        {!job && !startError && (
-          <Button variant="brass" leading={<Package size={15} />} onClick={run} disabled={!filename.trim()}>
+      <div className="mt-2 flex flex-wrap items-start gap-3">
+        <div className="min-w-[220px] flex-1">
+          <FilenameField id="project-filename" value={filename} onChange={setFilename} suffix=".ovproj" disabled={running} />
+        </div>
+        {idle && (
+          <Button variant="outline" className="h-11!" leading={<Package size={15} aria-hidden />} onClick={run} disabled={!filename.trim()}>
             Save project file
           </Button>
         )}
-        {startError && <FailureRow error={startError} onRetry={run} />}
-        {job && running && <JobLine job={job} />}
-        {job?.status === "succeeded" && job.result && <ResultRow icon={<Package size={15} />} result={job.result} onAgain={clear} againLabel="Save again" />}
-        {job?.status === "failed" && <FailureRow error={job.error ?? "The project file could not be written."} onRetry={run} />}
       </div>
+
+      {!idle && (
+        <div className="mt-4">
+          {startError && <FailureRow error={startError} onRetry={run} />}
+          {job && running && <JobLine job={job} />}
+          {job?.status === "succeeded" && job.result && <ResultRow icon={<Package size={15} />} result={job.result} onAgain={clear} againLabel="Save again" />}
+          {job?.status === "failed" && <FailureRow error={job.error ?? "The project file could not be written."} onRetry={run} />}
+        </div>
+      )}
     </section>
   );
 }

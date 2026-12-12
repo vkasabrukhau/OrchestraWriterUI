@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ChevronRight, Globe, Pencil } from "lucide-react";
+import { ArrowRight, Globe, Pencil } from "lucide-react";
 import type { Director } from "@/shared/domain";
 import type { ProfileDto, ProfileUpdate } from "@/shared/api";
 import { SECTION_TOKEN } from "@/shared/sections";
@@ -10,10 +10,9 @@ import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session";
 import { formatBytes, formatDate, formatDuration } from "@/lib/utils/format";
-import { Aurora } from "@/components/brand/Aurora";
 import { Dot } from "@/components/shell/PageHeader";
 import { FormError, FormField } from "@/components/shell/FormField";
-import { ActivityList } from "@/components/library/LibraryPage";
+import { ActivityList, NoActivity } from "@/components/library/LibraryPage";
 import { formatProgramDate, piecesFor, plural } from "@/components/library/format";
 import { LoadError, Skeleton } from "@/components/library/states";
 import { useResource } from "@/components/library/useResource";
@@ -22,6 +21,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Input, Select, Textarea } from "@/components/ui/Field";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { toast } from "@/components/ui/toast";
 import { normalizeWebsite, websiteHref, websiteLabel } from "./website";
 
@@ -43,25 +43,27 @@ export function ProfilePage() {
   const exportsTotal = projects.data?.reduce((n, p) => n + p.exports, 0);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       {user ? <Hero user={user} onEdit={() => setEditOpen(true)} /> : status === "loading" ? <HeroSkeleton /> : <SignedOutHero />}
 
-      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4 fade-up fade-up-1">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-6 border-y border-line py-6 sm:grid-cols-4 fade-up fade-up-1">
         <Stat label="Scores" value={projects.data?.length} failed={Boolean(projects.error)} />
         <Stat label="Programs" value={programs.data?.length} failed={Boolean(programs.error)} />
         <Stat label="Exports" value={exportsTotal} failed={Boolean(projects.error)} />
         <Stat label="Storage" value={usage.data ? formatBytes(usage.data.totalBytes) : undefined} failed={Boolean(usage.error)} />
       </dl>
 
-      <div className="grid gap-8 lg:grid-cols-2 fade-up fade-up-2">
-        <section className="card p-5 md:p-6" aria-labelledby="profile-programs">
-          <div className="mb-3 flex items-baseline justify-between">
-            <h2 id="profile-programs" className="display text-[1.5rem]">
+      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2 fade-up fade-up-2">
+        <section aria-labelledby="profile-programs">
+          <div className="mb-2 flex h-6 items-center justify-between">
+            <h2 id="profile-programs" className={listLabel}>
               Programs
             </h2>
-            <Link href="/programs" className="text-[13px] text-ink-3 hover:text-ink">
-              All programs
-            </Link>
+            <Tooltip label="All programs" side="left">
+              <Link href="/programs" aria-label="All programs" className="press focus-round -mr-1 grid h-6 w-6 place-items-center rounded-full text-ink-3 hover:bg-paper-3 hover:text-ink">
+                <ArrowRight size={13} aria-hidden />
+              </Link>
+            </Tooltip>
           </div>
           {programs.error && !programs.data ? (
             <LoadError variant="inline" error={programs.error} message={programs.errorText} onRetry={programs.reload} />
@@ -70,22 +72,21 @@ export function ProfilePage() {
           ) : programs.data.length === 0 ? (
             <p className="text-[13px] text-ink-3">No programs yet.</p>
           ) : (
-            <ul className="divide-y divide-line">
+            <ul className="-mx-2.5">
               {programs.data.slice(0, SHOWN_PROGRAMS).map((pr) => {
                 const pieces = piecesFor(pr.projectIds, byId);
                 const total = pieces.reduce((n, p) => n + p.durationSec, 0);
                 return (
                   <li key={pr.id}>
-                    <Link href={`/programs/${pr.id}`} className="group flex items-center gap-3 py-3">
-                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: SECTION_TOKEN[pr.color] }} aria-hidden />
+                    <Link href={`/programs/${pr.id}`} className="press flex items-center gap-3 rounded-[var(--radius-sm)] px-2.5 py-2 hover:bg-paper-3">
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: SECTION_TOKEN[pr.color] }} aria-hidden />
                       <span className="min-w-0 flex-1">
-                        <span className="block font-serif text-[1.05rem] text-ink transition-colors group-hover:text-brass-3">{pr.name}</span>
+                        <span className="block truncate font-serif text-[15px] leading-snug text-ink">{pr.name}</span>
                         <span className="block text-xs text-ink-3 tnum">
                           {formatProgramDate(pr.date)} · {plural(pr.projectIds.length, "piece")}
                           {pieces.length > 0 && ` · ${formatDuration(total)}`}
                         </span>
                       </span>
-                      <ChevronRight size={14} className="text-ink-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
                     </Link>
                   </li>
                 );
@@ -94,8 +95,8 @@ export function ProfilePage() {
           )}
         </section>
 
-        <section className="card p-5 md:p-6" aria-labelledby="profile-activity">
-          <h2 id="profile-activity" className="display mb-4 text-[1.5rem]">
+        <section aria-labelledby="profile-activity">
+          <h2 id="profile-activity" className={`${listLabel} mb-3 flex h-6 items-center`}>
             Recent activity
           </h2>
           {activity.error && !activity.data ? (
@@ -103,7 +104,7 @@ export function ProfilePage() {
           ) : !activity.data ? (
             <ListSkeleton />
           ) : activity.data.length === 0 ? (
-            <p className="text-[13px] text-ink-3">Nothing yet. Imports, syncs and exports show up here.</p>
+            <NoActivity />
           ) : (
             <ActivityList items={activity.data.slice(0, SHOWN_ACTIVITY)} titles={titles} />
           )}
@@ -115,18 +116,12 @@ export function ProfilePage() {
   );
 }
 
+/** A quiet label over a list; the lists sit on the page, not in cards. */
+const listLabel = "text-[13px] font-medium text-ink-3";
+
 /* ------------------------------------------------------------------ */
 /* Hero                                                                */
 /* ------------------------------------------------------------------ */
-
-function HeroFrame({ children }: { children: ReactNode }) {
-  return (
-    <section className="relative overflow-hidden rounded-[var(--radius-xl)] border border-line bg-paper-2 grain fade-up">
-      <Aurora subtle />
-      <div className="relative z-10 flex flex-col gap-6 p-6 md:flex-row md:items-end md:justify-between md:p-10">{children}</div>
-    </section>
-  );
-}
 
 function Hero({ user, onEdit }: { user: ProfileDto; onEdit: () => void }) {
   const facts = (
@@ -137,77 +132,78 @@ function Hero({ user, onEdit }: { user: ProfileDto; onEdit: () => void }) {
     ] as const
   ).filter(([, v]) => Boolean(v));
   return (
-    <HeroFrame>
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-        <Avatar initials={user.initials} size="xl" className="shrink-0" />
-        <div className="min-w-0">
-          <h1 className="display text-[2rem] md:text-[2.4rem]">{user.name}</h1>
-          {facts.length > 0 && (
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-ink-3">
-              {facts.map(([kind, value], i) => (
-                <span key={kind} className="inline-flex items-center gap-2.5">
-                  {i > 0 && <Dot />}
-                  {value}
-                </span>
-              ))}
-            </p>
-          )}
-          {user.bio && <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-ink-2">{user.bio}</p>}
-          <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-3">
-            {user.website && (
-              <a href={websiteHref(user.website)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-brass-3 hover:underline">
+    <section className="fade-up flex flex-col gap-5 sm:flex-row sm:items-center">
+      <Avatar initials={user.initials} size="xl" className="shrink-0" />
+      <div className="min-w-0">
+        {/* the person's name is this page's one heading; it is not music, so it is not in the serif */}
+        <div className="flex items-center gap-1.5">
+          <h1 className="min-w-0 text-2xl font-medium tracking-tight text-ink">{user.name}</h1>
+          <Tooltip label="Edit profile" side="right">
+            <Button variant="ghost" size="icon-sm" aria-label="Edit profile" onClick={onEdit}>
+              <Pencil size={14} aria-hidden />
+            </Button>
+          </Tooltip>
+        </div>
+        {facts.length > 0 && (
+          <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-ink-3">
+            {facts.map(([kind, value], i) => (
+              <span key={kind} className="inline-flex items-center gap-2.5">
+                {i > 0 && <Dot />}
+                {value}
+              </span>
+            ))}
+          </p>
+        )}
+        {user.bio && <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink-2">{user.bio}</p>}
+        <p className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-ink-3">
+          {user.website && (
+            <>
+              <a href={websiteHref(user.website)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-ink-2 underline-offset-4 hover:text-ink hover:underline">
                 <Globe size={13} aria-hidden />
                 {websiteLabel(user.website)}
               </a>
-            )}
-            <span>@{user.handle}</span>
-            <span>Joined {formatDate(user.joinedAt)}</span>
-          </p>
-        </div>
+              <Dot />
+            </>
+          )}
+          <span>@{user.handle}</span>
+          <Dot />
+          <span>Joined {formatDate(user.joinedAt)}</span>
+        </p>
       </div>
-      <div className="shrink-0">
-        <Button variant="primary" size="sm" leading={<Pencil size={14} aria-hidden />} onClick={onEdit}>
-          Edit profile
-        </Button>
-      </div>
-    </HeroFrame>
+    </section>
   );
 }
 
 function HeroSkeleton() {
   return (
-    <HeroFrame>
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center" aria-busy="true" aria-label="Loading profile">
-        <Skeleton className="h-24 w-24 shrink-0 rounded-full" />
-        <div className="space-y-2.5">
-          <Skeleton className="h-10 w-64 max-w-full" />
-          <Skeleton className="h-4 w-48" />
-          <Skeleton className="h-4 w-72 max-w-full" />
-        </div>
+    <section className="fade-up flex flex-col gap-5 sm:flex-row sm:items-center" aria-busy="true" aria-label="Loading profile">
+      <Skeleton className="h-24 w-24 shrink-0 rounded-full" />
+      <div className="space-y-2.5">
+        <Skeleton className="h-8 w-56 max-w-full" />
+        <Skeleton className="h-4 w-48" />
+        <Skeleton className="h-4 w-72 max-w-full" />
       </div>
-    </HeroFrame>
+    </section>
   );
 }
 
 function SignedOutHero() {
   return (
-    <HeroFrame>
-      <div>
-        <h1 className="display text-[2rem] md:text-[2.4rem]">Profile</h1>
-        <p className="mt-2 text-sm text-ink-3">Sign in to see your profile.</p>
-      </div>
+    <section className="fade-up flex flex-col items-start gap-4">
+      <h1 className="sr-only">Profile</h1>
+      <p className="text-sm text-ink-3">Sign in to see your profile.</p>
       <Button href="/sign-in?next=%2Fprofile" variant="primary" size="sm">
         Sign in
       </Button>
-    </HeroFrame>
+    </section>
   );
 }
 
 function Stat({ label, value, failed }: { label: string; value: number | string | undefined; failed: boolean }) {
   return (
-    <div className="card flex flex-col-reverse px-5 py-4">
-      <dt className="mt-1 text-[13px] text-ink-3">{label}</dt>
-      <dd className="display text-[2.2rem] tnum">
+    <div className="flex flex-col-reverse">
+      <dt className="mt-1.5 text-[13px] text-ink-3">{label}</dt>
+      <dd className="text-[1.75rem] leading-none tracking-[-0.02em] text-ink tnum">
         {value !== undefined ? (
           value
         ) : failed ? (
@@ -215,7 +211,7 @@ function Stat({ label, value, failed }: { label: string; value: number | string 
             –
           </span>
         ) : (
-          <Skeleton className="my-1.5 h-8 w-16" />
+          <Skeleton className="h-7 w-14" />
         )}
       </dd>
     </div>

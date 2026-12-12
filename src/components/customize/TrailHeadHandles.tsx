@@ -5,7 +5,7 @@ import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { HEAD_OFFSET_LIMIT, isPitchTrail } from "@/shared/effect-clips";
 import { updateClip, useClipUi } from "@/lib/store/effect-clips";
-import { partColor, trailHead } from "@/lib/visualizer";
+import { labelInk, partColor, trailHead } from "@/lib/visualizer";
 
 const STAGE_ASPECT = 16 / 9;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -51,7 +51,7 @@ export function TrailHeadHandles({ infoMap, display }: { infoMap: InfoMap; displ
     <div ref={boxRef} className="pointer-events-none absolute inset-0" role="group" aria-label={`${clip.name} trail heads`}>
       <svg className="absolute inset-0 h-full w-full" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden>
         {handles.map((h) => (
-          <line key={h.partId} x1={h.seat.x} y1={h.seat.y} x2={h.head.x} y2={h.head.y} stroke={h.color} strokeOpacity="0.55" strokeWidth="1.2" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+          <line key={h.partId} x1={h.seat.x} y1={h.seat.y} x2={h.head.x} y2={h.head.y} stroke={labelInk(h.color)} strokeOpacity="0.6" strokeWidth="1.2" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
         ))}
       </svg>
       {handles.map((h) => (
@@ -61,7 +61,8 @@ export function TrailHeadHandles({ infoMap, display }: { infoMap: InfoMap; displ
           data-trail-head={h.partId}
           aria-label={`${names.get(h.partId) ?? h.partId} trail head. Drag, or use the arrow keys, to move it.`}
           title={`${names.get(h.partId) ?? h.partId}: drag to place the trail`}
-          className="pointer-events-auto absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 cursor-move touch-none rounded-full border-2 border-white/90 shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+          // a paper rim and a hairline, so a pale part color still reads on the paper stage; it swells under the hand
+          className="pointer-events-auto absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 cursor-move touch-none rounded-full border-2 border-paper-2 shadow-sm ring-1 ring-line-strong transition-transform duration-150 ease-spring hover:scale-125 active:scale-150"
           style={{ left: `${h.head.x * 100}%`, top: `${h.head.y * 100}%`, background: h.color }}
           onPointerDown={(e) => {
             // keep the stage from selecting or dragging the glow underneath

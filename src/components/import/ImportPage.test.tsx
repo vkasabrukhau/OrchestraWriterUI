@@ -113,6 +113,21 @@ describe("ImportPage", () => {
     useSession.setState({ sampleEnabled: false });
   });
 
+  it("keeps what left the page: one hidden heading, and each tile's note behind its info button", () => {
+    render(<ImportPage projectId="p1" />);
+
+    // the step rail names the page; the tiles are regions, not headed cards
+    expect(screen.getAllByRole("heading")).toHaveLength(1);
+    expect(screen.getByRole("region", { name: "Score" })).toContainElement(screen.getByRole("button", { name: "Drop a MusicXML score or browse" }));
+    expect(screen.getByRole("region", { name: "Recording" })).toContainElement(screen.getByRole("button", { name: "Drop an MP3 recording or browse" }));
+
+    expect(screen.getByRole("button", { name: "About the score" })).toHaveAccessibleDescription(/Up to 64 parts\. Repeats are expanded; D\.C\. and D\.S\. jumps are reported, not followed\./);
+    expect(screen.getByRole("button", { name: "About the recording" })).toHaveAccessibleDescription(/Playback is generated from the score and the Sync step is skipped\./);
+    expect(screen.getByRole("button", { name: "Open a saved project" })).toBeEnabled();
+    // nothing to overwrite in an empty project
+    expect(screen.queryByText(/Replaces the score and recording/)).not.toBeInTheDocument();
+  });
+
   it("uploads a score as a job, shows its progress, then the parsed facts", async () => {
     const job = createJob<ParseScoreResult>("upload-score");
     api.uploadScore.mockResolvedValue(job);

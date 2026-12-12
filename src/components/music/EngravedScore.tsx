@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronLeft, ChevronRight, Locate, Maximize2, Minimize2, Minus, Plus, Repeat, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleHelp, Locate, Maximize2, Minimize2, Minus, Plus, Repeat, X } from "lucide-react";
 import type { OpenSheetMusicDisplay } from "opensheetmusicdisplay";
 import type { InfoMap } from "@/shared/info-map";
 import { confidenceBand } from "@/shared/sync";
@@ -25,6 +25,8 @@ import { ScoreRuler } from "./ScoreRuler";
  * pages of this size once; zooming and resizing only scale the pages.
  */
 const PAGE: PageFormat = { width: 1000, height: 1414, margin: 44, gap: 28 };
+/** What clicks on the notation do; the tool row's help mark says it (Preview). */
+const SCORE_HELP = "Click a note to set the start point; double-click to play from it. Shift-click a second note to repeat the passage.";
 /**
  * OSMD's usual staff size. Decided once per set of parts, as a printed full
  * score is: a system too tall for a page is made smaller, and a system that
@@ -670,7 +672,7 @@ export function EngravedScore({
           <Tooltip label="Previous page (Page Up)">
             <button
               type="button"
-              className="rounded-full p-1 text-ink-3 hover:bg-paper-3 hover:text-ink disabled:opacity-30"
+              className="press focus-round rounded-full p-1 text-ink-3 hover:bg-paper-3 hover:text-ink disabled:opacity-30"
               onClick={() => browseToPage(view.page - 1)}
               disabled={!sheet || view.page === 0}
               aria-label="Previous page"
@@ -695,7 +697,7 @@ export function EngravedScore({
           <Tooltip label="Next page (Page Down)">
             <button
               type="button"
-              className="rounded-full p-1 text-ink-3 hover:bg-paper-3 hover:text-ink disabled:opacity-30"
+              className="press focus-round rounded-full p-1 text-ink-3 hover:bg-paper-3 hover:text-ink disabled:opacity-30"
               onClick={() => browseToPage(view.page + 1)}
               disabled={!sheet || view.page >= pageCount - 1}
               aria-label="Next page"
@@ -727,31 +729,31 @@ export function EngravedScore({
               placeholder="Go to bar, letter, 1:23"
               aria-label="Go to a bar, rehearsal mark or time (Ctrl or Cmd + G)"
               aria-invalid={gotoError ? true : undefined}
-              className="h-7 w-[13.5em] rounded-full border border-line bg-paper-2 px-3 text-[12px] text-ink placeholder:text-ink-4 focus:border-brass focus:outline-none"
+              className="h-7 w-[13.5em] rounded-full border border-line bg-paper-2 px-3 text-[12px] text-ink placeholder:text-ink-4 focus:border-accent focus:outline-none"
             />
           </form>
         </div>
         <div className="flex items-center gap-3 text-[12px] text-ink-3">
           {busy && <span className="text-ink-3">Laying out…</span>}
           <div className="flex items-center gap-1">
-            <button type="button" className="rounded-full p-1 hover:bg-paper-3 hover:text-ink disabled:opacity-30" onClick={() => changeZoom(viewZoom - 0.1)} disabled={viewZoom <= VIEW_MIN} aria-label="Zoom out">
+            <button type="button" className="press focus-round rounded-full p-1 hover:bg-paper-3 hover:text-ink disabled:opacity-30" onClick={() => changeZoom(viewZoom - 0.1)} disabled={viewZoom <= VIEW_MIN} aria-label="Zoom out">
               <Minus size={13} />
             </button>
             <span className="tnum min-w-[3em] text-center text-ink-2" aria-live="polite" aria-label={`Zoom ${zoomPct}%`}>
               {zoomPct}%
             </span>
-            <button type="button" className="rounded-full p-1 hover:bg-paper-3 hover:text-ink disabled:opacity-30" onClick={() => changeZoom(viewZoom + 0.1)} disabled={viewZoom >= VIEW_MAX} aria-label="Zoom in">
+            <button type="button" className="press focus-round rounded-full p-1 hover:bg-paper-3 hover:text-ink disabled:opacity-30" onClick={() => changeZoom(viewZoom + 0.1)} disabled={viewZoom >= VIEW_MAX} aria-label="Zoom in">
               <Plus size={13} />
             </button>
-            <button type="button" className={cx("rounded px-1.5 py-0.5 hover:bg-paper-3 hover:text-ink", viewZoom === 1 && "text-ink-2")} onClick={() => setViewZoom(1)}>
+            <button type="button" className={cx("press rounded px-1.5 py-0.5 hover:bg-paper-3 hover:text-ink", viewZoom === 1 && "text-ink-2")} onClick={() => setViewZoom(1)}>
               Fit width
             </button>
-            <button type="button" className="rounded px-1.5 py-0.5 hover:bg-paper-3 hover:text-ink" onClick={fitPage}>
+            <button type="button" className="press rounded px-1.5 py-0.5 hover:bg-paper-3 hover:text-ink" onClick={fitPage}>
               Fit page
             </button>
             {!fill && (
             <Tooltip label={expanded ? "Shorter panel" : "Taller panel"}>
-              <button type="button" className="rounded-full p-1 hover:bg-paper-3 hover:text-ink" onClick={() => setExpanded((v) => !v)} aria-label={expanded ? "Shorter score panel" : "Taller score panel"} aria-pressed={expanded}>
+              <button type="button" className="press focus-round rounded-full p-1 hover:bg-paper-3 hover:text-ink" onClick={() => setExpanded((v) => !v)} aria-label={expanded ? "Shorter score panel" : "Taller score panel"} aria-pressed={expanded}>
                 {expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
               </button>
             </Tooltip>
@@ -761,6 +763,14 @@ export function EngravedScore({
             <span aria-hidden>Follow</span>
             <Toggle size="sm" ariaLabel="Follow playback" checked={follow} onChange={(v) => (v ? backToPlayhead() : stopFollowing())} />
           </div>
+          {!fill && (
+            // how the score answers clicks: a hint, one hover or Tab away, instead of a line under the pages
+            <Tooltip label={SCORE_HELP}>
+              <span role="img" aria-label={`Help: ${SCORE_HELP}`} tabIndex={0} className="focus-round grid h-6 w-6 place-items-center rounded-full text-ink-3 hover:text-ink">
+                <CircleHelp size={14} aria-hidden />
+              </span>
+            </Tooltip>
+          )}
         </div>
       </div>
       {gotoError && (
@@ -798,7 +808,8 @@ export function EngravedScore({
           onScroll={() => requestAnimationFrame(measureView)}
           className={cx(
             "scroll-thin relative overflow-auto bg-paper-3",
-            !fill && "rounded-[var(--radius)] border border-line",
+            // a well for the pages; no border (ADR 0048)
+            !fill && "rounded-[var(--radius-lg)]",
             fill ? "h-full" : expanded ? "h-[calc(100vh-180px)] min-h-[460px]" : "h-[460px]",
           )}
         >
@@ -932,23 +943,18 @@ export function EngravedScore({
             <button
               type="button"
               onClick={backToPlayhead}
-              className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-[12px] text-paper shadow-lg hover:bg-ink-2"
+              className="press focus-round pointer-events-auto flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-[12px] text-paper shadow-md hover:bg-accent-2"
             >
               <Locate size={13} aria-hidden /> Playing bar {playingBar} · Back
             </button>
           </div>
         )}
       </div>
-      <div className={cx("flex flex-wrap items-center justify-between gap-2", fill ? "pointer-events-none absolute bottom-2 left-2 z-20 [&>*]:pointer-events-auto" : "min-h-7 px-1 pt-1.5")}>
-        {!fill && (
-          <p className="text-[11px] text-ink-3">
-            Click a note to set the start point; double-click to play from it. Shift-click a second note to repeat the passage.
-          </p>
-        )}
+      <div className={cx("flex flex-wrap items-center justify-between gap-2", fill ? "pointer-events-none absolute bottom-2 left-2 z-20 [&>*]:pointer-events-auto" : "px-1 pt-1.5 empty:hidden")}>
         {range && onRange && (
-          <span className="flex items-center gap-1.5 rounded-full bg-brass-soft px-2.5 py-1 text-[12px] text-brass-3">
+          <span className="flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-[12px] text-ink">
             <Repeat size={12} aria-hidden /> Repeating bars {rangeLabel}
-            <button type="button" className="-mr-1 rounded-full p-0.5 hover:bg-brass/20" onClick={() => onRange(null)} aria-label="Stop repeating">
+            <button type="button" className="press focus-round -mr-1 rounded-full p-0.5 hover:bg-accent/20" onClick={() => onRange(null)} aria-label="Stop repeating">
               <X size={12} />
             </button>
           </span>

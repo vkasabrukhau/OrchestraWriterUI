@@ -33,6 +33,17 @@ describe("clipSpanFor", () => {
   it("orders and clamps a drawn span", () => {
     expect(clipSpanFor(infoMap, { from: 30, to: 5 }, 4)).toEqual({ start: 5, end: 24 });
   });
+  it("grows a span shorter than a bar (a click or a tiny drag) to one bar, inside the score", () => {
+    expect(clipSpanFor(infoMap, { from: 9, to: 9 }, 4)).toEqual({ start: 9, end: 13 });
+    expect(clipSpanFor(infoMap, { from: 9, to: 10 }, 4)).toEqual({ start: 9, end: 13 });
+    expect(clipSpanFor(infoMap, { from: 23, to: 23.5 }, 4)).toEqual({ start: 20, end: 24 });
+    expect(clipSpanFor(infoMap, { from: 4, to: 8 }, 4)).toEqual({ start: 4, end: 8 });
+  });
+  it("a drawn clip is never a sliver", () => {
+    const clip = createClip(8, 9)!; // one beat
+    expect(clip.start).toEqual({ bar: 3, beat: 1 });
+    expect(clip.end).toEqual({ bar: 4, beat: 1 });
+  });
 });
 
 describe("insertEffect", () => {
@@ -66,7 +77,7 @@ describe("insertEffect", () => {
     // the new clip is selected, and its settings replace the part in the Editor panel (ADR 0039)
     expect(useEditor.getState().selectedId).toBeNull();
     useEditor.setState({ selectedId: "Vc" });
-    expect(insertEffect("spotlight", { at: 0 })).toMatchObject({ effect: "spotlight", parts: ["Vc"], darkness: 0.6 });
+    expect(insertEffect("spotlight", { at: 0 })).toMatchObject({ effect: "spotlight", parts: ["Vc"], darkness: 0.8 });
     useEditor.setState({ selectedId: "Vc" });
     expect(insertEffect("pitch-trail", { at: 0 })).toMatchObject({ effect: "pitch-trail", parts: ["Vc"], heads: {} });
     expect(usePreferences.getState().recentEffects.slice(0, 3)).toEqual(["pitch-trail", "spotlight", "rhythm-line"]);

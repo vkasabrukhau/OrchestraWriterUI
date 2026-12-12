@@ -73,10 +73,6 @@ export function EffectsOverview({ infoMap }: { infoMap: InfoMap }) {
         Effects draw around the glows: note rings, a spotlight, a rhythm line or pitch trails. They never change a glow&rsquo;s brightness or color.
       </p>
 
-      <PropSection title="Add an effect" labelledBy="effects-library-title">
-        <EffectLibrary infoMap={infoMap} />
-      </PropSection>
-
       <PropSection title="When it shows" labelledBy="effects-mode-title">
         <Segmented
           size="sm"
@@ -96,13 +92,8 @@ export function EffectsOverview({ infoMap }: { infoMap: InfoMap }) {
         </p>
       </PropSection>
 
-      <PropSection title="Show on the stage" labelledBy="effects-shown-title">
-        <EffectVisibility size="sm" />
-        <p className="text-[10.5px] leading-relaxed text-ink-3">
-          {display.showMotifs === false
-            ? "All effects are off (Show motifs, in the Motifs section)."
-            : "A hidden effect keeps its clips but isn’t drawn on the stage, in Preview or in the video."}
-        </p>
+      <PropSection title="Add an effect" labelledBy="effects-library-title">
+        <EffectLibrary infoMap={infoMap} />
       </PropSection>
 
       <PropSection
@@ -146,6 +137,14 @@ export function EffectsOverview({ infoMap }: { infoMap: InfoMap }) {
           </ul>
         )}
         {clips.length > 1 && <p className="text-[10.5px] leading-relaxed text-ink-3">Where two clips of the same effect overlap on a part, the one higher in the list wins. Different effects draw together.</p>}
+      </PropSection>
+
+      <PropSection title="Show on the stage" labelledBy="effects-shown-title">
+        <Toggle size="sm" label="Show effects" checked={display.showMotifs !== false} onChange={(v) => useProject.getState().setShowMotifs(v)} />
+        <EffectVisibility size="sm" className="pl-3" />
+        <p className="text-[10.5px] leading-relaxed text-ink-3">
+          {display.showMotifs === false ? "All effects are off." : "A hidden effect keeps its clips but isn’t drawn on the stage, in Preview or in the video."}
+        </p>
       </PropSection>
 
     </div>
@@ -203,7 +202,7 @@ function ClipEditor({
         {typeHidden && (
           <p className="rounded-[var(--radius-sm)] bg-paper-3 px-2.5 py-2 text-[10.5px] leading-relaxed text-ink-2">
             Every {effectName.toLowerCase()} is hidden on the stage.{" "}
-            <button type="button" className="font-semibold text-brass-3 hover:underline" onClick={() => useProject.getState().setEffectHidden(clip.effect, false)}>
+            <button type="button" className="font-semibold text-accent-3 hover:underline" onClick={() => useProject.getState().setEffectHidden(clip.effect, false)}>
               Show {effectName.toLowerCase()}
             </button>
           </p>
@@ -483,7 +482,7 @@ function PartsPicker({ clip, infoMap, edit }: { clip: EffectClip; infoMap: InfoM
                 {section}
                 <button
                   type="button"
-                  className="text-[10.5px] font-medium text-brass-3 hover:underline"
+                  className="text-[10.5px] font-medium text-accent-3 hover:underline"
                   onClick={() => setParts(all ? clip.parts.filter((id) => !parts.some((p) => p.id === id)) : [...clip.parts, ...parts.map((p) => p.id)])}
                 >
                   {all ? "None" : "All"}
@@ -493,9 +492,9 @@ function PartsPicker({ clip, infoMap, edit }: { clip: EffectClip; infoMap: InfoM
                 {parts.map((p) => (
                   <li key={p.id}>
                     <label className={cx("flex cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-1 py-0.5 text-[11.5px] text-ink hover:bg-paper-3", !visible.has(p.id) && "text-ink-3")}>
-                      <input type="checkbox" checked={chosen.has(p.id)} onChange={(e) => toggle(p.id, e.target.checked)} className="accent-[var(--color-brass)]" />
+                      <input type="checkbox" checked={chosen.has(p.id)} onChange={(e) => toggle(p.id, e.target.checked)} className="accent-[var(--color-accent)]" />
                       <span className="truncate">{p.name}</span>
-                      {isNoteRings(clip) && clip.partLooks[p.id] && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brass" title="Has its own look" aria-label="has its own look" />}
+                      {isNoteRings(clip) && clip.partLooks[p.id] && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent" title="Has its own look" aria-label="has its own look" />}
                       {!visible.has(p.id) && <span className="ml-auto text-[10px]">Hidden</span>}
                     </label>
                   </li>
@@ -610,7 +609,7 @@ function LookFields({
             />
           ))}
           {look.color && (
-            <button type="button" className="ml-1 text-[10.5px] text-brass-3 hover:underline" onClick={() => onChange({ color: undefined })}>
+            <button type="button" className="ml-1 text-[10.5px] text-accent-3 hover:underline" onClick={() => onChange({ color: undefined })}>
               {inherit ? "Same as clip" : "Auto"}
             </button>
           )}

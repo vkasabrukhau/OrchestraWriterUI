@@ -27,7 +27,7 @@ export function recomputeSuggestion(items: PendingItem[], landingOf: (m: { measu
   return { ranges, markers: items.length, label: recomputeLabel(ranges, items.length) };
 }
 
-/** The non-blocking suggestion in the toolbar. It never runs by itself. */
+/** The non-blocking suggestion in the toolbar. It never runs by itself. Quiet, because Continue is the view's one primary action (ADR 0048). */
 export function RecomputeSuggestion() {
   const sync = useProject((s) => s.sync);
   const infoMap = useProject((s) => s.infoMap);
@@ -48,7 +48,7 @@ export function RecomputeSuggestion() {
   return (
     <div className="flex items-center gap-2" role="status">
       <span className="sr-only">Markers are waiting to be applied.</span>
-      <Button size="sm" leading={<RefreshCw size={12} />} onClick={() => recompute(suggestion.ranges)} disabled={running} data-recompute-button>
+      <Button variant="secondary" size="sm" leading={<RefreshCw size={12} />} onClick={() => recompute(suggestion.ranges)} disabled={running} data-recompute-button>
         {suggestion.label}
       </Button>
     </div>

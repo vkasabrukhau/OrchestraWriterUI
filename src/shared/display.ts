@@ -7,7 +7,7 @@
  * fields gets one color group per section (the section's color, a flat rule),
  * no movement change and no transforms, so it looks exactly as before.
  */
-import type { DisplaySettings } from "./project-file";
+import type { DisplaySettings, StageText } from "./project-file";
 import { DEFAULT_SECTION_COLORS, SECTIONS, type Section } from "./sections";
 import { ARRANGEMENT_PRESET_IDS } from "./arrangement";
 import { MotifEffectsShapeError, parseMotifEffects } from "./motif-effects";
@@ -116,7 +116,35 @@ export interface Transform {
   invert?: boolean;
   /** the layer (track) it sits on (ADR 0033); missing or unknown → the bottom layer */
   layer?: string;
+  /** text the user writes and places on the stage, shown while the transform is (ADR 0050) */
+  label?: TransformLabel;
 }
+
+/**
+ * A transform's on-screen label (ADR 0050): free text placed on the stage,
+ * drawn on the stage and in the video while its transform is, fading with it.
+ */
+export interface TransformLabel {
+  /** 1–200 characters; new lines break it */
+  text: string;
+  /** anchor, normalized to the stage: x is the left, center or right edge (by `align`), y the vertical center */
+  x: number;
+  y: number;
+  /** px on a 1280-wide stage, scaled with it */
+  size: number;
+  font: "serif" | "sans";
+  bold: boolean;
+  italic: boolean;
+  /** #rrggbb */
+  color: string;
+  align: "left" | "center" | "right";
+  /** a dark rounded box behind the text */
+  box: boolean;
+}
+
+export const LABEL_TEXT_MAX = 200;
+export const LABEL_SIZE_RANGE = { min: 12, max: 96 } as const;
+export const DEFAULT_TRANSFORM_LABEL: TransformLabel = { text: "", x: 0.5, y: 0.12, size: 28, font: "serif", bold: false, italic: false, color: "#f3ead8", align: "center", box: false };
 
 /**
  * A Timeline layer (ADR 0033): a track of transforms that don't overlap.
@@ -360,7 +388,32 @@ function readTransform(v: unknown, name: string): Transform {
     if (typeof v.invert !== "boolean") fail(`${name}.invert must be true or false`);
     if (v.invert) out.invert = true;
   }
+  if (v.label !== undefined) out.label = readLabel(v.label, `${name}.label`);
   return out;
+}
+
+function readLabel(v: unknown, name: string): TransformLabel {
+  if (!isObj(v)) fail(`${name} must be an object`);
+  const bool = (x: unknown, field: string) => {
+    if (typeof x !== "boolean") fail(`${name}.${field} must be true or false`);
+    return x;
+  };
+  const oneOf = <T extends string>(x: unknown, options: readonly T[], field: string): T => {
+    if (typeof x !== "string" || !(options as readonly string[]).includes(x)) fail(`${name}.${field} must be one of ${options.join(", ")}`);
+    return x as T;
+  };
+  return {
+    text: str(v.text, `${name}.text`, LABEL_TEXT_MAX),
+    x: num(v.x, `${name}.x`, 0, 1),
+    y: num(v.y, `${name}.y`, 0, 1),
+    size: num(v.size, `${name}.size`, LABEL_SIZE_RANGE.min, LABEL_SIZE_RANGE.max),
+    font: oneOf(v.font, ["serif", "sans"] as const, "font"),
+    bold: bool(v.bold, "bold"),
+    italic: bool(v.italic, "italic"),
+    color: hex(v.color, `${name}.color`),
+    align: oneOf(v.align, ["left", "center", "right"] as const, "align"),
+    box: bool(v.box, "box"),
+  };
 }
 
 /** The ADR 0030 fields, strictly; unknown keys are dropped. */
@@ -466,7 +519,34 @@ export function parseDisplay(body: unknown): DisplaySettings {
     ...(layout ? { layout } : {}),
     ...readDisplayExtras(body),
     ...readEffectExtras(body),
+    ...(body.stageText !== undefined ? { stageText: readStageText(body.stageText) } : {}),
   };
+}
+
+const STAGE_TEXT_SWITCHES = ["colorKey", "notes", "effectsKey", "caption", "barNumber"] as const;
+const STAGE_TEXT_WORDS = ["effectsKeyTitle", "captionTitle"] as const;
+export const STAGE_TEXT_MAX = 120;
+
+/** `display.stageText` (ADR 0051): switches and wording, each optional; unknown keys dropped. */
+export function readStageText(v: unknown): StageText {
+  if (!isObj(v)) fail("stageText must be an object");
+  const out: StageText = {};
+  for (const key of STAGE_TEXT_SWITCHES) {
+    if (v[key] === undefined) continue;
+    if (typeof v[key] !== "boolean") fail(`stageText.${key} must be true or false`);
+    out[key] = v[key] as boolean;
+  }
+  for (const key of STAGE_TEXT_WORDS) {
+    if (v[key] === undefined) continue;
+    if (typeof v[key] !== "string" || (v[key] as string).length > STAGE_TEXT_MAX) fail(`stageText.${key} must be text of at most ${STAGE_TEXT_MAX} characters`);
+    out[key] = v[key] as string;
+  }
+  return out;
+}
+
+/** Whether one piece of stage text shows (absent = shown). */
+export function stageTextOn(display: { stageText?: StageText }, key: (typeof STAGE_TEXT_SWITCHES)[number]): boolean {
+  return display.stageText?.[key] !== false;
 }
 
 /** Motif and effect-clip settings (ADR 0035, ADR 0036): each optional, each replaced by its checked copy. */
@@ -516,6 +596,13 @@ export function sanitizeDisplayExtras<T extends Record<string, unknown>>(display
       Object.assign(out, readDisplayExtras({ [key]: out[key] }));
     } catch {
       delete out[key];
+    }
+  }
+  if (out.stageText !== undefined) {
+    try {
+      out.stageText = readStageText(out.stageText);
+    } catch {
+      delete out.stageText;
     }
   }
   return out as T;

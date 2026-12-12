@@ -11,85 +11,29 @@ import { hueEnds, hueFromEnds, hueTurned, ruleStrip } from "@/lib/visualizer/glo
 import { hueRangeOverlaps } from "@/lib/editor/group-colors";
 import { useCustomizeUi, type PickTarget } from "@/lib/store/customize-ui";
 import { cx } from "@/lib/utils/format";
-import { Slider } from "@/components/ui/Slider";
 import { Segmented } from "@/components/ui/Segmented";
-import { FieldBox, bareInput } from "@/components/editor/parts";
+import { Toggle } from "@/components/ui/Toggle";
+import { EditorButton, FieldBox, bareInput } from "@/components/editor/parts";
+import { Blocks, Caption, Row, SliderRow, Stack, SwitchRow, TextButton, segmentedFull, tickBox, underControls } from "./fields";
 import { PaletteColor } from "./palette";
 
 /* Pieces shared by the color groups, the whole-piece movement and transforms (ADR 0030). */
 
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+
+// EditorPanel.tsx still imports these from here
+export { Row };
+
+/** A titled group of rows (the Display view's Positions and Look still use it). */
 export function Group({ title, region, children, hint }: { title: string; region?: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <div role={region ? "region" : undefined} aria-label={region} className="space-y-1.5">
-      <h3 className="text-[11.5px] font-medium text-ink-2">{title}</h3>
-      {hint && <p className="text-[11.5px] leading-snug text-ink-2">{hint}</p>}
+      <h3 className="text-[11px] font-medium text-ink-3">{title}</h3>
+      {hint && <p className="text-[11.5px] leading-snug text-ink-3">{hint}</p>}
       {children}
     </div>
   );
 }
-
-export function Row({ label, children, htmlFor }: { label: string; children: ReactNode; htmlFor?: string }) {
-  return (
-    <div className="flex min-h-7 items-center gap-2">
-      <label htmlFor={htmlFor} className="w-20 shrink-0 truncate text-[12px] text-ink-2">
-        {label}
-      </label>
-      <div className="flex min-w-0 flex-1 items-center gap-2">{children}</div>
-    </div>
-  );
-}
-
-export function LinkButton({ children, onClick, disabled, className }: { children: ReactNode; onClick: () => void; disabled?: boolean; className?: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={cx("text-[12px] font-medium text-brass-3 hover:underline disabled:cursor-default disabled:text-ink-4 disabled:no-underline", className)}
-    >
-      {children}
-    </button>
-  );
-}
-
-/** A slider with its value beside it; clicking the value puts the default back. */
-export function SliderRow({
-  label,
-  value,
-  min,
-  max,
-  step,
-  format,
-  onChange,
-  reset,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  format: (v: number) => string;
-  onChange: (v: number, merge: boolean) => void;
-  reset?: number;
-}) {
-  return (
-    <Row label={label}>
-      <Slider value={value} onChange={(v) => onChange(v, true)} min={min} max={max} step={step} ariaLabel={label} formatValue={format} className="h-5 flex-1" />
-      <button
-        type="button"
-        onClick={() => reset !== undefined && onChange(reset, false)}
-        disabled={reset === undefined}
-        title={reset !== undefined ? `Back to ${format(reset)}` : undefined}
-        aria-label={`${label} ${format(value)}${reset !== undefined ? `. Reset to ${format(reset)}` : ""}`}
-        className="tnum w-11 shrink-0 text-right text-[12px] text-ink-2 enabled:hover:text-ink"
-      >
-        {format(value)}
-      </button>
-    </Row>
-  );
-}
-
-const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 const BY_LABEL: Record<By, string> = { none: "Nothing", pitch: "Pitch", instrument: "Instrument", dynamic: "Dynamic" };
 const ENDS: Record<By, [string, string]> = { none: ["", ""], pitch: ["low", "high"], instrument: ["first part", "last part"], dynamic: ["pp", "fff"] };
@@ -114,14 +58,15 @@ export function RuleStrip({ rule, base, compact }: { rule: ColorRule; base: stri
   const colors = useMemo(() => (by === "none" ? [base] : ruleStrip(rule, base, 9)), [rule, base, by]);
   const [lo, hi] = ENDS[by];
   return (
-    <div className="space-y-0.5" aria-hidden>
-      <div className="flex h-3 overflow-hidden rounded-[var(--radius-xs)] border border-line">
+    <div className="space-y-1" aria-hidden>
+      {/* the hairline keeps a pale color's edge on the paper */}
+      <div className={cx("flex overflow-hidden rounded-full ring-1 ring-line", compact ? "h-2.5" : "h-3")}>
         {colors.map((c, i) => (
           <span key={i} className="flex-1" style={{ background: c }} />
         ))}
       </div>
       {by !== "none" && !compact && (
-        <div className="flex justify-between text-[11px] text-ink-2">
+        <div className="flex justify-between text-[11px] text-ink-3">
           <span>{lo}</span>
           <span>{hi}</span>
         </div>
@@ -140,35 +85,38 @@ function HueEnds({ idPrefix, hue, onChange }: { idPrefix: string; hue: HueRow; o
   const [lo, hi] = ENDS[hue.by];
   const ends = Boolean(hue.low && hue.high);
   return (
-    <div className="space-y-1.5">
+    <>
       <Row label={`At ${lo}`}>
         <PaletteColor value={low} onChange={(c) => onChange(hueFromEnds(hue, c, high), `${idPrefix}:hue-low`)} onPick={(c) => onChange(hueFromEnds(hue, c, high))} label={`Color at ${lo}`} />
       </Row>
       <Row label={`At ${hi}`}>
         <PaletteColor value={high} onChange={(c) => onChange(hueFromEnds(hue, low, c), `${idPrefix}:hue-high`)} onPick={(c) => onChange(hueFromEnds(hue, low, c))} label={`Color at ${hi}`} />
+        <span className="ml-auto flex items-center">
+          <TextButton onClick={() => onChange(hueFromEnds(hue, high, low))} className="-mr-1.5">
+            <ArrowLeftRight size={12} aria-hidden />
+            Swap ends
+          </TextButton>
+        </span>
       </Row>
-      <p className="pl-22 text-[11.5px] leading-snug text-ink-2">The ends set the color; each part keeps its own shade, and brightness still shows the dynamic.</p>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-22 text-[11.5px]">
-        <button type="button" onClick={() => onChange(hueFromEnds(hue, high, low))} className="flex items-center gap-1 text-brass-3 hover:underline">
-          <ArrowLeftRight size={11} aria-hidden />
-          Swap ends
-        </button>
-        <label className="flex items-center gap-1.5 text-ink-2">
-          <input type="checkbox" checked={Boolean(hue.long)} onChange={(e) => onChange(hueFromEnds(hue, low, high, e.target.checked))} className="h-3.5 w-3.5 accent-brass" />
-          Long way round
-        </label>
-        {ends && (
-          <button type="button" onClick={() => onChange({ base: hue.base, by: hue.by, spread: Math.min(180, Math.round(hue.spread / 5) * 5) })} className="text-brass-3 hover:underline">
+      <SwitchRow
+        label="Long way round"
+        hint="The ends set the color; each part keeps its own shade, and depth still shows the dynamic. Long way round blends through the other side of the color wheel."
+        checked={Boolean(hue.long)}
+        onChange={(long) => onChange(hueFromEnds(hue, low, high, long))}
+      />
+      {ends && (
+        <div className="flex min-h-7 items-center">
+          <TextButton onClick={() => onChange({ base: hue.base, by: hue.by, spread: Math.min(180, Math.round(hue.spread / 5) * 5) })} className="-ml-1.5">
             Use ± spread
-          </button>
-        )}
-      </div>
-    </div>
+          </TextButton>
+        </div>
+      )}
+    </>
   );
 }
 
 /**
- * The three rule rows (hue, saturation, brightness). In a transform each row
+ * The three rule rows (hue, saturation, depth). In a transform each row
  * may be left "as is" (`optional`): then it shows a switch and is missing from
  * the partial rule.
  */
@@ -202,30 +150,29 @@ export function RuleRows({
     else next[key] = row;
     onChange(next, merge);
   };
-  const toggleRow = <K extends keyof ColorRule>(key: K) =>
+  /** the row's on/off switch (transforms only): off leaves the row as it is; `name` is what it changes */
+  const toggleRow = <K extends keyof ColorRule>(key: K, name: string) =>
     optional ? (
-      <label className="flex items-center gap-1.5 text-[11.5px] text-ink-2">
-        <input type="checkbox" checked={rule[key] !== undefined} onChange={(e) => set(key, e.target.checked ? fallback[key] : undefined)} className="h-3.5 w-3.5 accent-brass" />
-        Change
-      </label>
-    ) : null;
+      <Toggle size="sm" checked={rule[key] !== undefined} onChange={(on) => set(key, on ? fallback[key] : undefined)} ariaLabel={`Change ${name}`} />
+    ) : undefined;
 
   const hue: HueRow | undefined = rule.hue;
   const sat: SaturationRow | undefined = rule.saturation;
   const bri: BrightnessRow | undefined = rule.brightness;
   const full: ColorRule = { ...fallback, ...rule };
   const overlaps = hue ? hueRangeOverlaps(hue.base, hue.spread, otherBases) : false;
+  const written = bri?.by === "dynamic" && bri.from === 0 && bri.to === 1;
 
   return (
-    <div className="space-y-3">
-      {(hue || sat) && <RuleStrip rule={full} base={full.hue.base} />}
-
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <h4 className="text-[12px] font-medium text-ink">Hue</h4>
-          {toggleRow("hue")}
-        </div>
-        {hue ? (
+    <Blocks>
+      <div>
+        {(hue || sat) && (
+          <div className="pb-1.5">
+            <RuleStrip rule={full} base={full.hue.base} />
+          </div>
+        )}
+        <Caption detail={toggleRow("hue", "hue")}>Hue</Caption>
+        {hue && (
           <>
             <Row label="Color">
               <PaletteColor value={hue.base} onChange={(c) => set("hue", turnDrag(hue, c), `${idPrefix}:hue-base`)} onPick={(c) => set("hue", hueTurned(hue, c))} label="Hue color" />
@@ -247,22 +194,17 @@ export function RuleRows({
               />
             )}
             {(overlaps || hue.spread > 60) && (
-              <p className="text-[11.5px] leading-snug text-ink-2">
+              <p className="pt-1 text-[11.5px] leading-snug text-ink-3">
                 {overlaps ? "This range reaches another group's color, so the two can be hard to tell apart when many parts play." : "Wide spreads make a group harder to pick out."}
               </p>
             )}
           </>
-        ) : (
-          <p className="text-[11.5px] text-ink-2">As is</p>
         )}
       </div>
 
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <h4 className="text-[12px] font-medium text-ink">Saturation</h4>
-          {toggleRow("saturation")}
-        </div>
-        {sat ? (
+      <div>
+        <Caption detail={toggleRow("saturation", "saturation")}>Saturation</Caption>
+        {sat && (
           <>
             <Row label="Varies by" htmlFor={`${idPrefix}-sat-by`}>
               <BySelect id={`${idPrefix}-sat-by`} label="Saturation varies by" value={sat.by} onChange={(by) => set("saturation", { ...sat, by, from: by === "none" ? sat.base : 0.4, to: by === "none" ? sat.base : 1 })} />
@@ -276,30 +218,24 @@ export function RuleRows({
               </>
             )}
           </>
-        ) : (
-          <p className="text-[11.5px] text-ink-2">As is</p>
         )}
       </div>
 
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <h4 className="text-[12px] font-medium text-ink">Brightness</h4>
-          {toggleRow("brightness")}
-        </div>
-        {bri ? (
+      <div>
+        {/* the stage shows the written dynamic as depth of color (ADR 0048); the saved row is still `brightness` */}
+        <Caption detail={toggleRow("brightness", "depth")}>Depth</Caption>
+        {bri && (
           <>
-            <Row label="Follows" htmlFor={`${idPrefix}-bri-by`}>
+            <Row label="Follows" hint={written ? "The written dynamic, pp to fff, as in the score: the louder, the deeper the color." : undefined} htmlFor={`${idPrefix}-bri-by`}>
               <BySelect
                 id={`${idPrefix}-bri-by`}
-                label="Brightness follows"
+                label="Depth follows"
                 first="Fixed"
                 value={bri.by}
                 onChange={(by) => set("brightness", by === "dynamic" ? { by, from: 0, to: 1 } : by === "none" ? { by, from: 0.6, to: 0.6 } : { by, from: 0.2, to: 1 })}
               />
             </Row>
-            {bri.by === "dynamic" && bri.from === 0 && bri.to === 1 ? (
-              <p className="text-[11.5px] leading-snug text-ink-2">The written dynamic, pp to fff, as in the score.</p>
-            ) : bri.by === "none" ? (
+            {written ? null : bri.by === "none" ? (
               <SliderRow label="Level" value={bri.to} min={0} max={1} step={0.05} format={pct} onChange={(v, merge) => set("brightness", { ...bri, from: v, to: v }, merge ? `${idPrefix}:bri` : undefined)} />
             ) : (
               <>
@@ -323,15 +259,12 @@ export function RuleRows({
                 />
               </>
             )}
-            {!(bri.by === "dynamic" && bri.from === 0 && bri.to === 1) && (
-              <p className="text-[11.5px] leading-snug text-ink-2">Not the written dynamic: the legend says so, and these parts’ labels drop the dynamic. Silent parts stay dark.</p>
-            )}
+            {/* the display stops matching the score here: say so in the open */}
+            {!written && <p className="pt-1 text-[11.5px] leading-snug text-ink-3">Not the written dynamic: the legend says so, and these parts’ labels drop the dynamic. Silent parts stay empty.</p>}
           </>
-        ) : (
-          <p className="text-[11.5px] text-ink-2">As is</p>
         )}
       </div>
-    </div>
+    </Blocks>
   );
 }
 
@@ -354,26 +287,29 @@ export function TargetPicker({ infoMap, display, target, onChange, label = "Appl
     onChange({ kind: target.kind, ids: next } as Target);
   };
   return (
-    <Group title={label}>
-      <Segmented<TargetKind>
-        size="sm"
-        ariaLabel={label}
-        value={target.kind}
-        onChange={switchKind}
-        options={[
-          { value: "all", label: "All" },
-          { value: "sections", label: "Sections" },
-          { value: "groups", label: "Groups" },
-          { value: "parts", label: "Parts" },
-        ]}
-      />
+    <div className="space-y-1.5">
+      <Stack label={label}>
+        <Segmented<TargetKind>
+          size="sm"
+          ariaLabel={label}
+          value={target.kind}
+          onChange={switchKind}
+          options={[
+            { value: "all", label: "All" },
+            { value: "sections", label: "Sections" },
+            { value: "groups", label: "Groups" },
+            { value: "parts", label: "Parts" },
+          ]}
+          className={segmentedFull}
+        />
+      </Stack>
       {target.kind === "sections" && (
         <ChipList items={sections.map((s) => ({ id: s, label: s }))} selected={ids} onToggle={toggle} />
       )}
       {target.kind === "groups" && <ChipList items={groups.map((g) => ({ id: g.id, label: g.name }))} selected={ids} onToggle={toggle} />}
       {target.kind === "parts" && <PartChecklist infoMap={infoMap} display={display} selected={ids} onChange={(next) => onChange({ kind: "parts", ids: next })} />}
-      {target.kind !== "all" && ids.length === 0 && <p className="text-[11.5px] text-ink-2">Applies to no parts yet: pick some above.</p>}
-    </Group>
+      {target.kind !== "all" && ids.length === 0 && <p className="text-[11.5px] text-ink-3">Applies to no parts yet: pick some above.</p>}
+    </div>
   );
 }
 
@@ -388,7 +324,7 @@ function ChipList({ items, selected, onToggle }: { items: { id: string; label: s
             type="button"
             aria-pressed={on}
             onClick={() => onToggle(it.id, !on)}
-            className={cx("h-6 rounded-full border px-2 text-[11.5px]", on ? "border-ink bg-ink text-paper" : "border-line-strong text-ink-2 hover:text-ink")}
+            className={cx("press focus-round h-6 rounded-full px-2.5 text-[11.5px] font-medium", on ? "bg-accent text-paper" : "bg-paper-3 text-ink-2 hover:bg-paper-4 hover:text-ink")}
           >
             {it.label}
           </button>
@@ -416,25 +352,25 @@ export function PartChecklist({ infoMap, display, selected, onChange }: { infoMa
     onChange(infoMap.instruments.map((i) => i.id).filter((id) => next.has(id)));
   };
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       {infoMap.instruments.length > 12 && (
         <FieldBox>
           <Search size={12} className="shrink-0 text-ink-3" aria-hidden />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a part" aria-label="Find a part to tick" className={bareInput} />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a part" aria-label="Find a part to tick" className={cx(bareInput, "[&::-webkit-search-cancel-button]:hidden")} />
         </FieldBox>
       )}
-      <div className="max-h-56 space-y-1 overflow-y-auto pr-1">
+      <div className="scroll-thin -mx-1.5 max-h-56 overflow-y-auto">
         {sections.map((g) => {
           const all = g.parts.every((p) => set.has(p.id));
           return (
             <div key={g.section}>
-              <label className="flex h-6 items-center gap-1.5 text-[12px] font-semibold text-ink-2">
-                <input type="checkbox" checked={all} onChange={(e) => setMany(g.parts.map((p) => p.id), e.target.checked)} className="h-3.5 w-3.5 accent-brass" />
+              <label className="flex h-7 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-1.5 text-[12px] font-medium text-ink-2 hover:bg-paper-3">
+                <input type="checkbox" checked={all} onChange={(e) => setMany(g.parts.map((p) => p.id), e.target.checked)} className={tickBox} />
                 {g.section}
               </label>
               {g.parts.map((p) => (
-                <label key={p.id} className="flex h-6 items-center gap-1.5 pl-4 text-[12px] text-ink">
-                  <input type="checkbox" checked={set.has(p.id)} onChange={(e) => setMany([p.id], e.target.checked)} className="h-3.5 w-3.5 accent-brass" />
+                <label key={p.id} className="flex h-7 cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] pl-5.5 pr-1.5 text-[12px] text-ink hover:bg-paper-3">
+                  <input type="checkbox" checked={set.has(p.id)} onChange={(e) => setMany([p.id], e.target.checked)} className={tickBox} />
                   <span className="truncate">{p.name}</span>
                 </label>
               ))}
@@ -454,31 +390,25 @@ export function PullControls({ pull, onChange, pick }: { pull: Pull | null; onCh
   const isPicking = picking !== null && picking.kind === pick.kind && (pick.kind === "movement" || (picking.kind === "transform" && picking.id === pick.id));
   const setPicking = useCustomizeUi((s) => s.setPicking);
   return (
-    <div className="space-y-1.5">
-      <label className="flex min-h-7 items-center gap-2 text-[12px] text-ink">
-        <input type="checkbox" checked={pull !== null} onChange={(e) => onChange(e.target.checked ? { x: 0.5, y: 0.45, strength: 0.5 } : null)} className="h-3.5 w-3.5 accent-brass" />
-        Pull toward a point
-      </label>
+    <>
+      <SwitchRow
+        label="Pull toward a point"
+        hint={`Parts drift toward the point while they play, further the louder the written dynamic, and settle back when they stop. At 100% a loud part goes ${Math.round(PULL_MAX * 100)}% of the way, so parts never pile up. Seats don’t change.`}
+        checked={pull !== null}
+        onChange={(on) => onChange(on ? { x: 0.5, y: 0.45, strength: 0.5 } : null)}
+      />
       {pull && (
         <>
-          <div className="flex flex-wrap items-center gap-2 pl-5">
-            <button
-              type="button"
-              onClick={() => setPicking(isPicking ? null : pick)}
-              aria-pressed={isPicking}
-              className={cx(
-                "flex h-7 items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 text-[12px]",
-                isPicking ? "border-brass bg-brass-soft text-ink" : "border-line-strong text-ink hover:bg-paper-3",
-              )}
-            >
-              <Crosshair size={12} aria-hidden />
-              {isPicking ? "Click the stage… (Esc)" : "Pick on stage"}
-            </button>
-            <LinkButton onClick={() => onChange({ ...pull, x: 0.5, y: 0.45 })}>Center</LinkButton>
-          </div>
-          <div className="grid grid-cols-2 gap-2 pl-5">
-            <PercentInput label="Point X" value={pull.x} onCommit={(x) => onChange({ ...pull, x })} />
-            <PercentInput label="Point Y" value={pull.y} onCommit={(y) => onChange({ ...pull, y })} />
+          <Row label="Point">
+            <PercentInput label="Point X" axis="X" value={pull.x} onCommit={(x) => onChange({ ...pull, x })} />
+            <PercentInput label="Point Y" axis="Y" value={pull.y} onCommit={(y) => onChange({ ...pull, y })} />
+          </Row>
+          <div className={cx("flex min-h-8 items-center gap-1.5", underControls)}>
+            <EditorButton onClick={() => setPicking(isPicking ? null : pick)} aria-pressed={isPicking} variant={isPicking ? "ghost" : "outline"} className={cx("min-w-0", isPicking && "bg-accent-soft")}>
+              <Crosshair size={12} className="shrink-0" aria-hidden />
+              <span className="truncate">{isPicking ? "Click the stage… (Esc)" : "Pick on stage"}</span>
+            </EditorButton>
+            <TextButton onClick={() => onChange({ ...pull, x: 0.5, y: 0.45 })}>Center</TextButton>
           </div>
           <SliderRow
             label="Strength"
@@ -490,14 +420,13 @@ export function PullControls({ pull, onChange, pick }: { pull: Pull | null; onCh
             onChange={(strength, merge) => onChange({ ...pull, strength }, merge ? "pull-strength" : undefined)}
             reset={0.5}
           />
-          <p className="pl-1 text-[11.5px] leading-snug text-ink-2">Parts drift toward the point while they play, further the louder the written dynamic, and settle back when they stop. At 100% a loud part goes {Math.round(PULL_MAX * 100)}% of the way, so parts never pile up. Seats don’t change.</p>
         </>
       )}
-    </div>
+    </>
   );
 }
 
-function PercentInput({ label, value, onCommit }: { label: string; value: number; onCommit: (v: number) => void }) {
+function PercentInput({ label, axis, value, onCommit }: { label: string; axis: string; value: number; onCommit: (v: number) => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const commit = () => {
     if (draft === null) return;
@@ -506,23 +435,25 @@ function PercentInput({ label, value, onCommit }: { label: string; value: number
     setDraft(null);
   };
   return (
-    <label className="flex items-center gap-1.5 text-[12px] text-ink-2">
-      {label}
-      <FieldBox className="w-16">
-        <input
-          inputMode="decimal"
-          value={draft ?? String(Math.round(value * 100))}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commit();
-            if (e.key === "Escape") setDraft(null);
-          }}
-          aria-label={label}
-          className={cx(bareInput, "tnum")}
-        />
-        <span className="text-[11px] text-ink-3">%</span>
-      </FieldBox>
-    </label>
+    <FieldBox className="min-w-0 flex-1">
+      <span className="text-[11px] text-ink-3" aria-hidden>
+        {axis}
+      </span>
+      <input
+        inputMode="decimal"
+        value={draft ?? String(Math.round(value * 100))}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit();
+          if (e.key === "Escape") setDraft(null);
+        }}
+        aria-label={label}
+        className={cx(bareInput, "tnum")}
+      />
+      <span className="text-[11px] text-ink-3" aria-hidden>
+        %
+      </span>
+    </FieldBox>
   );
 }

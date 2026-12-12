@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/api", () => ({ api: { updateProfile: vi.fn(() => Promise.resolve({})) } }));
 
 import { PRESET_PALETTES, allPalettes, readPalettes } from "@/shared/palettes";
-import { PREFERENCES_SAVE_DEBOUNCE_MS, usePreferences } from "@/lib/store/preferences";
+import { PREFERENCES_SAVE_DEBOUNCE_MS, nextPaletteName, usePreferences } from "@/lib/store/preferences";
 import { api } from "@/lib/api";
 
 describe("palettes (ADR 0034)", () => {
@@ -24,6 +24,16 @@ describe("palettes (ADR 0034)", () => {
     expect(() => readPalettes([{ id: "pal-1", name: "a", colors: ["red"] }], true)).toThrow(/colors/);
     expect(() => readPalettes([good, good], true)).toThrow(/id/);
     expect(allPalettes([good]).length).toBe(PRESET_PALETTES.length + 1);
+  });
+});
+
+describe("new palette names", () => {
+  it("take the lowest free number, so a deleted one's number is reused and none repeats", () => {
+    const pal = (name: string) => ({ id: `pal-${name}`, name, colors: ["#000000"] });
+    expect(nextPaletteName([])).toBe("My palette 1");
+    // two palettes, the first deleted: the old count + 1 would repeat "My palette 2"
+    expect(nextPaletteName([pal("My palette 2")])).toBe("My palette 1");
+    expect(nextPaletteName([pal("My palette 1"), pal("my palette 2"), pal("Warm copy")])).toBe("My palette 3");
   });
 });
 

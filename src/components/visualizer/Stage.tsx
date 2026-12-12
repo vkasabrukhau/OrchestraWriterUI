@@ -13,9 +13,14 @@ import {
   buildEffectLayers,
   computeLabels,
   drawEffects,
+  EFFECTS_BLEND,
+  hexToUnitRgb,
+  labelInk,
   drawGuides,
   effectSprites,
   hasEffects,
+  isJoiningScript,
+  LABEL_METRICS,
   measureAtScoreTime,
   motifKeyAt,
   partColor,
@@ -29,6 +34,10 @@ import {
   type StageLabel,
   type StagePalette,
 } from "@/lib/visualizer";
+import { resolveLabelStyle, visibleSections, type LabelStyle } from "@/lib/visualizer/labels";
+import { colorKey, sectionColorsOf } from "@/lib/visualizer/scene";
+import { stageTextOn } from "@/shared/display";
+import { drawTransformLabels, transformLabelsAt } from "@/lib/visualizer/transform-labels";
 import {
   composeFrame,
   displayLayer,
@@ -48,7 +57,8 @@ import type { GlowSources } from "@/lib/visualizer/glow/useGlowSources";
 import { cx } from "@/lib/utils/format";
 import { NUDGE_STEP, clampPosition } from "@/lib/editor/commands";
 import { Dyn } from "@/components/music/Dyn";
-import { LadderDots } from "@/components/music/DynamicLegend";
+import { Button } from "@/components/ui/Button";
+import { EXPORT_LOGICAL } from "@/lib/export/frames";
 import { MotifKey } from "./MotifKey";
 
 export type { StageLabel } from "@/lib/visualizer";
@@ -56,6 +66,8 @@ export type { StageLabel } from "@/lib/visualizer";
 export interface StageProps {
   infoMap: InfoMap;
   display: DisplaySettings;
+  /** the project title: when given, the stage shows the video's caption and color key too, as display.stageText says (ADR 0051) */
+  title?: string;
   /** score-time clock (bar counter, captions); default: the transport time */
   clock?: () => number;
   /**
@@ -77,9 +89,9 @@ export interface StageProps {
   locked?: boolean;
   /** accessible name; with `interactive` the stage is focusable so the editor can scope arrow-key nudging to it */
   ariaLabel?: string;
-  /** steady arrangement view: every visible part lit at 0.55 at its base position (Customize when paused) */
+  /** steady arrangement view: every visible part inked at 0.55 at its base position (Customize when paused) */
   previewAll?: boolean;
-  showLegend?: boolean;
+  /** draw the seating-plan arcs: an editing aid (Customize's "Seating guide"), off by default and never in video (ADR 0049) */
   showSeating?: boolean;
   onMeasure?: (measure: number) => void;
   /** throttled (~10 Hz) per-part frame data for side panels */
@@ -98,6 +110,8 @@ export interface StageProps {
   renderScale?: number;
   /** false: keep the clock, bar counter and part activity running without drawing (a collapsed panel) */
   draw?: boolean;
+  /** with every part hidden, the stage says so and offers this as "Show all" (Customize, Preview) */
+  onShowAll?: () => void;
 }
 
 const LABEL_HZ = 10;
@@ -106,6 +120,7 @@ const MAX_DPR = 2;
 export function Stage({
   infoMap,
   display,
+  title,
   clock,
   sources,
   className,
@@ -118,8 +133,7 @@ export function Stage({
   locked,
   ariaLabel,
   previewAll,
-  showLegend,
-  showSeating = true,
+  showSeating = false,
   onMeasure,
   onFrame,
   labelMode,
@@ -129,21 +143,24 @@ export function Stage({
   showDynamics = true,
   renderScale = 1,
   draw = true,
+  onShowAll,
 }: StageProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
-  // effects overlay (ADR 0039): between the glows and the guides, blended additively
+  // effects overlay (ADR 0039): between the glows and the guides, multiplied on like ink (ADR 0048)
   const effectsRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<WebGLGlowRenderer | null>(null);
   const paletteRef = useRef<StagePalette | null>(null);
+  const labelStyleRef = useRef<LabelStyle | null>(null);
   const displayRef = useRef(display);
   const [motifKey, setMotifKey] = useState<MotifKeyItem[]>([]);
-  const [conductorHidden, setConductorHidden] = useState(false);
   // labels with the rendered centers they were computed against (leader lines end at the drawn glow)
   const [labels, setLabels] = useState<{ list: StageLabel[]; rendered: ReadonlyMap<string, RenderedPart> }>({ list: [], rendered: new Map() });
-  // legend lines for rules and transforms that change what color or brightness means (ADR 0030)
+  // legend lines for rules and transforms that change what color or depth means (ADR 0030)
   const [notes, setNotes] = useState<string[]>([]);
+  // the bar the caption names, refreshed with the labels
+  const [captionBar, setCaptionBar] = useState(1);
   const [size, setSize] = useState({ w: 0, h: 0 });
   // the on-stage legend's corner box, so the left label column starts below it (as in export)
   const legendRef = useRef<HTMLDivElement>(null);
@@ -157,10 +174,10 @@ export function Stage({
   // parts a pull moves this frame: drawn base = a·seat + b (ADR 0030), so a drag can place the seat under the pointer
   const pullsRef = useRef<Map<string, PartPull>>(new Map());
   const mode = labelMode ?? (display.showLabels ? display.labelMode : "none");
-  const propsRef = useRef({ clock, interactive, selectedId, previewAll, showSeating, onMeasure, onFrame, mode });
+  const propsRef = useRef({ clock, interactive, selectedId, previewAll, showSeating, onMeasure, onFrame, mode, title });
   useEffect(() => {
     displayRef.current = display;
-    propsRef.current = { clock, interactive, selectedId, previewAll, showSeating, onMeasure, onFrame, mode };
+    propsRef.current = { clock, interactive, selectedId, previewAll, showSeating, onMeasure, onFrame, mode, title };
   });
 
   // score-only fallback (no project sources): events on the score clock, neutral recording intensity
@@ -218,6 +235,10 @@ export function Stage({
     }
     rendererRef.current = renderer;
     paletteRef.current = resolveStagePalette();
+    labelStyleRef.current = resolveLabelStyle();
+    // the glows are ink on the page's own paper (ADR 0048)
+    const paper = hexToUnitRgb(paletteRef.current.paper);
+    if (paper) renderer.setPaper(paper);
     let resizeFailed = false;
     const fit = () => {
       const r = wrap.getBoundingClientRect();
@@ -242,16 +263,12 @@ export function Stage({
       const odpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
       overlay.width = Math.max(1, Math.round(r.width * odpr));
       overlay.height = Math.max(1, Math.round(r.height * odpr));
-      // the guides read the stage tokens; re-read them when ThemeSync switches Direction A/B
-      paletteRef.current = resolveStagePalette();
       setSize({ w: r.width, h: r.height });
     };
     fitRef.current = fit;
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(wrap);
-    const themeObserver = new MutationObserver(fit);
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     // moving to a screen with another pixel ratio changes no element size
     let dprQuery: MediaQueryList | null = null;
     const watchDpr = () => {
@@ -269,7 +286,6 @@ export function Stage({
       document.removeEventListener("fullscreenchange", fit);
       dprQuery?.removeEventListener("change", onDpr);
       ro.disconnect();
-      themeObserver.disconnect();
       renderer.destroy();
       rendererRef.current = null;
       fitRef.current = null;
@@ -350,24 +366,22 @@ export function Stage({
             height: h,
             palette: paletteRef.current,
             seating: !!p.showSeating,
-            conductor: true,
-            conductorOpacity: 1 - sprites.conductorFade,
             selection: sel ? [{ x: sel.x, y: sel.y, r: Math.max(0.018, sel.r * 1.35) }] : [],
           });
+          // the transforms' own labels (ADR 0050), drawn as the video draws them
+          drawTransformLabels(ctx, transformLabelsAt(d, scoreTime, d.reducedMotion), { width: w, height: h, style: labelStyleRef.current ?? undefined });
         }
       }
       if (now - labelAt > 1000 / LABEL_HZ) {
         labelAt = now;
         if (p.mode !== "none") setLabels({ list: computeLabels(infoMap, d, composed.activity, p.mode, p.previewAll, composed.remapped, composed.colors), rendered: renderedRef.current });
-        const lines = legendNotes(infoMap, d, scoreTime);
+        if (p.title !== undefined) setCaptionBar(Math.max(1, Math.round(measure)));
+        const lines = stageTextOn(d, "notes") ? legendNotes(infoMap, d, scoreTime) : [];
         setNotes((prev) => (prev.length === lines.length && prev.every((l, i) => l === lines[i]) ? prev : lines));
         const fx = motifFxRef.current;
-        const shown = d.showMotifs !== false && hasEffects(src);
+        const shown = d.showMotifs !== false && stageTextOn(d, "effectsKey") && hasEffects(src);
         const key = shown ? [...(fx ? motifKeyAt(fx.index, scoreTime) : []), ...trailKeyItems(effectLayersRef.current, scoreTime, (id) => partColor(infoMap, d, id)), ...bandKeyItems(effectLayersRef.current.bands, scoreTime)] : [];
         setMotifKey((prev) => (sameKey(prev, key) ? prev : key));
-        // the rhythm line takes the conductor point's place while it shows
-        const hide = sprites.conductorFade > 0.5;
-        setConductorHidden((prev) => (prev === hide ? prev : hide));
         p.onFrame?.(composed.activity);
         // compute the next block ahead of the playhead while the browser is idle
         const ahead = transport + 2;
@@ -398,24 +412,41 @@ export function Stage({
     return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
   };
 
-  const legendShown = draw && (!!showLegend || notes.length > 0 || motifKey.length > 0);
+  // the video's color key and caption (ADR 0051), on stages that stand for the video
+  const keyEntries = useMemo(() => {
+    if (title === undefined || display.showLabels || !stageTextOn(display, "colorKey")) return [];
+    if (display.groups) return colorKey(infoMap, display);
+    const colors = sectionColorsOf(display);
+    return visibleSections(infoMap, display).map((s) => ({ name: s as string, color: colors[s] }));
+  }, [title, infoMap, display]);
+  const captionTitle = title === undefined || !stageTextOn(display, "caption") ? null : (display.stageText?.captionTitle ?? title).trim();
+  const captionDetail = title !== undefined && stageTextOn(display, "caption") && stageTextOn(display, "barNumber") ? `bar ${captionBar} of ${infoMap.measures.length}` : "";
+  const captionShown = draw && captionTitle !== null && (captionTitle !== "" || captionDetail !== "");
+  const legendShown = draw && (notes.length > 0 || motifKey.length > 0 || keyEntries.length > 0);
+  // the legend covers the same share of the stage as in the video, which lays it out on a 1280-px stage
+  const legendScale = size.w > 0 ? Math.max(0.4, size.w / EXPORT_LOGICAL.width) : 1;
   useEffect(() => {
     const el = legendRef.current;
     if (!legendShown || !el) {
       setLegendBox(null);
       return;
     }
-    const measure = () => setLegendBox({ right: el.offsetLeft + el.offsetWidth, bottom: el.offsetTop + el.offsetHeight });
+    // offset sizes ignore the transform: scale them (the corner inset is scaled too)
+    const measure = () =>
+      setLegendBox((prev) => {
+        const next = { right: (LEGEND_INSET + el.offsetWidth) * legendScale, bottom: (LEGEND_INSET + el.offsetHeight) * legendScale };
+        return prev && Math.abs(prev.right - next.right) < 0.5 && Math.abs(prev.bottom - next.bottom) < 0.5 ? prev : next;
+      });
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [legendShown]);
+  }, [legendShown, legendScale]);
 
   const layout = useMemo(() => {
-    const placed = placeLabels(labels.list, size.w, size.h, { avoidTopLeft: legendBox ?? undefined });
+    const placed = placeLabels(labels.list, size.w, size.h, { avoidTopLeft: legendBox ?? undefined, bottomInset: captionShown ? 22 : 0 });
     return retargetLeaders(placed, labels.rendered, size.w, size.h);
-  }, [labels, size, legendBox]);
+  }, [labels, size, legendBox, captionShown]);
 
   const endDrag = () => {
     const drag = dragRef.current;
@@ -509,7 +540,7 @@ export function Stage({
               const want = { x: x + drag.ox, y: y + drag.oy };
               const pull = pullsRef.current.get(drag.id);
               const seat = pull ? seatFor(want, pull.a, pull.bx, pull.by) : want;
-              onMove?.(drag.id, { x: clamp(seat.x, 0.03, 0.97), y: clamp(seat.y, 0.05, 0.9) });
+              onMove?.(drag.id, clampPosition(seat));
             }
           : undefined
       }
@@ -532,7 +563,7 @@ export function Stage({
       {draw && (
         <>
           <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%" }} aria-hidden />
-          <canvas ref={effectsRef} className="pointer-events-none absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%", mixBlendMode: "plus-lighter" }} aria-hidden />
+          <canvas ref={effectsRef} className="pointer-events-none absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%", mixBlendMode: EFFECTS_BLEND }} aria-hidden />
           <canvas ref={overlayRef} className="pointer-events-none absolute inset-0 h-full w-full" style={{ width: "100%", height: "100%" }} aria-hidden />
         </>
       )}
@@ -551,7 +582,7 @@ export function Stage({
               key={l.key}
               points={l.line.map((p) => `${p[0]},${p[1]}`).join(" ")}
               fill="none"
-              stroke={l.color}
+              stroke={labelInk(l.color)}
               strokeOpacity={0.25 + l.level * 0.5}
               strokeWidth="1"
             />
@@ -559,41 +590,54 @@ export function Stage({
         </svg>
       )}
 
-      {/* labels */}
+      {/* labels (same layout as the export's drawLabels: two lines, or one when the column is crowded) */}
       {draw &&
         mode !== "none" &&
-        layout.map((l) => (
-          <div
-            key={l.key}
-            className={cx(
-              "pointer-events-none absolute flex flex-col leading-none",
-              !display.reducedMotion && "transition-opacity duration-300",
-              l.side === "right" ? "items-end text-right" : l.side === "top" ? "items-center text-center" : "items-start",
-            )}
-            style={{
-              left: l.side === "top" ? l.lx : l.side === "left" ? l.lx : undefined,
-              right: l.side === "right" ? size.w - l.lx : undefined,
-              top: l.ly,
-              transform: l.side === "top" ? "translate(-50%, 0)" : "translateY(-50%)",
-              opacity: 0.4 + l.level * 0.6,
-            }}
-          >
-            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-stage-text-2">{l.text}</span>
-            {!showDynamics ? null : l.dynamic ? (
-              <Dyn value={l.dynamic} size="md" className="mt-1" style={{ color: l.color }} />
-            ) : (
-              // nothing in the group is playing: no glyph, same block height so the name doesn't jump
-              <span aria-hidden className="mt-1 h-[19px]" />
-            )}
-          </div>
-        ))}
-
-      {/* conductor caption (a rhythm line takes its place) */}
-      {draw && !conductorHidden && (
-        <span className="pointer-events-none absolute bottom-[2.5%] left-1/2 -translate-x-1/2 text-[9px] font-semibold uppercase tracking-[0.2em] text-stage-text-3">
-          Conductor
-        </span>
-      )}
+        layout.map((l) => {
+          const joining = isJoiningScript(l.text);
+          const name = (
+            <span
+              dir="auto"
+              className={cx("block truncate text-[10px] font-semibold text-stage-text-2", !joining && "uppercase tracking-[0.18em]")}
+              style={{ maxWidth: l.maxWidth }}
+            >
+              {l.text}
+            </span>
+          );
+          const glyph = !showDynamics ? null : l.compact ? (
+            // a fixed slot after the name, so the name doesn't move as the dynamic changes
+            <span aria-hidden={!l.dynamic} className="inline-block shrink-0 text-left" style={{ width: LABEL_METRICS.compactDynSlot, marginLeft: LABEL_METRICS.compactDynGap }}>
+              {l.dynamic && <Dyn value={l.dynamic} size="sm" style={{ color: labelInk(l.color) }} />}
+            </span>
+          ) : l.dynamic ? (
+            <Dyn value={l.dynamic} size="md" className="mt-1" style={{ color: labelInk(l.color) }} />
+          ) : (
+            // nothing in the group is playing: no glyph, same block height so the name doesn't jump
+            <span aria-hidden className="mt-1 h-[19px]" />
+          );
+          return (
+            <div
+              key={l.key}
+              data-label-compact={l.compact ? "" : undefined}
+              className={cx(
+                "pointer-events-none absolute flex leading-none",
+                l.compact ? "flex-row items-baseline" : "flex-col",
+                !display.reducedMotion && "transition-opacity duration-300",
+                l.compact ? (l.side === "right" ? "justify-end text-right" : "") : l.side === "right" ? "items-end text-right" : l.side === "top" ? "items-center text-center" : "items-start",
+              )}
+              style={{
+                left: l.side === "top" ? l.lx : l.side === "left" ? l.lx : undefined,
+                right: l.side === "right" ? size.w - l.lx : undefined,
+                top: l.ly,
+                transform: l.side === "top" ? "translate(-50%, 0)" : "translateY(-50%)",
+                opacity: 0.4 + l.level * 0.6,
+              }}
+            >
+              {name}
+              {glyph}
+            </div>
+          );
+        })}
 
       {interactive && (
         <span className="sr-only" aria-live="polite">
@@ -602,16 +646,47 @@ export function Stage({
       )}
 
       {legendShown && (
-        <div ref={legendRef} className="pointer-events-none absolute left-4 top-4">
-          {showLegend && <LadderDots />}
+        <div
+          ref={legendRef}
+          className="pointer-events-none absolute left-0 top-0 origin-top-left"
+          style={{ transform: `scale(${legendScale}) translate(${LEGEND_INSET}px, ${LEGEND_INSET}px)` }}
+        >
+          {keyEntries.length > 0 && (
+            <ul aria-label="Color key" className="stage-glass w-fit space-y-0.5 rounded-xl px-3 py-2">
+              {keyEntries.map((e) => (
+                <li key={e.name} className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-stage-text-2">
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: e.color }} aria-hidden />
+                  {e.name}
+                </li>
+              ))}
+            </ul>
+          )}
           {notes.length > 0 && (
-            <ul aria-label="What color and brightness show here" className="mt-2 max-w-[22rem] space-y-0.5 rounded-[10px] border border-white/10 bg-black/45 px-2.5 py-1.5 text-[11.5px] leading-snug text-stage-text backdrop-blur-sm">
+            <ul aria-label="What color and brightness show here" className="stage-glass mt-2 max-w-[22rem] space-y-0.5 rounded-[10px] px-2.5 py-1.5 text-[11.5px] leading-snug">
               {notes.map((n) => (
                 <li key={n}>{n}</li>
               ))}
             </ul>
           )}
-          {motifKey.length > 0 && <MotifKey items={motifKey} reducedMotion={display.reducedMotion} className="mt-2" />}
+          {motifKey.length > 0 && <MotifKey items={motifKey} title={display.stageText?.effectsKeyTitle} reducedMotion={display.reducedMotion} className={notes.length > 0 ? "mt-2" : undefined} />}
+        </div>
+      )}
+      {captionShown && (
+        <p aria-label="Caption" className="pointer-events-none absolute bottom-[2.5%] left-[4.5%] text-[13px] text-stage-text">
+          {captionTitle && <span className="font-serif font-semibold">{captionTitle}</span>}
+          {captionDetail && <span className="text-[12px] text-stage-text-2">{captionTitle ? `  ·  ${captionDetail}` : captionDetail}</span>}
+        </p>
+      )}
+
+      {onShowAll && display.visibleParts.length === 0 && (
+        <div className="absolute inset-0 z-10 grid place-items-center p-4" onPointerDown={(e) => e.stopPropagation()}>
+          <div role="status" className="stage-glass flex flex-col items-center gap-2.5 rounded-[var(--radius)] px-5 py-4 text-center">
+            <p className="text-[13px] text-stage-text">All parts are hidden</p>
+            {/* not `primary`: each view has one, and it moves the project forward (ADR 0048) */}
+            <Button variant="secondary" size="sm" onClick={onShowAll}>
+              Show all
+            </Button>
+          </div>
         </div>
       )}
 
@@ -624,11 +699,10 @@ function sameKey(a: MotifKeyItem[], b: MotifKeyItem[]) {
   return a.length === b.length && a.every((x, i) => x.motifId === b[i].motifId && x.trailAngle === b[i].trailAngle && x.bandKind === b[i].bandKind && x.active === b[i].active && x.count === b[i].count && x.name === b[i].name && x.color === b[i].color && x.preset === b[i].preset);
 }
 
+/** the legend's corner inset in the video's layout px (LEGEND_METRICS.x / y, left-4 top-4) */
+const LEGEND_INSET = 16;
+
 /** hit radius in the stage's height units (see `hits`) */
 const HIT_RADIUS = 0.09;
 /** px a press must travel before it drags */
 const DRAG_SLOP = 4;
-
-function clamp(v: number, a: number, b: number) {
-  return Math.max(a, Math.min(b, v));
-}

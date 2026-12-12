@@ -1,12 +1,11 @@
 "use client";
 
 import { create } from "zustand";
-import { DEFAULT_PREFERENCES, type Preferences } from "@/shared/api";
+import { DEFAULT_PREFERENCES, cleanToursDone, type Preferences, type TourPage } from "@/shared/api";
 import { DEFAULT_PALETTE_ID, MAX_PALETTES, MAX_PALETTE_COLORS, readPalettes, type Palette } from "@/shared/palettes";
 import { api } from "@/lib/api";
 import { cleanRecentEffects, type EffectType } from "@/shared/effect-clips";
-
-export type ThemeId = Preferences["theme"];
+import { nextFreeName } from "@/lib/utils/names";
 
 /** Debounce for PUT /api/me { preferences } after a change. */
 export const PREFERENCES_SAVE_DEBOUNCE_MS = 600;
@@ -14,7 +13,6 @@ export const PREFERENCES_SAVE_DEBOUNCE_MS = 600;
 interface PreferencesState extends Preferences {
   /** true once a signed-in profile seeded the values; changes persist only then */
   hydrated: boolean;
-  setTheme: (t: ThemeId) => void;
   setReducedMotion: (v: boolean) => void;
   setShowLabelsDefault: (v: boolean) => void;
   setExportResolution: (v: Preferences["exportResolution"]) => void;
@@ -28,11 +26,17 @@ interface PreferencesState extends Preferences {
   addPalette: (name: string, colors: string[]) => string | null;
   updatePalette: (id: string, patch: Partial<Omit<Palette, "id">>) => void;
   removePalette: (id: string) => void;
-  setMarkerGuideDone: (v: boolean) => void;
+  /** this page's walkthrough was finished or skipped: it no longer starts by itself (ADR 0054) */
+  setTourDone: (page: TourPage) => void;
   /** seed from GET /api/me; ignored while a local change is still being saved */
   hydrateFrom: (prefs: Partial<Preferences> | null | undefined) => void;
   /** back to defaults, stop persisting (sign-out) */
   reset: () => void;
+}
+
+/** "My palette 2": the lowest number none of your palettes uses. */
+export function nextPaletteName(palettes: Palette[]): string {
+  return nextFreeName("My palette", palettes.map((p) => p.name));
 }
 
 export function pickPreferences(s: Preferences): Preferences {
@@ -46,13 +50,14 @@ export function pickPreferences(s: Preferences): Preferences {
     recentEffects: s.recentEffects,
     palettes: s.palettes,
     activePalette: s.activePalette,
-    markerGuideDone: s.markerGuideDone,
+    toursDone: s.toursDone,
   };
 }
 
 function sanitize(prefs: Partial<Preferences> | null | undefined): Preferences {
   const p = prefs ?? {};
   return {
+    // no longer offered (ADR 0048): the stored value is carried, never applied
     theme: p.theme === "stage" ? "stage" : "program",
     reducedMotion: typeof p.reducedMotion === "boolean" ? p.reducedMotion : DEFAULT_PREFERENCES.reducedMotion,
     showLabelsDefault: typeof p.showLabelsDefault === "boolean" ? p.showLabelsDefault : DEFAULT_PREFERENCES.showLabelsDefault,
@@ -62,7 +67,7 @@ function sanitize(prefs: Partial<Preferences> | null | undefined): Preferences {
     recentEffects: Array.isArray(p.recentEffects) ? cleanRecentEffects(p.recentEffects) : DEFAULT_PREFERENCES.recentEffects,
     palettes: readPalettes(p.palettes ?? []),
     activePalette: typeof p.activePalette === "string" && p.activePalette ? p.activePalette : DEFAULT_PREFERENCES.activePalette,
-    markerGuideDone: typeof p.markerGuideDone === "boolean" ? p.markerGuideDone : DEFAULT_PREFERENCES.markerGuideDone,
+    toursDone: Array.isArray(p.toursDone) ? cleanToursDone(p.toursDone) : DEFAULT_PREFERENCES.toursDone,
   };
 }
 
@@ -105,7 +110,6 @@ export const usePreferences = create<PreferencesState>((set, get) => {
   return {
     ...DEFAULT_PREFERENCES,
     hydrated: false,
-    setTheme: (theme) => update({ theme }),
     setReducedMotion: (reducedMotion) => update({ reducedMotion }),
     setShowLabelsDefault: (showLabelsDefault) => update({ showLabelsDefault }),
     setExportResolution: (exportResolution) => update({ exportResolution }),
@@ -140,7 +144,10 @@ export const usePreferences = create<PreferencesState>((set, get) => {
       const s = get();
       update({ palettes: s.palettes.filter((p) => p.id !== id), activePalette: s.activePalette === id ? DEFAULT_PALETTE_ID : s.activePalette });
     },
-    setMarkerGuideDone: (markerGuideDone) => update({ markerGuideDone }),
+    setTourDone: (page) => {
+      const done = get().toursDone;
+      if (!done.includes(page)) update({ toursDone: cleanToursDone([...done, page]) });
+    },
     hydrateFrom: (prefs) => {
       // A local edit is still on its way to the server: don't let an older
       // profile response roll it back.

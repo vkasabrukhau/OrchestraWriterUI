@@ -1,7 +1,8 @@
 "use client";
 
 import { sectionColorsOf } from "@/lib/visualizer/scene";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Minus, MoveHorizontal, MoveVertical, Plus } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { appliedOf, markerBounds, markerPosition, sameMarkerSpot, type ManualMarker, type MeasureAlignment } from "@/shared/sync";
@@ -15,6 +16,7 @@ import { spotText } from "@/components/music/bars";
 import { markerAccessibleName, type MarkerState } from "../markers/markerName";
 import { useMarkerCommands } from "../markers/useMarkerCommands";
 import { RUN_LOCK_REASON, useSyncActions } from "../workspace/SyncActions";
+import { ToolButton } from "../workspace/tools";
 
 const GUTTER = 40;
 const HANDLES = 20;
@@ -42,6 +44,9 @@ type Drag =
  * dragging it to where the note really sounds places a pending marker
  * (nothing audible changes until a recompute). The dotted line from the
  * selected note runs down through the waveform to where it plays now.
+ *
+ * One tool row above it: `toolsStart` (the pane's section legend and parts),
+ * then the three zooms (time, pitch, waveform peaks), then `toolsEnd`.
  */
 export function PianoRoll({
   infoMap,
@@ -52,6 +57,8 @@ export function PianoRoll({
   peaks,
   hiddenSections,
   hiddenParts,
+  toolsStart,
+  toolsEnd,
 }: {
   infoMap: InfoMap;
   aligned: MeasureAlignment[];
@@ -62,6 +69,9 @@ export function PianoRoll({
   peaks: number[] | null;
   hiddenSections: Set<string>;
   hiddenParts: Set<string>;
+  /** left and right ends of the tool row */
+  toolsStart?: ReactNode;
+  toolsEnd?: ReactNode;
 }) {
   const sync = useProject((s) => s.sync)!;
   const selected = useSyncUi((s) => s.selected);
@@ -140,12 +150,13 @@ export function PianoRoll({
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const css = getComputedStyle(canvas);
-    const token = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-    const ink3 = token("--ink-3", "#777");
-    const line = token("--line", "#ddd");
-    const paper2 = token("--paper-2", "#f4f1ea");
-    const marker = token("--score-marker", "#8e6620");
-    const pending = token("--marker-pending", "#7a5a1c");
+    // design tokens (globals.css); the canvas's own text color stands in if one is ever missing
+    const token = (name: string) => css.getPropertyValue(name).trim() || css.color;
+    const ink3 = token("--ink-3");
+    const line = token("--line");
+    const paper2 = token("--paper-2");
+    const marker = token("--score-marker");
+    const pending = token("--marker-pending");
     ctx.clearRect(0, 0, size.w, size.h);
 
     // pitch gutter and grid
@@ -248,7 +259,7 @@ export function PianoRoll({
       const at = landingOf(selected.measure, selected.position);
       if (at !== null && at >= view.t0 && at <= view.t1) {
         const x = Math.round(xOf(at)) + 0.5;
-        ctx.strokeStyle = token("--ink", "#222");
+        ctx.strokeStyle = token("--ink");
         ctx.setLineDash([3, 3]);
         ctx.beginPath();
         ctx.moveTo(x, 0);
@@ -301,6 +312,16 @@ export function PianoRoll({
       ctx.fillRect(x - 3, 2, 6, HANDLES - 4);
     }
   }, [size, view, index, pins, selected, display, pyramid, peaks, durationSec, hiddenSections, hiddenParts, aligned, pitchLo, pitchHi, rollH, waveTop, plotW, xOf, tOf, landingOf, dragTick, rollTop, gain, WAVE]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the walkthrough (ADR 0054) asks for the playhead to be in view: move it into what the roll shows
+  useEffect(() => {
+    const onReveal = () => {
+      const t = usePlayback.getState().time;
+      if (t < view.t0 || t > view.t1) usePlayback.getState().seek(view.t0 + (view.t1 - view.t0) * 0.15);
+    };
+    window.addEventListener("ov:playhead-into-view", onReveal);
+    return () => window.removeEventListener("ov:playhead-into-view", onReveal);
+  }, [view]);
 
   // playhead (by ref) and following
   useEffect(() => {
@@ -475,46 +496,56 @@ export function PianoRoll({
   const markerCount = pins.length;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-2 py-0.5 text-[11px] text-ink-3">
-        <span>{formatTime(Math.max(0, view.t0))}–{formatTime(view.t1)}</span>
-        <button type="button" className="rounded px-1.5 hover:bg-paper-3 hover:text-ink" onClick={() => zoom(1.5)} aria-label="Zoom out the roll and waveform">
-          −
-        </button>
-        <button type="button" className="rounded px-1.5 hover:bg-paper-3 hover:text-ink" onClick={() => zoom(1 / 1.5)} aria-label="Zoom in the roll and waveform">
-          +
-        </button>
-        <button type="button" className="rounded px-1.5 hover:bg-paper-3 hover:text-ink" onClick={() => setView({ t0: 0, t1: Math.max(10, durationSec) })}>
-          Whole piece
-        </button>
-        <span className="h-3 w-px bg-line" aria-hidden />
-        <span>Pitch</span>
-        <button type="button" className="rounded px-1.5 hover:bg-paper-3 hover:text-ink" onClick={() => zoomPitch(1.3)} aria-label="Show a wider pitch range">
-          −
-        </button>
-        <button type="button" className="rounded px-1.5 hover:bg-paper-3 hover:text-ink" onClick={() => zoomPitch(1 / 1.3)} aria-label="Show a narrower pitch range (taller notes)">
-          +
-        </button>
-        <button type="button" className="rounded px-1.5 hover:bg-paper-3 hover:text-ink" onClick={() => setPitchView(fitPitch(index, view))}>
-          Fit
-        </button>
-        <span className="h-3 w-px bg-line" aria-hidden />
-        <span>Peaks</span>
-        <button type="button" className="rounded px-1.5 hover:bg-paper-3 hover:text-ink" onClick={() => zoomGain(1 / 1.5)} aria-label="Lower waveform peaks">
-          −
-        </button>
-        <button type="button" className="rounded px-1.5 hover:bg-paper-3 hover:text-ink" onClick={() => zoomGain(1.5)} aria-label="Higher waveform peaks">
-          +
-        </button>
-        <span className="tnum">{gain.toFixed(gain < 10 ? 1 : 0)}×</span>
-        {boundMsg && (
-          <span className="text-danger" role="status">
-            {boundMsg}
-          </span>
-        )}
+      {/* pr-8: the pane's minimize button sits in this corner */}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-0.5 border-b border-line py-1 pl-2 pr-8 text-[11px] text-ink-3">
+        {toolsStart}
+        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-0.5">
+          <div className="flex items-center gap-0.5" role="group" aria-label="Time">
+            <span className="tnum mr-1">
+              {formatTime(Math.max(0, view.t0))}–{formatTime(view.t1)}
+            </span>
+            <ToolButton label="Zoom out the roll and waveform" onClick={() => zoom(1.5)}>
+              <Minus size={13} />
+            </ToolButton>
+            <ToolButton label="Zoom in the roll and waveform" onClick={() => zoom(1 / 1.5)}>
+              <Plus size={13} />
+            </ToolButton>
+            <ToolButton label="Whole piece" tip="Show the whole piece" onClick={() => setView({ t0: 0, t1: Math.max(10, durationSec) })}>
+              <MoveHorizontal size={13} />
+            </ToolButton>
+          </div>
+          <div className="flex items-center gap-0.5" role="group" aria-label="Pitch">
+            <span className="mr-1" aria-hidden>
+              Pitch
+            </span>
+            <ToolButton label="Show a wider pitch range" onClick={() => zoomPitch(1.3)}>
+              <Minus size={13} />
+            </ToolButton>
+            <ToolButton label="Show a narrower pitch range (taller notes)" onClick={() => zoomPitch(1 / 1.3)}>
+              <Plus size={13} />
+            </ToolButton>
+            <ToolButton label="Fit" tip="Fit the pitch range to the notes in view" onClick={() => setPitchView(fitPitch(index, view))}>
+              <MoveVertical size={13} />
+            </ToolButton>
+          </div>
+          <div className="flex items-center gap-0.5" role="group" aria-label="Peaks">
+            <span className="mr-1" aria-hidden>
+              Peaks
+            </span>
+            <ToolButton label="Lower waveform peaks" onClick={() => zoomGain(1 / 1.5)}>
+              <Minus size={13} />
+            </ToolButton>
+            <span className="tnum min-w-[2.4em] text-center text-ink-2">{gain.toFixed(gain < 10 ? 1 : 0)}×</span>
+            <ToolButton label="Higher waveform peaks" onClick={() => zoomGain(1.5)}>
+              <Plus size={13} />
+            </ToolButton>
+          </div>
+          {toolsEnd}
+        </div>
       </div>
       <div
         ref={wrapRef}
-        className="relative min-h-0 flex-1 outline-none focus-visible:ring-2 focus-visible:ring-brass"
+        className="relative min-h-0 flex-1 outline-none focus-visible:ring-2 focus-visible:ring-accent"
         tabIndex={0}
         role="group"
         aria-roledescription="piano roll"
@@ -566,7 +597,7 @@ export function PianoRoll({
           aria-label="Resize the piano roll and the waveform"
           aria-valuenow={Math.round(WAVE)}
           tabIndex={0}
-          className="absolute inset-x-0 z-10 cursor-row-resize outline-none hover:bg-brass/25 focus-visible:bg-brass/40"
+          className="absolute inset-x-0 z-10 cursor-row-resize outline-none hover:bg-accent/25 focus-visible:bg-accent/40"
           style={{ top: waveTop - 3, height: 7 }}
           onPointerDown={(e) => {
             e.preventDefault();
@@ -588,7 +619,15 @@ export function PianoRoll({
             setWaveH(Math.max(24, Math.min(size.h - HANDLES - 40, WAVE + (e.key === "ArrowUp" ? 12 : -12))));
           }}
         />
-        <div ref={headRef} className="score-playhead pointer-events-none absolute left-0 top-0 h-full w-[2px] rounded-full opacity-0" aria-hidden />
+        {/* the note handles and the roll, without the waveform: what the walkthrough lights for markers (ADR 0054) */}
+        <div data-tour="roll-notes" className="pointer-events-none absolute inset-x-0 top-0" style={{ height: waveTop }} aria-hidden />
+        <div ref={headRef} data-tour="roll-playhead" className="score-playhead pointer-events-none absolute left-0 top-0 h-full w-[2px] rounded-full opacity-0" aria-hidden />
+        {/* over the roll, not in the tool row: a message that comes and goes during a drag must not move the canvas */}
+        {boundMsg && (
+          <p className="pointer-events-none absolute left-12 top-7 z-20 rounded-full bg-paper-2 px-2.5 py-0.5 text-[11px] text-danger shadow-sm" role="status">
+            {boundMsg}
+          </p>
+        )}
         <ul className="sr-only">
           {pins.map((p) => (
             <li key={`${p.id}:${p.state}`}>{markerAccessibleName(infoMap, p.marker, p.state)}</li>

@@ -1,7 +1,7 @@
 # 0002. The visual encodes exactly three things: playing, written dynamic, section
 
 Date: 2026-10-22
-Status: accepted
+Status: accepted; amended by 0048 (on the paper stage the written dynamic is depth of color, not brightness)
 
 ## Context
 Design principle 1 says the light must match the score, not the recording.

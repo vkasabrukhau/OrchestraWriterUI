@@ -22,7 +22,6 @@ export function Dialog({
   open,
   onClose,
   title,
-  eyebrow,
   description,
   children,
   footer,
@@ -31,7 +30,6 @@ export function Dialog({
   open: boolean;
   onClose: () => void;
   title: ReactNode;
-  eyebrow?: string;
   /** Optional short line under the title; announced as the dialog description. */
   description?: ReactNode;
   children: ReactNode;
@@ -47,9 +45,9 @@ export function Dialog({
       }}
     >
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fade-in fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/40 p-4 backdrop-blur-[2px]">
+        <RadixDialog.Overlay className="fade-in fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/15 p-4 backdrop-blur-sm">
           <RadixDialog.Content
-            className={cx("fade-up relative w-full rounded-xl border border-line bg-paper-2 shadow-lg", widths[width])}
+            className={cx("pop-in relative w-full origin-center rounded-xl bg-paper-2 shadow-lg", widths[width])}
             onOpenAutoFocus={() => {
               // runs before focus moves in, so activeElement is still the opener
               openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -64,14 +62,13 @@ export function Dialog({
             }}
           >
             <div className="px-6 pt-6 pr-16">
-              {eyebrow && <p className="eyebrow mb-1.5">{eyebrow}</p>}
-              <RadixDialog.Title className="display text-2xl">{title}</RadixDialog.Title>
+              <RadixDialog.Title className="text-[17px] font-semibold tracking-tight text-ink">{title}</RadixDialog.Title>
               {description && <RadixDialog.Description className="mt-2 text-sm text-ink-3">{description}</RadixDialog.Description>}
             </div>
             <div className="px-6 py-5">{children}</div>
-            {footer && <div className="flex items-center justify-end gap-2 border-t border-line px-6 py-4">{footer}</div>}
+            {footer && <div className="flex items-center justify-end gap-2 px-6 pb-5">{footer}</div>}
             <RadixDialog.Close
-              className="focus-round absolute right-5 top-5 grid h-8 w-8 place-items-center rounded-full text-ink-3 transition-colors hover:bg-paper-3 hover:text-ink"
+              className="press focus-round absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-ink-3 hover:bg-paper-3 hover:text-ink"
               aria-label="Close"
             >
               <X size={16} aria-hidden />

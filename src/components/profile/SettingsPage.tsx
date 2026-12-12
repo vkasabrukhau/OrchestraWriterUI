@@ -2,14 +2,14 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Check, LogOut, Trash2 } from "lucide-react";
+import { LogOut, Trash2 } from "lucide-react";
 import type { Director } from "@/shared/domain";
 import type { ProfileDto, UsageDto } from "@/shared/api";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session";
-import { usePreferences, type ThemeId } from "@/lib/store/preferences";
-import { cx, formatBytes } from "@/lib/utils/format";
+import { usePreferences } from "@/lib/store/preferences";
+import { formatBytes } from "@/lib/utils/format";
 import { PageHeader } from "@/components/shell/PageHeader";
 import { FormError, FormField } from "@/components/shell/FormField";
 import { ROLES } from "@/components/auth/AuthForm";
@@ -29,7 +29,7 @@ type Tab = "account" | "appearance" | "export";
 
 const TABS: TabItem<Tab>[] = [
   { value: "account", label: "Account", hint: "Profile, storage, sign out" },
-  { value: "appearance", label: "Appearance", hint: "Theme, motion, labels" },
+  { value: "appearance", label: "Appearance", hint: "Motion, labels" },
   { value: "export", label: "Export defaults", shortLabel: "Export", hint: "Resolution, frame rate" },
 ];
 
@@ -246,7 +246,7 @@ function UsageTable({ usage }: { usage: UsageDto }) {
                 <span className="block text-xs text-ink-3 tnum">{plural(bucket.count, b.unit)}</span>
               </span>
               <span className="hidden h-1.5 w-28 overflow-hidden rounded-full bg-paper-4 sm:block" aria-hidden>
-                <span className="block h-full rounded-full bg-brass" style={{ width: `${Math.round(share * 100)}%` }} />
+                <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(share * 100)}%` }} />
               </span>
               <span className="w-20 text-right text-sm text-ink-2 tnum">{formatBytes(bucket.bytes)}</span>
             </li>
@@ -337,8 +337,6 @@ function DeleteAccountSection() {
 /* ---------------- Appearance ---------------- */
 
 function AppearanceTab() {
-  const theme = usePreferences((s) => s.theme);
-  const setTheme = usePreferences((s) => s.setTheme);
   const reducedMotion = usePreferences((s) => s.reducedMotion);
   const setReducedMotion = usePreferences((s) => s.setReducedMotion);
   const showLabels = usePreferences((s) => s.showLabelsDefault);
@@ -346,41 +344,6 @@ function AppearanceTab() {
 
   return (
     <div className="space-y-6">
-      <Section id="settings-theme" title="Theme">
-        <fieldset>
-          <legend className="sr-only">Theme</legend>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <ThemeCard id="program" current={theme} onSelect={setTheme} name="Concert program" blurb="Paper, ink and brass around a framed dark stage. Easiest to read.">
-              <div className="h-full w-full rounded-[10px] bg-stage-text p-3">
-                <div className="mb-2 h-1.5 w-10 rounded-full bg-brass" />
-                <div className="mb-2 h-2 w-20 rounded-full bg-stage/80" />
-                <div className="relative h-[46%] w-full overflow-hidden rounded-[7px] bg-stage">
-                  <span className="absolute left-[30%] top-[70%] h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sec-strings opacity-70 blur-[6px]" />
-                  <span className="absolute left-[55%] top-[40%] h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sec-brass opacity-80 blur-[5px]" />
-                </div>
-                <div className="mt-2 flex gap-1.5">
-                  <div className="h-1.5 w-12 rounded-full bg-stage/25" />
-                  <div className="h-1.5 w-8 rounded-full bg-stage/25" />
-                </div>
-              </div>
-            </ThemeCard>
-            <ThemeCard id="stage" current={theme} onSelect={setTheme} name="One material" blurb="Everything dark with an amber accent. The most cinematic.">
-              <div className="relative h-full w-full overflow-hidden rounded-[10px] bg-stage p-3">
-                <span className="absolute left-[35%] top-[65%] h-10 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sec-strings opacity-60 blur-[10px]" />
-                <span className="absolute left-[62%] top-[38%] h-8 w-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sec-brass opacity-70 blur-[8px]" />
-                <span className="absolute left-[50%] top-[25%] h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full bg-sec-woodwinds opacity-50 blur-[7px]" />
-                <div className="relative mb-2 h-1.5 w-10 rounded-full brass-gradient" />
-                <div className="relative h-2 w-20 rounded-full bg-stage-text/70" />
-                <div className="absolute bottom-3 left-3 right-3 flex items-center gap-2 rounded-full stage-glass px-2 py-1.5">
-                  <span className="h-2 w-2 rounded-full brass-gradient" />
-                  <span className="h-1 flex-1 rounded-full bg-stage-text/25" />
-                </div>
-              </div>
-            </ThemeCard>
-          </div>
-        </fieldset>
-      </Section>
-
       <Section id="settings-motion" title="Motion and labels">
         <div className="divide-y divide-line">
           <Toggle className="py-3.5" label="Reduced motion" description="Fades become instant switches. Also follows your system setting." checked={reducedMotion} onChange={setReducedMotion} />
@@ -388,49 +351,6 @@ function AppearanceTab() {
         </div>
       </Section>
     </div>
-  );
-}
-
-function ThemeCard({
-  id,
-  current,
-  onSelect,
-  name,
-  blurb,
-  children,
-}: {
-  id: ThemeId;
-  current: ThemeId;
-  onSelect: (t: ThemeId) => void;
-  name: string;
-  blurb: string;
-  children: ReactNode;
-}) {
-  const active = id === current;
-  return (
-    <label
-      className={cx(
-        "flex cursor-pointer flex-col rounded-[var(--radius-lg)] border p-3 transition-[border-color,box-shadow] has-focus-visible:shadow-[var(--focus)]",
-        active ? "border-brass" : "border-line hover:border-line-strong",
-      )}
-    >
-      <input type="radio" name="theme" value={id} checked={active} onChange={() => onSelect(id)} className="sr-only" />
-      <span className="aspect-[16/10] w-full overflow-hidden rounded-[12px] border border-line bg-paper-3 p-1.5" aria-hidden>
-        {children}
-      </span>
-      <span className="flex items-start justify-between gap-3 px-1 pt-3 pb-1">
-        <span>
-          <span className="block text-sm font-medium text-ink">{name}</span>
-          <span className="mt-0.5 block text-xs leading-relaxed text-ink-3">{blurb}</span>
-        </span>
-        <span
-          className={cx("mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors", active ? "border-brass bg-brass text-paper" : "border-line-strong")}
-          aria-hidden
-        >
-          {active && <Check size={12} />}
-        </span>
-      </span>
-    </label>
   );
 }
 

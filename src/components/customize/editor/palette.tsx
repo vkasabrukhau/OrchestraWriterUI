@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Popover } from "radix-ui";
 import { ChevronDown, Plus, X } from "lucide-react";
 import { MAX_PALETTES, MAX_PALETTE_COLORS, PRESET_PALETTES, allPalettes, type Palette } from "@/shared/palettes";
-import { usePreferences } from "@/lib/store/preferences";
+import { nextPaletteName, usePreferences } from "@/lib/store/preferences";
 import { useProject } from "@/lib/store/project";
 import { useCustomizeUi } from "@/lib/store/customize-ui";
 import { groupsOf } from "@/lib/visualizer/scene";
@@ -12,11 +12,16 @@ import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { cx } from "@/lib/utils/format";
 import { toast } from "@/components/ui/toast";
-import { FieldBox, bareInput } from "@/components/editor/parts";
+import { Tooltip } from "@/components/ui/Tooltip";
+import { EditorButton, FieldBox, bareInput } from "@/components/editor/parts";
 import { ColorSwatch } from "../ColorSwatch";
-import { LinkButton } from "./rules";
+import { Blocks, Row, TextButton } from "./fields";
 
 /* Color palettes (ADR 0034): quick picks beside every color picker, and the Display → Palettes section. */
+
+/** A palette color as a square: the hairline keeps a pale color's edge on paper. */
+const swatch = "h-6 w-6 rounded-[var(--radius-xs)]";
+const swatchEdge = "ring-1 ring-line-strong";
 
 /** The palette the pickers offer: the chosen one, or Concert when it's gone. */
 export function useActivePalette(): { palette: Palette; all: Palette[]; mine: Palette[] } {
@@ -29,8 +34,8 @@ export function useActivePalette(): { palette: Palette; all: Palette[]; mine: Pa
 function PaletteSelect({ id, label = "Palette" }: { id: string; label?: string }) {
   const { palette, mine } = useActivePalette();
   return (
-    <FieldBox className="flex-1">
-      <select id={id} aria-label={label} value={palette.id} onChange={(e) => usePreferences.getState().setActivePalette(e.target.value)} className={cx(bareInput, "w-full")}>
+    <FieldBox className="min-w-0 flex-1 pr-1.5">
+      <select id={id} aria-label={label} value={palette.id} onChange={(e) => usePreferences.getState().setActivePalette(e.target.value)} className={cx(bareInput, "w-full cursor-pointer")}>
         <optgroup label="Built in">
           {PRESET_PALETTES.map((p) => (
             <option key={p.id} value={p.id}>
@@ -52,10 +57,10 @@ function PaletteSelect({ id, label = "Palette" }: { id: string; label?: string }
   );
 }
 
-/** One row of swatch buttons; the one matching `value` is pressed. */
+/** One row of swatch buttons; the one matching `value` is pressed and wears a ring of ink. */
 export function SwatchRow({ colors, value, onPick, name }: { colors: string[]; value?: string; onPick: (hex: string) => void; name: string }) {
   return (
-    <div role="group" aria-label={`${name} colors`} className="flex flex-wrap gap-1">
+    <div role="group" aria-label={`${name} colors`} className="flex flex-wrap gap-2">
       {colors.map((c, i) => {
         const on = value?.toLowerCase() === c;
         return (
@@ -66,7 +71,7 @@ export function SwatchRow({ colors, value, onPick, name }: { colors: string[]; v
             aria-label={c.toUpperCase()}
             aria-pressed={on}
             title={c.toUpperCase()}
-            className={cx("h-6 w-6 rounded-[3px] ring-1 ring-black/10 shadow-sm hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass", on && "outline-2 outline-offset-1 outline-ink")}
+            className={cx("press", swatch, on ? "ring-2 ring-accent ring-offset-2 ring-offset-paper-2" : cx(swatchEdge, "hover:ring-ink-3"))}
             style={{ background: c }}
           />
         );
@@ -75,8 +80,13 @@ export function SwatchRow({ colors, value, onPick, name }: { colors: string[]; v
   );
 }
 
-/** The ▾ beside a color picker: the active palette's colors, a palette switch, and a way to keep this color. */
-export function PalettePopover({ value, onPick, label }: { value: string; onPick: (hex: string) => void; label: string }) {
+/**
+ * A color picker that starts from the palette: the swatch opens the active
+ * palette's colors (a click picks one and closes), a palette switch, the full
+ * picker under "Custom color" (`onCustom`, live while dragging), and a way to
+ * keep this color in your palette.
+ */
+export function PalettePopover({ value, onPick, onCustom, label }: { value: string; onPick: (hex: string) => void; onCustom?: (hex: string) => void; label: string }) {
   const { palette } = useActivePalette();
   const [open, setOpen] = useState(false);
   const own = !palette.id.startsWith("preset-");
@@ -84,48 +94,66 @@ export function PalettePopover({ value, onPick, label }: { value: string; onPick
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button type="button" aria-label={`${label}: palette`} title="Pick from a palette" className="grid h-5 w-4 place-items-center rounded-[3px] text-ink-3 hover:bg-paper-3 hover:text-ink">
-          <ChevronDown size={12} aria-hidden />
+        <button
+          type="button"
+          aria-label={label}
+          data-color={value.toLowerCase()}
+          title={`${value.toUpperCase()}: pick from the palette`}
+          className={cx("press inline-flex h-6 shrink-0 items-center gap-0.5 rounded-[var(--radius-xs)] pr-0.5 hover:bg-paper-3", open && "bg-paper-3")}
+        >
+          <span aria-hidden className={cx(swatch, swatchEdge)} style={{ background: value }} />
+          <ChevronDown size={12} aria-hidden className={open ? "text-ink" : "text-ink-3"} />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
           aria-label={`${label}: palette`}
-          className="card z-50 w-60 space-y-2 p-2.5 text-[12px]"
+          className="pop-in z-50 w-60 space-y-2.5 rounded-[var(--radius)] bg-paper-2 p-2.5 text-[12px] shadow-lg ring-1 ring-line"
           sideOffset={6}
           align="start"
           collisionPadding={12}
           // Esc closes only this: the editor's Esc handler skips keys from inside a [role=dialog]
         >
           <PaletteSelect id={`pal-pop-${label.replace(/\W+/g, "-")}`} />
-          <SwatchRow
-            colors={palette.colors}
-            value={value}
-            name={palette.name}
-            onPick={(c) => {
-              onPick(c);
-              setOpen(false);
-            }}
-          />
-          <div className="flex items-center justify-between gap-2 border-t border-line pt-1.5 text-[11.5px]">
+          <div className="p-0.5">
+            <SwatchRow
+              colors={palette.colors}
+              value={value}
+              name={palette.name}
+              onPick={(c) => {
+                onPick(c);
+                setOpen(false);
+              }}
+            />
+          </div>
+          {onCustom && (
+            <label className="flex items-center gap-2 border-t border-line pt-2 text-[11.5px] text-ink-2">
+              <ColorSwatch shape="square" value={value} onChange={onCustom} label={`${label}: custom color`} />
+              <span className="flex-1">Custom color</span>
+              <span className="tnum text-ink-3">{value.toUpperCase()}</span>
+            </label>
+          )}
+          <div className="flex items-center justify-between gap-2 border-t border-line pt-1.5">
             {own ? (
-              <LinkButton
+              <TextButton
+                className="-ml-1.5"
                 disabled={has || palette.colors.length >= MAX_PALETTE_COLORS}
                 onClick={() => usePreferences.getState().updatePalette(palette.id, { colors: [...palette.colors, value.toLowerCase()] })}
               >
                 {has ? "In this palette" : `Add ${value.toUpperCase()} here`}
-              </LinkButton>
+              </TextButton>
             ) : (
-              <span className="text-ink-2">Built-in palette</span>
+              <span className="text-[11.5px] text-ink-3">Built-in palette</span>
             )}
-            <LinkButton
+            <TextButton
+              className="-mr-1.5"
               onClick={() => {
                 setOpen(false);
                 openPalettes();
               }}
             >
               Palettes…
-            </LinkButton>
+            </TextButton>
           </div>
         </Popover.Content>
       </Popover.Portal>
@@ -135,9 +163,7 @@ export function PalettePopover({ value, onPick, label }: { value: string; onPick
 
 /** Display → Palettes, opened (and scrolled to) from any picker. */
 export function openPalettes() {
-  const ui = useCustomizeUi.getState();
-  ui.setContext({ kind: "global" });
-  if (!ui.openSections.includes("palettes")) ui.toggleSection("palettes");
+  useCustomizeUi.getState().openSection("palettes");
   requestAnimationFrame(() => document.getElementById("editor-palettes")?.scrollIntoView({ block: "nearest" }));
 }
 
@@ -147,50 +173,50 @@ export function Palettes({ infoMap, display }: { infoMap: InfoMap; display: Disp
   const prefs = usePreferences.getState;
   const own = !palette.id.startsWith("preset-");
   const groups = groupsOf(infoMap, display).groups;
+  const short = groups.length > palette.colors.length;
 
   const fromGroups = () => {
     const colors = [...new Set(groups.map((g) => g.rule.hue.base.toLowerCase()))].slice(0, MAX_PALETTE_COLORS);
-    prefs().addPalette(`My palette ${mine.length + 1}`, colors);
+    prefs().addPalette(nextPaletteName(mine), colors);
   };
   const copy = () => prefs().addPalette(`${palette.name} copy`, palette.colors);
 
   return (
-    <div className="space-y-2.5">
-      <p className="text-[12px] leading-snug text-ink-2">A palette is offered beside every color picker. Yours are saved to your account.</p>
-      <div className="flex items-center gap-2">
-        <PaletteSelect id="palette-select" />
+    <Blocks>
+      <div className="space-y-2">
+        <Row label="Palette" hint="A palette is offered beside every color picker. Yours are saved to your account." htmlFor="palette-select">
+          <PaletteSelect id="palette-select" />
+        </Row>
+        {own ? (
+          <PaletteEditor palette={palette} />
+        ) : (
+          <ul aria-label={`${palette.name} colors`} className="flex flex-wrap gap-1.5">
+            {palette.colors.map((c, i) => (
+              <li key={i} title={c.toUpperCase()} aria-label={c.toUpperCase()} className={cx(swatch, swatchEdge)} style={{ background: c }} />
+            ))}
+          </ul>
+        )}
+        <div className="flex items-center pt-1">
+          <Tooltip label={short ? "Parts with their own color keep it. ⌘Z undoes it." : `The ${groups.length} groups take the first ${groups.length} colors, in order. Parts with their own color keep it. ⌘Z undoes it.`}>
+            <EditorButton onClick={() => useProject.getState().applyPalette(palette.colors)}>Apply to color groups</EditorButton>
+          </Tooltip>
+        </div>
+        {/* the result differs from what the button promises: said before the click */}
+        {short && (
+          <p className="text-[11.5px] leading-snug text-ink-3">
+            {groups.length} groups, {palette.colors.length} colors: the colors repeat, so some groups will share one.
+          </p>
+        )}
       </div>
-      {own ? (
-        <PaletteEditor palette={palette} />
-      ) : (
-        <ul aria-label={`${palette.name} colors`} className="flex flex-wrap gap-1">
-          {palette.colors.map((c, i) => (
-            <li key={i} title={c.toUpperCase()} aria-label={c.toUpperCase()} className="h-6 w-6 rounded-[3px] ring-1 ring-black/10 shadow-sm" style={{ background: c }} />
-          ))}
-        </ul>
-      )}
-      <button
-        type="button"
-        onClick={() => useProject.getState().applyPalette(palette.colors)}
-        className="flex h-7 items-center rounded-[var(--radius-sm)] border border-line-strong px-2 text-[12px] text-ink hover:bg-paper-3"
-      >
-        Apply to color groups
-      </button>
-      <p className="text-[11.5px] leading-snug text-ink-2">
-        {groups.length > palette.colors.length
-          ? `${groups.length} groups, ${palette.colors.length} colors: the colors repeat, so some groups will share one.`
-          : `The ${groups.length} groups take the first ${groups.length} colors, in order. ⌘Z undoes it.`}{" "}
-        Parts with their own color keep it.
-      </p>
-      <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-line pt-2">
-        <LinkButton onClick={fromGroups} disabled={mine.length >= MAX_PALETTES}>
+      <div className="-mx-1.5 flex flex-wrap gap-x-1 gap-y-0.5">
+        <TextButton onClick={fromGroups} disabled={mine.length >= MAX_PALETTES}>
           New palette from the groups
-        </LinkButton>
-        <LinkButton onClick={copy} disabled={mine.length >= MAX_PALETTES}>
+        </TextButton>
+        <TextButton onClick={copy} disabled={mine.length >= MAX_PALETTES}>
           {own ? "Duplicate" : "Copy to edit"}
-        </LinkButton>
+        </TextButton>
         {own && (
-          <LinkButton
+          <TextButton
             onClick={() => {
               const { name, colors } = palette;
               prefs().removePalette(palette.id);
@@ -199,10 +225,10 @@ export function Palettes({ infoMap, display }: { infoMap: InfoMap; display: Disp
             }}
           >
             Delete
-          </LinkButton>
+          </TextButton>
         )}
       </div>
-    </div>
+    </Blocks>
   );
 }
 
@@ -216,26 +242,29 @@ function PaletteEditor({ palette }: { palette: Palette }) {
   };
   return (
     <div className="space-y-2" aria-label={`Edit ${palette.name}`} role="group">
-      <FieldBox>
-        <input
-          aria-label="Palette name"
-          value={draft ?? palette.name}
-          maxLength={60}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commitName}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commitName();
-            if (e.key === "Escape") {
-              e.stopPropagation();
-              setDraft(null);
-            }
-          }}
-          className={cx(bareInput, "w-full")}
-        />
-      </FieldBox>
+      <Row label="Name" htmlFor="palette-name">
+        <FieldBox className="min-w-0 flex-1">
+          <input
+            id="palette-name"
+            aria-label="Palette name"
+            value={draft ?? palette.name}
+            maxLength={60}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commitName}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commitName();
+              if (e.key === "Escape") {
+                e.stopPropagation();
+                setDraft(null);
+              }
+            }}
+            className={cx(bareInput, "w-full")}
+          />
+        </FieldBox>
+      </Row>
       <ul aria-label={`${palette.name} colors`} className="flex flex-wrap gap-1.5">
         {palette.colors.map((c, i) => (
-          <li key={i} className="group relative">
+          <li key={i} className="group relative flex">
             <ColorSwatch
               shape="square"
               value={c}
@@ -247,7 +276,7 @@ function PaletteEditor({ palette }: { palette: Palette }) {
                 type="button"
                 aria-label={`Remove color ${i + 1}`}
                 onClick={() => set(palette.colors.filter((_, j) => j !== i))}
-                className="absolute -right-2 -top-2 hidden h-4 w-4 place-items-center rounded-full bg-ink text-paper group-focus-within:grid group-hover:grid"
+                className="press focus-round absolute -right-1.5 -top-1.5 hidden h-4 w-4 place-items-center rounded-full bg-accent text-paper ring-2 ring-paper group-focus-within:grid group-hover:grid"
               >
                 <X size={9} aria-hidden />
               </button>
@@ -255,12 +284,13 @@ function PaletteEditor({ palette }: { palette: Palette }) {
           </li>
         ))}
         {palette.colors.length < MAX_PALETTE_COLORS && (
-          <li>
+          <li className="flex">
             <button
               type="button"
               aria-label="Add a color"
+              title="Add a color"
               onClick={() => set([...palette.colors, palette.colors[palette.colors.length - 1] ?? "#e2b04c"])}
-              className="grid h-6 w-6 place-items-center rounded-[3px] border border-dashed border-line-strong text-ink-2 hover:bg-paper-3"
+              className={cx("press grid place-items-center bg-paper-3 text-ink-2 hover:bg-paper-4 hover:text-ink", swatch)}
             >
               <Plus size={12} aria-hidden />
             </button>
@@ -271,14 +301,9 @@ function PaletteEditor({ palette }: { palette: Palette }) {
   );
 }
 
-/** A color picker with its palette ▾ (the native input keeps `label`). */
+/** A color picker that starts from the palette: `onPick` for a palette color, `onChange` for the custom color (live while dragging). */
 export function PaletteColor({ value, onChange, onPick, label }: { value: string; onChange: (hex: string) => void; onPick?: (hex: string) => void; label: string }) {
-  return (
-    <span className="inline-flex items-center gap-0.5">
-      <ColorSwatch shape="square" value={value} onChange={onChange} label={label} />
-      <PalettePopover value={value} onPick={onPick ?? onChange} label={label} />
-    </span>
-  );
+  return <PalettePopover value={value} onPick={onPick ?? onChange} onCustom={onChange} label={label} />;
 }
 
 /** The Palettes section's closed summary: the active palette as a strip. */
@@ -286,7 +311,7 @@ export function PaletteSummary() {
   const { palette } = useActivePalette();
   return (
     <span className="flex items-center gap-1.5" title={palette.name}>
-      <span className="flex h-2.5 w-12 overflow-hidden rounded-[2px]" aria-hidden>
+      <span className="flex h-2 w-12 overflow-hidden rounded-full ring-1 ring-line" aria-hidden>
         {palette.colors.map((c, i) => (
           <span key={i} className="flex-1" style={{ background: c }} />
         ))}

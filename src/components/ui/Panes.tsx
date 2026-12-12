@@ -130,7 +130,7 @@ export function Panes<Id extends string>({
                 aria-valuemin={0}
                 aria-valuemax={100}
                 tabIndex={pair ? 0 : -1}
-                className={cx("group relative z-20 h-px shrink-0 bg-line outline-none", pair && "cursor-row-resize focus-visible:h-[3px] focus-visible:bg-brass")}
+                className={cx("group relative z-20 h-px shrink-0 bg-line outline-none", pair && "cursor-row-resize focus-visible:h-[3px] focus-visible:bg-accent")}
                 onKeyDown={(e) => {
                   if (!pair) return;
                   const step = KEY_STEP * room;
@@ -152,7 +152,7 @@ export function Panes<Id extends string>({
               >
                 {pair && (
                   <span
-                    className="absolute inset-x-0 block group-hover:bg-brass/30"
+                    className="absolute inset-x-0 block group-hover:bg-accent/30"
                     style={{ top: -(SEP - 1) / 2, height: SEP }}
                     onPointerDown={(e) => {
                       e.preventDefault();

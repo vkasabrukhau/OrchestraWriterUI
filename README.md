@@ -10,8 +10,9 @@ recording, lights up each part on a labeled orchestra seating plan, and lets
 you export the result as a project file or an MP4 with audio.
 
 The rule behind the display: **the light shows the written dynamic in the
-score, not the loudness of the recording.** Brightness is the dynamic (pp to
-fff) and color is the section (strings, woodwinds, brass, percussion). We built
+score, not the loudness of the recording.** The stage is paper and each part is
+a pool of ink: the depth of its color is the dynamic (pp to fff) and its hue is
+the section (strings, woodwinds, brass, percussion). We built
 it for listeners who don't read scores, so they can follow a symphony, and for
 musicians who need to learn quickly who plays what before a rehearsal.
 

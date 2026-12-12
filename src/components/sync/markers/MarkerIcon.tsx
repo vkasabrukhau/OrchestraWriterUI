@@ -5,7 +5,7 @@ import { cx } from "@/lib/utils/format";
 import type { MarkerState } from "./markerName";
 
 /**
- * A marker pin: filled brass when applied, a dashed outline when pending, and
+ * A marker pin: filled (the markers' blue) when applied, a dashed outline when pending, and
  * crossed out when its deletion is pending (ADR 0018). Pressing it opens the
  * marker's details.
  */
@@ -19,7 +19,7 @@ export const MarkerIcon = forwardRef<HTMLButtonElement, { state: MarkerState; na
         data-marker-id={id}
         data-state={state}
         tabIndex={tabIndex}
-        className={cx("inline-flex items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-brass", className)}
+        className={cx("press inline-flex items-center justify-center rounded-sm", className)}
         style={style}
         onClick={(e) => {
           e.stopPropagation();

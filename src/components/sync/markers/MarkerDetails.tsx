@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Crosshair, RotateCcw, Trash2, Navigation, ChevronLeft, ChevronRight } from "lucide-react";
+import { Crosshair, RefreshCw, RotateCcw, Trash2, Navigation, ChevronLeft, ChevronRight } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import { appliedOf, confidenceBand, markerBounds, markerPosition, pendingOf, type ManualMarker } from "@/shared/sync";
 import { barOnsets } from "@/lib/score/stamps";
@@ -9,14 +9,16 @@ import { resolveGoTo } from "@/lib/score/navigation";
 import { useProject } from "@/lib/store/project";
 import { usePlayback } from "@/lib/store/playback";
 import { mergedAlignment } from "@/lib/store/useProjectTiming";
-import { formatTime } from "@/lib/utils/format";
+import { cx, formatTime } from "@/lib/utils/format";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Field";
 import { Collapsible } from "@/components/ui/Collapsible";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { spotText } from "@/components/music/bars";
+import { MarkerGlyph } from "./MarkerIcon";
 import { useMarkerCommands } from "./useMarkerCommands";
 import { markerTitle, pendingRanges, recomputeLabel } from "./markerName";
 import { RUN_LOCK_REASON, useSyncActions } from "../workspace/SyncActions";
+import { ToolButton, compactField } from "../workspace/tools";
 
 const NUDGES_MS = [-100, -10, 10, 100];
 
@@ -31,9 +33,11 @@ export function parseTimeField(text: string): number | null {
 }
 
 /**
- * Everything about one marker: its name, time, note, status (applied or
+ * Everything about one marker: its time, note, name, status (applied or
  * pending) and actions. Edits make it pending; nothing audible changes until
- * a recompute (ADR 0018).
+ * a recompute (ADR 0018). The time comes first because it is what gets
+ * edited: nudge buttons by default, exact milliseconds and "Move to bar"
+ * under Advanced. It is as wide as its parent (the sidebar, the popover).
  */
 export function MarkerDetails({ infoMap, marker, onClose }: { infoMap: InfoMap; marker: ManualMarker; onClose?: () => void }) {
   const sync = useProject((s) => s.sync)!;
@@ -90,17 +94,51 @@ export function MarkerDetails({ infoMap, marker, onClose }: { infoMap: InfoMap; 
 
   const disabled = running;
   return (
-    <div className="w-[300px] space-y-3 text-[13px]" aria-label={`Marker details: ${markerTitle(infoMap, marker)}`}>
+    <div className="space-y-3 text-[13px]" aria-label={`Marker details: ${markerTitle(infoMap, marker)}`}>
+      <div>
+        <p className="flex items-baseline justify-between gap-2 text-[11px] text-ink-3">
+          Time in the recording <span className="tnum text-[15px] font-medium text-ink">{formatTime(marker.startSec, true)}</span>
+        </p>
+        <div className="mt-1.5 grid grid-cols-4 gap-1" role="group" aria-label="Nudge the marker">
+          {NUDGES_MS.map((ms) => (
+            <button
+              key={ms}
+              type="button"
+              className="press focus-round tnum h-8 min-w-0 rounded-full bg-paper-3 text-[12px] font-medium text-ink hover:bg-paper-4 disabled:cursor-not-allowed disabled:opacity-40"
+              onClick={() => moveTo(marker.startSec + ms / 1000)}
+              disabled={disabled}
+            >
+              {ms > 0 ? `+${ms}` : ms} ms
+            </button>
+          ))}
+        </div>
+        <Button variant="outline" size="sm" className="mt-1.5 w-full" leading={<Crosshair size={13} />} onClick={() => moveTo(usePlayback.getState().time)} disabled={disabled}>
+          Set to playhead
+        </Button>
+      </div>
+
+      <div className="flex items-center gap-1">
+        <p className="w-10 shrink-0 text-[11px] text-ink-3">Note</p>
+        <ToolButton label="Previous note" size="md" onClick={() => stepNote(-1)} disabled={disabled}>
+          <ChevronLeft size={14} />
+        </ToolButton>
+        <span className="tnum min-w-0 flex-1 truncate text-center text-ink">{where}</span>
+        <ToolButton label="Next note" size="md" onClick={() => stepNote(1)} disabled={disabled}>
+          <ChevronRight size={14} />
+        </ToolButton>
+      </div>
+
       <form
+        className="flex items-center gap-1"
         onSubmit={(e) => {
           e.preventDefault();
           if ((marker.label ?? "") !== name.trim()) cmd.rename(marker.id, name);
         }}
       >
-        <label className="mb-1 block text-[11px] text-ink-3" htmlFor={`mk-name-${marker.id}`}>
+        <label className="w-10 shrink-0 text-[11px] text-ink-3" htmlFor={`mk-name-${marker.id}`}>
           Name
         </label>
-        <Input
+        <input
           id={`mk-name-${marker.id}`}
           value={name}
           placeholder={where}
@@ -116,23 +154,40 @@ export function MarkerDetails({ infoMap, marker, onClose }: { infoMap: InfoMap; 
               setName(marker.label ?? "");
             }
           }}
-          className="h-8"
+          className={cx(compactField, "flex-1")}
         />
       </form>
 
-      <div>
-        <p className="text-[11px] text-ink-3">Note</p>
-        <div className="mt-1 flex items-center gap-1.5">
-          <Button variant="ghost" size="icon-sm" aria-label="Previous note" onClick={() => stepNote(-1)} disabled={disabled}>
-            <ChevronLeft size={14} />
-          </Button>
-          <span className="tnum flex-1 text-ink">{where}</span>
-          <Button variant="ghost" size="icon-sm" aria-label="Next note" onClick={() => stepNote(1)} disabled={disabled}>
-            <ChevronRight size={14} />
-          </Button>
-        </div>
+      <Collapsible open={advanced} onOpenChange={setAdvanced} trigger="Advanced" triggerClassName="text-[12px] text-ink-3" contentClassName="space-y-1.5 pb-1">
         <form
-          className="mt-1.5 flex gap-1.5"
+          className="flex gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const t = parseTimeField(timeField);
+            if (t === null) return setError("Enter a time as milliseconds or m:ss.mmm.");
+            moveTo(t);
+            setTimeField("");
+          }}
+        >
+          <input
+            value={timeField}
+            onChange={(e) => setTimeField(e.target.value)}
+            placeholder={String(Math.round(marker.startSec * 1000))}
+            className={cx(compactField, "tnum flex-1")}
+            aria-label="Time in the recording (ms or m:ss.mmm)"
+            disabled={disabled}
+          />
+          <Button type="submit" variant="secondary" size="sm" disabled={disabled}>
+            Set
+          </Button>
+        </form>
+        {Number.isFinite(bounds.high) && bounds.high >= bounds.low && (
+          <p className="text-[11px] text-ink-3">
+            Between {formatTime(bounds.low, true)} and {formatTime(bounds.high, true)}
+          </p>
+        )}
+        <form
+          className="flex gap-1.5"
           onSubmit={(e) => {
             e.preventDefault();
             const g = resolveGoTo(barField, infoMap, marker.measure, durationSec);
@@ -144,71 +199,39 @@ export function MarkerDetails({ infoMap, marker, onClose }: { infoMap: InfoMap; 
             setBarField("");
           }}
         >
-          <Input value={barField} onChange={(e) => setBarField(e.target.value)} placeholder="Move to bar…" className="h-8" aria-label="Move the marker to bar" disabled={disabled} />
-          <Button type="submit" variant="outline" size="sm" className="h-8" disabled={disabled}>
+          <input value={barField} onChange={(e) => setBarField(e.target.value)} placeholder="Move to bar…" className={cx(compactField, "flex-1")} aria-label="Move the marker to bar" disabled={disabled} />
+          <Button type="submit" variant="secondary" size="sm" disabled={disabled}>
             Move
           </Button>
         </form>
-      </div>
+      </Collapsible>
 
-      <div>
-        <p className="text-[11px] text-ink-3">
-          Time in the recording <span className="tnum text-ink">{formatTime(marker.startSec, true)}</span>
-        </p>
-        <div className="mt-1 grid grid-cols-4 gap-1" role="group" aria-label="Nudge the marker">
-          {NUDGES_MS.map((ms) => (
-            <Button key={ms} variant="secondary" size="sm" className="tnum h-8" onClick={() => moveTo(marker.startSec + ms / 1000)} disabled={disabled}>
-              {ms > 0 ? `+${ms}` : ms} ms
-            </Button>
-          ))}
-        </div>
-        <Button variant="outline" size="sm" className="mt-1.5 w-full" leading={<Crosshair size={13} />} onClick={() => moveTo(usePlayback.getState().time)} disabled={disabled}>
-          Set to playhead
-        </Button>
-        <Collapsible open={advanced} onOpenChange={setAdvanced} trigger="Advanced" className="mt-2" triggerClassName="text-[12px] text-ink-3">
-          <form
-            className="mt-1.5 flex gap-1.5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const t = parseTimeField(timeField);
-              if (t === null) return setError("Enter a time as milliseconds or m:ss.mmm.");
-              moveTo(t);
-              setTimeField("");
-            }}
-          >
-            <Input value={timeField} onChange={(e) => setTimeField(e.target.value)} placeholder={String(Math.round(marker.startSec * 1000))} className="tnum h-8" aria-label="Time in the recording (ms or m:ss.mmm)" disabled={disabled} />
-            <Button type="submit" variant="outline" size="sm" className="h-8" disabled={disabled}>
-              Set
-            </Button>
-          </form>
-          {Number.isFinite(bounds.high) && bounds.high >= bounds.low && (
-            <p className="mt-1 text-[11px] text-ink-3">
-              Between {formatTime(bounds.low, true)} and {formatTime(bounds.high, true)}
-            </p>
-          )}
-        </Collapsible>
-      </div>
-
-      <div className="rounded-md bg-paper-2 px-2.5 py-2 text-[12px]" aria-live="polite">
-        {pendingItem ? (
-          <>
-            <p className="text-ink">
-              <span className="font-medium text-brass-3">Pending:</span> recompute to apply
+      <div className="space-y-1 border-t border-line pt-3 text-[12px]" aria-live="polite">
+        <p className="flex items-start gap-2 text-ink">
+          <span className="mt-px shrink-0">
+            <MarkerGlyph state={pendingItem ? "pending" : "applied"} size={11} />
+          </span>
+          {pendingItem ? (
+            <span>
+              <span className="font-medium">Pending:</span> recompute to apply
               {landing !== null && <span className="text-ink-3"> (now plays at {formatTime(landing, true)})</span>}
-            </p>
-            {ranges.length > 0 && (
-              <Button size="sm" className="mt-1.5" onClick={() => recompute(ranges)} disabled={disabled}>
-                {recomputeLabel(ranges, 1).replace(/ to apply .*/, "")}
-              </Button>
-            )}
-          </>
-        ) : (
-          <p className="text-ink">Applied.</p>
-        )}
-        <p className="mt-1 text-ink-3">
-          Confidence {conf}% · {band.label} (from the last sync)
+            </span>
+          ) : (
+            "Applied."
+          )}
         </p>
-        {unhonoured && <p className="mt-1 text-danger">This marker is too close to its neighbour to keep exactly. Move one of them.</p>}
+        <Tooltip label="Confidence is from the last sync">
+          <p className="flex items-center gap-2 text-ink-3">
+            <span className="grid w-[11px] shrink-0 place-items-center" aria-hidden>
+              <span className="h-2 w-2 rounded-[2px]" style={{ background: band.token }} />
+            </span>
+            <span>
+              Confidence {conf}% · {band.label}
+              <span className="sr-only"> (from the last sync)</span>
+            </span>
+          </p>
+        </Tooltip>
+        {unhonoured && <p className="text-danger">This marker is too close to its neighbour to keep exactly. Move one of them.</p>}
       </div>
 
       {error && (
@@ -218,28 +241,34 @@ export function MarkerDetails({ infoMap, marker, onClose }: { infoMap: InfoMap; 
       )}
       {running && <p className="text-[12px] text-ink-3">{RUN_LOCK_REASON}</p>}
 
-      <div className="flex flex-wrap gap-1.5">
-        <Button variant="outline" size="sm" leading={<Navigation size={13} />} onClick={() => jumpTo({ measure: marker.measure, position })}>
-          Jump to
-        </Button>
-        {pendingItem && (
-          <Button variant="outline" size="sm" leading={<RotateCcw size={13} />} onClick={() => cmd.revert(marker.id)} disabled={disabled}>
-            Revert
+      <div className="flex items-center gap-1">
+        {pendingItem && ranges.length > 0 && (
+          <Button variant="secondary" size="sm" leading={<RefreshCw size={12} />} onClick={() => recompute(ranges)} disabled={disabled}>
+            {recomputeLabel(ranges, 1).replace(/ to apply .*/, "")}
           </Button>
         )}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-danger"
-          leading={<Trash2 size={13} />}
+        <span className="ml-auto" />
+        <ToolButton label="Jump to" size="md" onClick={() => jumpTo({ measure: marker.measure, position })}>
+          <Navigation size={14} />
+        </ToolButton>
+        {pendingItem && (
+          <ToolButton label="Revert" tip="Revert this change" size="md" onClick={() => cmd.revert(marker.id)} disabled={disabled}>
+            <RotateCcw size={14} />
+          </ToolButton>
+        )}
+        <ToolButton
+          label="Delete"
+          tip="Delete this marker"
+          size="md"
+          tone="danger"
           onClick={() => {
             cmd.remove(marker.id);
             onClose?.();
           }}
           disabled={disabled}
         >
-          Delete
-        </Button>
+          <Trash2 size={14} />
+        </ToolButton>
       </div>
     </div>
   );

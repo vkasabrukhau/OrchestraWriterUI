@@ -34,7 +34,7 @@ export function MenubarMenu({ label, ariaLabel, inlineSubs = false, children }: 
   return (
     <InlineSubs.Provider value={inlineSubs}>
       <RadixMenubar.Menu>
-        <RadixMenubar.Trigger aria-label={ariaLabel} className="flex h-6.5 select-none items-center rounded-[var(--radius-sm)] px-2.5 text-[12px] text-ink-2 outline-none transition-colors hover:bg-paper-3 hover:text-ink focus-visible:bg-paper-3 data-[state=open]:bg-brass-soft data-[state=open]:font-medium data-[state=open]:text-brass-3">
+        <RadixMenubar.Trigger aria-label={ariaLabel} className="flex h-6.5 select-none items-center rounded-[var(--radius-sm)] px-2.5 text-[12px] text-ink-2 outline-none transition-colors hover:bg-paper-3 hover:text-ink focus-visible:bg-paper-3 data-[state=open]:bg-accent-soft data-[state=open]:font-medium data-[state=open]:text-accent-3">
           {label}
         </RadixMenubar.Trigger>
         <RadixMenubar.Portal>
@@ -105,7 +105,7 @@ export function MenubarCheckboxItem({
       // toggles keep the menu open so several can be flipped in a row
       onSelect={(e) => e.preventDefault()}
     >
-      <RadixMenubar.ItemIndicator className="absolute left-2 inline-flex text-brass">
+      <RadixMenubar.ItemIndicator className="absolute left-2 inline-flex text-accent">
         <Check size={13} strokeWidth={2.25} aria-hidden />
       </RadixMenubar.ItemIndicator>
       {children}
@@ -126,7 +126,7 @@ export function MenubarRadioItem({ value, children, disabled }: { value: string;
   const groupDisabled = useContext(GroupDisabled);
   return (
     <RadixMenubar.RadioItem value={value} className={itemClass} disabled={disabled || groupDisabled}>
-      <RadixMenubar.ItemIndicator className="absolute left-1 inline-flex text-brass">
+      <RadixMenubar.ItemIndicator className="absolute left-1 inline-flex text-accent">
         <Dot size={22} strokeWidth={3} aria-hidden />
       </RadixMenubar.ItemIndicator>
       {children}

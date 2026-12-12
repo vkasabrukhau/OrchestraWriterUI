@@ -42,7 +42,7 @@ export function MarkerPopover({ infoMap }: { infoMap: InfoMap }) {
           align="start"
           sideOffset={8}
           collisionPadding={12}
-          className="card z-50 p-3 shadow-[var(--shadow-pop,0_8px_28px_rgba(0,0,0,0.18))]"
+          className="pop-in z-50 w-[324px] max-w-[calc(100vw-24px)] rounded-xl bg-paper-2 p-3 shadow-lg ring-1 ring-line"
           onCloseAutoFocus={(e) => {
             const el = popover.anchor as unknown as HTMLElement;
             if (typeof el.focus === "function") {
@@ -51,8 +51,8 @@ export function MarkerPopover({ infoMap }: { infoMap: InfoMap }) {
             }
           }}
         >
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <p className="font-medium text-ink">{marker ? markerTitle(infoMap, marker) : deleted ? markerTitle(infoMap, deleted) : "Marker"}</p>
+          <div className="-mr-1 -mt-1 mb-2 flex items-center justify-between gap-2">
+            <p className="min-w-0 truncate text-[13px] font-medium text-ink">{marker ? markerTitle(infoMap, marker) : deleted ? markerTitle(infoMap, deleted) : "Marker"}</p>
             <Popover.Close asChild>
               <Button variant="ghost" size="icon-sm" aria-label="Close marker details">
                 <X size={14} />
@@ -62,12 +62,12 @@ export function MarkerPopover({ infoMap }: { infoMap: InfoMap }) {
           {marker ? (
             <MarkerDetails infoMap={infoMap} marker={marker} onClose={close} />
           ) : deleted ? (
-            <div className="w-[300px] space-y-2 text-[13px]">
+            <div className="space-y-2 text-[13px]">
               <p className="text-ink-2">
                 Deleted: recompute to apply. Playback still uses it at {formatTime(deleted.startSec, true)} until then.
               </p>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => {
                   cmd.revert(deleted.id);

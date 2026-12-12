@@ -31,6 +31,8 @@ export interface DisplaySettings {
   glowScale: number;
   /** draw motif progress rings on the stage (ADR 0035); absent = on */
   showMotifs?: boolean;
+  /** which text the stage and the video show besides the part labels, and its wording (ADR 0051); absent = all on, default wording */
+  stageText?: StageText;
   /** effect types not drawn on the stage, though their clips stay (ADR 0040); absent = none hidden */
   hiddenEffects?: EffectType[];
   /** how motifs look on the stage: ring, beam and particles (ADR 0035); absent = DEFAULT_MOTIF_EFFECTS */
@@ -82,3 +84,25 @@ export interface ProjectFile {
 }
 
 export const PROJECT_FILE_VERSION = 4 as const;
+export const PROJECT_FILE_EXTENSION = ".ovproj";
+
+/**
+ * Text on the stage and in the video besides the part labels (ADR 0051).
+ * Every field optional: absent means shown, with the default wording.
+ */
+export interface StageText {
+  /** the section color key, drawn when part labels are off */
+  colorKey?: boolean;
+  /** the notes that say what a transform or color rule changes */
+  notes?: boolean;
+  /** the key that names each motif and effect */
+  effectsKey?: boolean;
+  /** its heading; absent = "Motifs" or "Effects" by what it lists; "" = none */
+  effectsKeyTitle?: string;
+  /** the caption along the bottom of the video */
+  caption?: boolean;
+  /** its title; absent = the project title; "" = none */
+  captionTitle?: string;
+  /** "bar N of M" in the caption */
+  barNumber?: boolean;
+}

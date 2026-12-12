@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, Download, RefreshCw } from "lucide-react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { AlertTriangle, Download, Info, RefreshCw } from "lucide-react";
 import type { ExportResult, Job } from "@/shared/jobs";
 import { cx, formatBytes } from "@/lib/utils/format";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Input } from "@/components/ui/Field";
 import { Progress } from "@/components/ui/Progress";
+import { Tooltip, type TooltipSide } from "@/components/ui/Tooltip";
 
 /** "Symphony No. 5" → "symphony-no-5" */
 export function slugify(s: string) {
@@ -38,6 +39,32 @@ export function useElapsed(job: Job<unknown> | null): number {
   return Math.max(0, (end - new Date(job.startedAt).getTime()) / 1000);
 }
 
+/**
+ * An explanation behind an "i" (ADR 0048): the sentence shows on hover and on
+ * keyboard focus, and is always the button's description for assistive tech,
+ * so taking it off the page loses nothing. `about` names what it explains.
+ */
+export function InfoTip({ about, text, side, className }: { about: string; text: string; side?: TooltipSide; className?: string }) {
+  const id = useId();
+  return (
+    <Tooltip label={text} side={side}>
+      <button
+        type="button"
+        aria-label={about}
+        // set here so it holds while the tooltip is closed too (Radix only describes the trigger while open)
+        aria-describedby={id}
+        className={cx("press focus-round grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-paper-3 hover:text-ink", className)}
+      >
+        <Info size={15} aria-hidden />
+        <span id={id} className="sr-only">
+          {text}
+        </span>
+      </button>
+    </Tooltip>
+  );
+}
+
+/** The file's name without its extension; the extension sits inside the field. The label is for assistive tech: the suffix says what the field is. */
 export function FilenameField({
   id,
   value,
@@ -52,8 +79,8 @@ export function FilenameField({
   disabled?: boolean;
 }) {
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="text-[13px] font-medium text-ink-2">
+    <div>
+      <label htmlFor={id} className="sr-only">
         Filename
       </label>
       <div className="relative">
@@ -107,26 +134,30 @@ export function JobLine({ job, trailing }: { job: Job<unknown>; trailing?: React
   return <ProgressLine message={job.status === "queued" ? "Queued" : job.message} progress={job.progress} trailing={trailing} />;
 }
 
-/** Looks like a primary Button; a real anchor so `download` works with blob: URLs. */
-export const downloadLinkClass =
-  "focus-round inline-flex h-8 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-ink px-3 text-[13px] font-medium text-paper shadow-sm transition-colors hover:bg-ink-2";
+/** Looks like a small Button (primary or outline); a real anchor so `download` works with blob: URLs. */
+const downloadLinkBase = "press focus-round inline-flex h-8 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-[13px] font-medium";
+const downloadLinkPrimary = "bg-accent text-paper hover:bg-accent-2";
+const downloadLinkOutline = "border border-line bg-paper-2 text-ink hover:border-line-strong hover:bg-paper-3";
 
 export function ResultRow({
   icon,
   result,
   onAgain,
   againLabel,
+  primary,
 }: {
   icon: ReactNode;
   result: ExportResult;
   onAgain: () => void;
   againLabel: string;
+  /** the download is the view's one primary action (the video); otherwise it is outlined */
+  primary?: boolean;
 }) {
   const warnings = result.warnings ?? [];
   return (
-    <div className="fade-up rounded-[var(--radius-lg)] border border-line bg-paper p-4" data-testid="export-result">
+    <div className="fade-up rounded-[var(--radius)] bg-paper-3 p-3" data-testid="export-result">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brass-soft text-brass-3" aria-hidden>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-paper-2 text-ink" aria-hidden>
           {icon}
         </span>
         <div className="min-w-0 flex-1">
@@ -140,14 +171,14 @@ export function ResultRow({
           <Button variant="ghost" size="sm" onClick={onAgain}>
             {againLabel}
           </Button>
-          <a href={result.url} download={result.filename} className={downloadLinkClass}>
+          <a href={result.url} download={result.filename} className={cx(downloadLinkBase, primary ? downloadLinkPrimary : downloadLinkOutline)}>
             <Download size={13} aria-hidden />
             Download
           </a>
         </div>
       </div>
       {warnings.length > 0 && (
-        <ul className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3" aria-label="Export warnings">
+        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Export warnings">
           {warnings.map((w) => (
             <li key={w}>
               <Chip tone="warn" className="h-auto! min-h-6 py-1 text-left leading-snug">
@@ -164,12 +195,10 @@ export function ResultRow({
 
 export function FailureRow({ error, onRetry, className }: { error: string; onRetry: () => void; className?: string }) {
   return (
-    <div className={cx("rounded-[var(--radius-lg)] border border-danger/30 bg-[color-mix(in_srgb,var(--danger)_6%,transparent)] p-4", className)} role="alert">
-      <div className="flex items-start gap-3">
-        <AlertTriangle size={16} className="mt-0.5 shrink-0 text-danger" aria-hidden />
-        <p className="text-[13px] leading-relaxed text-ink-2">{error}</p>
-      </div>
-      <Button variant="primary" size="sm" className="mt-4" leading={<RefreshCw size={13} />} onClick={onRetry}>
+    <div className={cx("flex flex-wrap items-center gap-3 rounded-[var(--radius)] bg-[color-mix(in_srgb,var(--danger)_7%,transparent)] p-3", className)} role="alert">
+      <AlertTriangle size={16} className="shrink-0 text-danger" aria-hidden />
+      <p className="min-w-[12rem] flex-1 text-[13px] leading-relaxed text-ink-2">{error}</p>
+      <Button variant="outline" size="sm" leading={<RefreshCw size={13} />} onClick={onRetry}>
         Retry
       </Button>
     </div>

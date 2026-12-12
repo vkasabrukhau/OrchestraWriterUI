@@ -1,5 +1,6 @@
 "use client";
 
+import { nextFreeName, sameName } from "@/lib/utils/names";
 import { DEFAULT_MOVEMENT, FIRST_LAYER, MAX_GROUPS, MAX_LAYERS, MAX_TRANSFORMS, flatRule, layerFree, layerOf, resolveGroups, type ColorRule, type Movement, type Target, type Transform, type TransformLayer } from "@/shared/display";
 import { nextGroupColor } from "@/lib/editor/group-colors";
 import { create } from "zustand";
@@ -7,7 +8,7 @@ import type { InfoMap } from "@/shared/info-map";
 import { emptyMotifMap, type MotifMap } from "@/shared/motifs";
 import { DEFAULT_MOTIF_EFFECTS, type MotifEffects } from "@/shared/motif-effects";
 import { pruneClipParts, withEffectHidden, type EffectClip, type EffectType, type MotifMode } from "@/shared/effect-clips";
-import type { DisplayLayout, DisplaySettings, PartPosition } from "@/shared/project-file";
+import type { DisplayLayout, DisplaySettings, PartPosition, StageText } from "@/shared/project-file";
 import type { ArrangementPresetId } from "@/shared/arrangement";
 import { DEFAULT_SECTION_COLORS, type Section } from "@/shared/sections";
 import { appliedOf, markerBounds, markerPosition, normalizeMarkerLabel, sameMarkerSpot, type ManualMarker, type SyncState } from "@/shared/sync";
@@ -109,6 +110,8 @@ interface ProjectState {
   // display
   setVisible: (id: string, visible: boolean) => void;
   setSectionVisible: (section: Section, visible: boolean) => void;
+  /** show or hide these parts, in one undo step (a color group's eye) */
+  setPartsVisible: (partIds: string[], visible: boolean) => void;
   soloPart: (id: string) => void;
   setPartColor: (id: string, color: string | null, opts?: EditOptions) => void;
   setSectionColor: (section: Section, color: string, opts?: EditOptions) => void;
@@ -118,7 +121,8 @@ interface ProjectState {
   resetColors: () => void;
   /** color groups (ADR 0030): returns the new group's id */
   createGroup: (name: string, partIds: string[]) => string | null;
-  renameGroup: (id: string, name: string) => void;
+  /** False (and nothing changes) when the name is empty or another group already has it. */
+  renameGroup: (id: string, name: string) => boolean;
   deleteGroup: (id: string) => void;
   setGroupRule: (id: string, rule: ColorRule, opts?: EditOptions) => void;
   /** a palette's colors onto the color groups in order (repeating), one undo step (ADR 0034) */
@@ -159,6 +163,8 @@ interface ProjectState {
   setShowLabels: (v: boolean) => void;
   setLabelMode: (m: DisplaySettings["labelMode"]) => void;
   setReducedMotion: (v: boolean) => void;
+  /** which text the stage and video show and its wording (ADR 0051); a field set to undefined goes back to the default */
+  setStageText: (patch: Partial<StageText>, opts?: EditOptions) => void;
   /** motif progress rings on the stage (ADR 0035) */
   setShowMotifs: (v: boolean) => void;
   /** hide or show one effect type on the stage (ADR 0040) */
@@ -296,6 +302,9 @@ function clearHistory() {
   session = null;
   lastMerge = null;
 }
+
+/** Tests only: the undo history lives outside the store, so `setState` can't reset it between tests. */
+export const resetHistoryForTests = clearHistory;
 
 function clearTimers() {
   for (const kind of Object.keys(timers) as SaveKind[]) {
@@ -674,6 +683,17 @@ export const useProject = create<ProjectState>((set, get) => {
         return { ...s.display, visibleParts: [...setV] };
       }),
 
+    setPartsVisible: (partIds, visible) =>
+      editDisplay((s) => {
+        if (!s.display || partIds.length === 0) return null;
+        const setV = new Set(s.display.visibleParts);
+        for (const id of partIds) {
+          if (visible) setV.add(id);
+          else setV.delete(id);
+        }
+        return { ...s.display, visibleParts: [...setV] };
+      }),
+
     soloPart: (id) =>
       editDisplay((s) => {
         if (!s.display || !s.infoMap) return null;
@@ -739,16 +759,20 @@ export const useProject = create<ProjectState>((set, get) => {
       const rule: ColorRule = { ...flatRule(color), hue: { base: color, by: partIds.length > 1 ? "instrument" : "none", spread: partIds.length > 1 ? 30 : 0 } };
       const nextOf = { ...groupOf };
       for (const p of partIds) nextOf[p] = id;
-      editDisplay((s) => (s.display ? { ...s.display, groups: [...groups, { id, name: name.trim() || `Group ${groups.length + 1}`, rule }], groupOf: nextOf } : null));
+      editDisplay((s) => (s.display ? { ...s.display, groups: [...groups, { id, name: name.trim() || nextFreeName("Group", groups.map((g) => g.name)), rule }], groupOf: nextOf } : null));
       return id;
     },
 
-    renameGroup: (id, name) =>
-      editDisplay((s) => {
-        if (!s.display || !s.infoMap || !name.trim()) return null;
-        const { groups, groupOf } = resolveGroups(s.infoMap.instruments, s.display);
-        return { ...s.display, groups: groups.map((g) => (g.id === id ? { ...g, name: name.trim().slice(0, 80) } : g)), groupOf };
-      }),
+    renameGroup: (id, name) => {
+      const { display, infoMap } = get();
+      const next = name.trim().slice(0, 80);
+      if (!display || !infoMap || !next) return false;
+      const { groups, groupOf } = resolveGroups(infoMap.instruments, display);
+      // two groups with one name can't be told apart in the legend
+      if (groups.some((g) => g.id !== id && sameName(g.name, next))) return false;
+      editDisplay((s) => (s.display ? { ...s.display, groups: groups.map((g) => (g.id === id ? { ...g, name: next } : g)), groupOf } : null));
+      return true;
+    },
 
     deleteGroup: (id) =>
       editDisplay((s) => {
@@ -962,6 +986,15 @@ export const useProject = create<ProjectState>((set, get) => {
     setShowLabels: (showLabels) => editDisplay((s) => (s.display ? { ...s.display, showLabels } : null)),
     setLabelMode: (labelMode) => editDisplay((s) => (s.display ? { ...s.display, labelMode } : null)),
     setReducedMotion: (reducedMotion) => editDisplay((s) => (s.display ? { ...s.display, reducedMotion } : null)),
+    setStageText: (patch, opts) =>
+      editDisplay((s) => {
+        if (!s.display) return null;
+        const next: StageText = { ...s.display.stageText, ...patch };
+        for (const k of Object.keys(next) as (keyof StageText)[]) if (next[k] === undefined) delete next[k];
+        const rest: DisplaySettings = { ...s.display };
+        delete rest.stageText;
+        return Object.keys(next).length > 0 ? { ...rest, stageText: next } : rest;
+      }, opts),
     setShowMotifs: (showMotifs) => editDisplay((s) => (s.display ? { ...s.display, showMotifs } : null)),
     setEffectHidden: (type, hidden) =>
       editDisplay((s) => {

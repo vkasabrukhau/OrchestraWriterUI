@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode, type Ref } from "react";
-import { ArrowRight, Eye, EyeOff, Mail } from "lucide-react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { useSession } from "@/lib/auth/session";
 import { errorMessage } from "@/lib/api/errors";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Field";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { FormError, FormField, type FieldControlProps } from "@/components/shell/FormField";
 import type { Director } from "@/shared/domain";
 import { AFTER_AUTH, authHref } from "./next";
@@ -46,13 +47,12 @@ export function SignInForm({ next = null }: { next?: string | null }) {
 
   return (
     <div className="fade-up">
-      <h1 className="display mb-8 text-[2rem] md:text-[2.4rem]">Sign in</h1>
+      {/* the button names the form; the heading is for assistive tech (ADR 0048) */}
+      <h1 className="sr-only">Sign in</h1>
 
       <form onSubmit={submit} className="space-y-4">
         <FormField label="Email">
-          {(p) => (
-            <Input {...p} type="email" name="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} leading={<Mail size={15} aria-hidden />} required />
-          )}
+          {(p) => <Input {...p} type="email" name="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />}
         </FormField>
         <FormField label="Password">
           {(p) => <PasswordInput control={p} autoComplete="current-password" value={password} onChange={setPassword} />}
@@ -65,7 +65,7 @@ export function SignInForm({ next = null }: { next?: string | null }) {
 
       <GoogleButton onError={setError} disabled={busy} />
 
-      <p className="mt-8 text-[13.5px] text-ink-3">
+      <p className="mt-6 text-[13px] text-ink-3">
         New here?{" "}
         <Link href={authHref("/sign-up", next)} className={linkClass}>
           Create an account
@@ -117,23 +117,22 @@ export function SignUpForm({ next = null }: { next?: string | null }) {
 
   return (
     <div className="fade-up">
-      <h1 className="display mb-8 text-[2rem] md:text-[2.4rem]">Create an account</h1>
+      <h1 className="sr-only">Create an account</h1>
 
       <form onSubmit={submit} className="space-y-4">
         <FormField label="Name">
           {(p) => <Input {...p} name="name" autoComplete="name" value={form.name} onChange={(e) => set("name", e.target.value)} required />}
         </FormField>
         <FormField label="Email">
-          {(p) => (
-            <Input {...p} type="email" name="email" autoComplete="email" value={form.email} onChange={(e) => set("email", e.target.value)} leading={<Mail size={15} aria-hidden />} required />
-          )}
+          {(p) => <Input {...p} type="email" name="email" autoComplete="email" value={form.email} onChange={(e) => set("email", e.target.value)} required />}
         </FormField>
-        <FormField label="Password" hint={`At least ${MIN_PASSWORD} characters.`} error={passwordError}>
+        <FormField label="Password" error={passwordError}>
           {(p) => (
             <PasswordInput
               ref={passwordRef}
               control={p}
               autoComplete="new-password"
+              placeholder={`At least ${MIN_PASSWORD} characters`}
               value={form.password}
               onChange={(v) => {
                 set("password", v);
@@ -143,8 +142,8 @@ export function SignUpForm({ next = null }: { next?: string | null }) {
           )}
         </FormField>
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Ensemble or school" hint="Optional">
-            {(p) => <Input {...p} name="ensemble" autoComplete="organization" value={form.ensemble} onChange={(e) => set("ensemble", e.target.value)} />}
+          <FormField label="Ensemble or school">
+            {(p) => <Input {...p} name="ensemble" autoComplete="organization" placeholder="Optional" value={form.ensemble} onChange={(e) => set("ensemble", e.target.value)} />}
           </FormField>
           <FormField label="Role">
             {(p) => (
@@ -166,7 +165,7 @@ export function SignUpForm({ next = null }: { next?: string | null }) {
 
       <GoogleButton onError={setError} disabled={busy} />
 
-      <p className="mt-8 text-[13.5px] text-ink-3">
+      <p className="mt-6 text-[13px] text-ink-3">
         Already have an account?{" "}
         <Link href={authHref("/sign-in", next)} className={linkClass}>
           Sign in
@@ -185,15 +184,18 @@ function PasswordInput({
   value,
   onChange,
   autoComplete,
+  placeholder,
   ref,
 }: {
   control: FieldControlProps;
   value: string;
   onChange: (v: string) => void;
   autoComplete: string;
+  placeholder?: string;
   ref?: Ref<HTMLInputElement>;
 }) {
   const [show, setShow] = useState(false);
+  const label = show ? "Hide password" : "Show password";
   return (
     <div className="relative">
       <Input
@@ -202,20 +204,26 @@ function PasswordInput({
         type={show ? "text" : "password"}
         name="password"
         autoComplete={autoComplete}
+        placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="pr-11"
         required
       />
-      <button
-        type="button"
-        onClick={() => setShow((s) => !s)}
-        className="focus-round absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-ink-3 hover:text-ink"
-        aria-label={show ? "Hide password" : "Show password"}
-        aria-pressed={show}
-      >
-        {show ? <EyeOff size={15} aria-hidden /> : <Eye size={15} aria-hidden />}
-      </button>
+      {/* the wrapper is centered, so the button is free to sink when pressed */}
+      <span className="absolute right-2 top-1/2 -translate-y-1/2">
+        <Tooltip label={label}>
+          <button
+            type="button"
+            onClick={() => setShow((s) => !s)}
+            className="press focus-round grid h-8 w-8 place-items-center rounded-full text-ink-3 hover:bg-paper-3 hover:text-ink"
+            aria-label={label}
+            aria-pressed={show}
+          >
+            {show ? <EyeOff size={15} aria-hidden /> : <Eye size={15} aria-hidden />}
+          </button>
+        </Tooltip>
+      </span>
     </div>
   );
 }
@@ -256,7 +264,7 @@ function GoogleButton({ onError, disabled }: { onError: (message: string) => voi
 
 function Divider({ children }: { children: ReactNode }) {
   return (
-    <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-[0.16em] text-ink-4">
+    <div className="my-5 flex items-center gap-3 text-xs text-ink-3">
       <span className="h-px flex-1 bg-line" />
       {children}
       <span className="h-px flex-1 bg-line" />
