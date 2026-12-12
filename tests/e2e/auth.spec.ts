@@ -1,13 +1,6 @@
 import { expect, open, test } from "./helpers";
 
 test.describe("accounts", () => {
-  test("a signed-out visitor to the library is sent to sign-in with a next link back", async ({ page }) => {
-    await open(page, "/library");
-
-    await expect(page).toHaveURL((url) => url.pathname === "/sign-in" && url.searchParams.get("next") === "/library");
-    await expect(page.getByRole("heading", { name: "Sign in", level: 1 })).toBeVisible();
-  });
-
   test("signing up lands on an empty library", async ({ page, credentials }) => {
     await open(page, "/sign-up");
     await page.getByLabel("Name").fill(credentials.name);

@@ -94,14 +94,10 @@ describe("chroma-DTW aligner on the warped demo recording", () => {
 });
 
 describe("Aligner interface, progress and cancellation", () => {
-  it("chromaDtwAligner.align returns the same SyncState", async () => {
-    const sync = await chromaDtwAligner.align(infoMap, audio);
-    expect(sync).toEqual(detail.sync);
-  });
-
-  it("reports progress through the three phases", async () => {
+  it("chromaDtwAligner.align returns the same SyncState and reports progress through the three phases", async () => {
     const seen: Array<[number, string]> = [];
-    await chromaDtwAligner.align(infoMap, audio, (p, m) => seen.push([p, m]));
+    const sync = await chromaDtwAligner.align(infoMap, audio, (p, m) => seen.push([p, m]));
+    expect(sync).toEqual(detail.sync);
     const messages = [...new Set(seen.map(([, m]) => m))];
     expect(messages).toEqual(["Computing chroma", "Warping", "Scoring confidence"]);
     for (let k = 1; k < seen.length; k++) expect(seen[k][0]).toBeGreaterThanOrEqual(seen[k - 1][0]);

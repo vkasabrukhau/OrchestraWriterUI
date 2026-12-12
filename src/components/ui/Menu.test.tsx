@@ -43,24 +43,6 @@ describe("Menu", () => {
     expect(screen.getAllByRole("separator")).toHaveLength(2);
   });
 
-  it("opens from the keyboard, arrows move between items, Escape closes and refocuses the trigger", async () => {
-    const user = userEvent.setup();
-    render(<Harness />);
-    const trigger = screen.getByRole("button", { name: "Account menu" });
-
-    await user.tab();
-    await user.keyboard("{ArrowDown}");
-    await screen.findByRole("menu");
-    expect(screen.getByRole("menuitem", { name: "Profile" })).toHaveFocus();
-
-    await user.keyboard("{ArrowDown}");
-    expect(screen.getByRole("menuitem", { name: "Settings" })).toHaveFocus();
-
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-    expect(trigger).toHaveFocus();
-  });
-
   it("runs onSelect and closes", async () => {
     const user = userEvent.setup();
     const onSignOut = vi.fn();

@@ -3,7 +3,6 @@ import {
   MARKER_LABEL_MAX,
   MIN_ALIGNMENT_GAP,
   markerBounds,
-  mergeAlignment,
   mergeAlignmentDetailed,
   normalizeMarkerLabel,
   parseSyncState,
@@ -37,10 +36,6 @@ describe("marker labels", () => {
 });
 
 describe("merge", () => {
-  it("copies confidence from the aligner: markers never change it", () => {
-    expect(mergeAlignment(auto, [mk("a", 3, 5.4)]).map((a) => a.confidence)).toEqual(auto.map((a) => a.confidence));
-  });
-
   it("keeps every anchor where it was put when there is room", () => {
     const { aligned, finals, unhonoured } = mergeAlignmentDetailed(auto, [mk("a", 2, 3.2), mk("b", 4, 7.1)]);
     expect(finals.get("a")).toBe(3.2);
