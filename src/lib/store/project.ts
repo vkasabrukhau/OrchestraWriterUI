@@ -109,6 +109,8 @@ interface ProjectState {
   // display
   setVisible: (id: string, visible: boolean) => void;
   setSectionVisible: (section: Section, visible: boolean) => void;
+  /** show or hide these parts, in one undo step (a color group's eye) */
+  setPartsVisible: (partIds: string[], visible: boolean) => void;
   soloPart: (id: string) => void;
   setPartColor: (id: string, color: string | null, opts?: EditOptions) => void;
   setSectionColor: (section: Section, color: string, opts?: EditOptions) => void;
@@ -674,6 +676,17 @@ export const useProject = create<ProjectState>((set, get) => {
           if (sec !== section) continue;
           if (visible) setV.add(inst.id);
           else setV.delete(inst.id);
+        }
+        return { ...s.display, visibleParts: [...setV] };
+      }),
+
+    setPartsVisible: (partIds, visible) =>
+      editDisplay((s) => {
+        if (!s.display || partIds.length === 0) return null;
+        const setV = new Set(s.display.visibleParts);
+        for (const id of partIds) {
+          if (visible) setV.add(id);
+          else setV.delete(id);
         }
         return { ...s.display, visibleParts: [...setV] };
       }),
