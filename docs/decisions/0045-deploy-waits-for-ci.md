@@ -21,7 +21,9 @@ and deploys when that passes. Only the deploy job holds `id-token: write`.
 
 ## Consequences
 - A red commit on `main` is not deployed. A deploy starts about as much later
-  as the e2e suite takes (about 7 minutes today).
+  as the e2e job takes: about 20 minutes on GitHub's runners since the effects
+  stack (PR #14), 12 of them in `workflow-recording.spec.ts`. Making that
+  spec faster is the way to shorten the wait.
 - Docs-only pushes to `main` (`docs/**`, `infra/**`, `*.md`) run neither
   workflow; they were already excluded from deploys.
 - Pull requests run one workflow instead of two. A newer push to a pull

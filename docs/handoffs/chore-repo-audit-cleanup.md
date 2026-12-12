@@ -88,3 +88,40 @@ Append-only. Newest entry at the bottom. Written by `/handoff`.
 - Not verifiable locally: the workflow files (GitHub only), the signed
   Content-Length (S3Mock ignores signatures), the role trust in
   `scripts/deploy-init.sh` (AWS only).
+
+---
+
+## 2026-12-12 — After the PR opened: CI result, time limits, other PRs
+
+**Done**
+- PR #16 is open. Its first CI run passed: lint, typecheck and unit tests in
+  1m53s, API tests in 1m50s, build and e2e in 19m18s (22 e2e tests, none
+  retried). This is the first real run of the rewritten `ci.yml`.
+- The e2e suite takes 17 minutes on GitHub's runners (5.6 locally), 12 of
+  them in `workflow-recording.spec.ts`. The limits set earlier were sized for
+  a 7-minute suite, so they are raised: Playwright `globalTimeout` 25 → 40
+  minutes, the e2e job 30 → 45 minutes.
+
+**Decisions**
+- ADR 0045 now says a deploy waits about 20 minutes for CI, not 7.
+
+**Open questions / blockers**
+- PR #5 was closed without merging on 2026-12-12, after the entry above was
+  written. That entry's notes about deciding PR #5 no longer apply.
+- PR #17 (Next.js 16.5.1) is open against `main`. It edits `package.json`,
+  `package-lock.json` and the same known-breakage line in `docs/STATE.md` as
+  this branch. Whichever merges second needs `main` merged in first.
+- Is a 20-minute wait before each deploy acceptable? If not, speed up
+  `workflow-recording.spec.ts`, or let the deploy wait only for the lint,
+  unit and API jobs.
+
+**Next steps**
+1. Same as the entry above, without the PR #5 step.
+2. Merge PR #16 and PR #17 one after the other, updating the second from
+   `main`.
+
+**Verified by**
+- GitHub Actions run 48934634192 on PR #16: all three jobs pass.
+- After raising the limits: `npx eslint playwright.config.ts`,
+  `npx tsc --noEmit`, and the workflow file parses (e2e job timeout 45,
+  services shared with the API job). The PR's next CI run covers the rest.
