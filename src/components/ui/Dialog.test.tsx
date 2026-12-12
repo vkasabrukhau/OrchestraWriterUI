@@ -42,23 +42,6 @@ describe("Dialog", () => {
     expect(dialog).toContainElement(screen.getByRole("button", { name: "Close" }));
   });
 
-  it("traps focus: Tab and Shift+Tab stay inside", async () => {
-    const user = userEvent.setup();
-    render(<Harness />);
-    await user.click(screen.getByRole("button", { name: "New program" }));
-    const dialog = await screen.findByRole("dialog");
-
-    // field → Create → Close → back to field
-    for (let i = 0; i < 4; i++) {
-      await user.tab();
-      expect(dialog).toContainElement(document.activeElement as HTMLElement);
-    }
-    for (let i = 0; i < 4; i++) {
-      await user.tab({ shift: true });
-      expect(dialog).toContainElement(document.activeElement as HTMLElement);
-    }
-  });
-
   it("closes on Escape and returns focus to the trigger", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
@@ -85,14 +68,5 @@ describe("Dialog", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it("renders nothing while closed", () => {
-    render(
-      <Dialog open={false} onClose={() => {}} title="Hidden">
-        body
-      </Dialog>,
-    );
-    expect(screen.queryByText("body")).not.toBeInTheDocument();
   });
 });

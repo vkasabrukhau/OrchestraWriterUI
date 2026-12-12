@@ -22,7 +22,7 @@ import {
 } from "../storage/keys";
 import type { ProjectRow } from "../types/db";
 import { logActivity, logThrottled } from "./activity";
-import { createJob, getJob } from "./jobs";
+import { assertParseSlot, createJob, getJob } from "./jobs";
 import { runParseScore } from "./parse-score";
 
 export const DEFAULT_TITLE = "Untitled project";
@@ -283,6 +283,7 @@ export async function registerScore(
     if (!current) throw new NotFoundError("Project");
     const replacing = current.score_key !== null && current.score_key !== input.key;
 
+    await assertParseSlot(userId, db);
     const jobId = (await createJob(userId, { projectId, kind: "parse-score", message: "Reading score" }, db)).id;
     try {
       await db.query(

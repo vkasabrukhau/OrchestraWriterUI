@@ -5,7 +5,6 @@ import { DEFAULT_SECTION_COLORS } from "@/shared/sections";
 
 vi.mock("@/lib/api", () => ({
   api: { saveDisplay: vi.fn(async () => null) },
-  API_MOCK: false,
   onAuthRequired: () => () => {},
   errorMessage: (_e: unknown, f: string) => f,
 }));

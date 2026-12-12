@@ -5,7 +5,7 @@
  *
  *   npx tsx scripts/eval-real.ts SCORE.mxl RECORDING.mp3 [--ref measures.csv]
  *        [--method integrated-tempo|redline|chroma-dtw] [--out result.json]
- *        [--markers "bar:sec,bar:sec"] [--rate 44100]  (decode rate; the app decodes at 44100)
+ *        [--markers "bar:sec,bar:sec"] [--rate N]  (decode rate, default 22050; the app decodes at 44100)
  *
  * The reference CSV needs a measure column (`measure`) and a recording
  * column (`recording_sec` or `start`). Needs ffmpeg on PATH to decode.

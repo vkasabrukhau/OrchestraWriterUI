@@ -82,4 +82,3 @@ export interface ProjectFile {
 }
 
 export const PROJECT_FILE_VERSION = 4 as const;
-export const PROJECT_FILE_EXTENSION = ".ovproj";

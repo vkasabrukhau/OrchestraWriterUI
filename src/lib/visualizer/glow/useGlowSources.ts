@@ -18,7 +18,7 @@ export interface GlowSources {
    * "neutral": no uploaded recording (generated playback) · "loading": the
    * recording is being decoded/analyzed (neutral until it is ready) ·
    * "ready": recording features applied · "unavailable": no decoded PCM here
-   * (mock API) or analysis failed (neutral)
+   * or analysis failed (neutral)
    */
   audio: "neutral" | "loading" | "ready" | "unavailable";
 }

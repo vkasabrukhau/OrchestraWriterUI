@@ -4,9 +4,9 @@ The API that backs the app. It began as the separate OrchestraWriter repo
 (Hono + Better Auth + Postgres + S3 + a transcription pipeline) and now runs
 inside this Next.js app: `src/server/` is mounted at `/api` by
 `src/app/api/[[...route]]/route.ts` (ADR 0007). `API.md` lists every route.
-`architecture.drawio` / `.png` is the original AWS diagram (still accurate for
-the hosting and the transcription pipeline; the web tier is now the Next.js
-image).
+`architecture.drawio` / `.png` is the original AWS diagram: still accurate for
+the hosting, but the web tier is now the Next.js image and the transcription
+pipeline it shows was removed (ADR 0043).
 
 ## Layout
 
@@ -15,17 +15,15 @@ src/server/
   app.ts            builds the Hono app (basePath /api), middleware order, error handler
   auth.ts           Better Auth instance (owns auth.* tables and /api/auth/*)
   config/env.ts     every environment variable, with local defaults outside production
-  db/               pg pool (one per process), migrate/seed runners, cli.ts, sql/
+  db/               pg pool (one per process), migration runner, cli.ts, sql/
     sql/schema/     CREATE TABLE files applied once, in order (original backend tables)
     sql/migrations/ dated changes; new app tables live here (schema-qualified)
-    sql/seeds/      lookup data (instruments); re-runnable
   storage/          S3 clients, key layout, presigned URLs, head/delete helpers
   routes/           HTTP handlers: validate, call a service, shape the response
   services/         business logic: profiles, projects, parse-score, jobs, uploads,
-                    exports, programs, activity, files, transcriptions, status
-  pipeline/         the transcription pipeline (split → transcribe → merge → notate → finalize)
+                    exports, programs, activity, sample-project
   types/db.ts       row types, snake_case
-src/instrumentation.ts   runs migrations and seeds when the server boots
+src/instrumentation.ts   runs migrations when the server boots
 ```
 
 ## Run locally
@@ -39,9 +37,9 @@ No `.env` is needed: `config/env.ts` defaults to the compose values when
 `NODE_ENV` is not production. `.env.example` lists every variable. Useful:
 
 ```bash
-npm run db:ping | db:migrate | db:seed    # the same runners, from the CLI
+npm run db:ping | db:migrate              # the same runner, from the CLI
 npm run test:api                          # tests/api/** against the compose stack
-scripts/smoke-test.sh [base-url]          # curl walk-through: auth, uploads, projects, parse job, transcription
+scripts/smoke-test.sh [base-url]          # curl walk-through: auth, uploads, projects, parse job
 docker compose --profile app up --build   # the production image (Dockerfile) against the local stack
 docker compose --profile app down -v      # stop and wipe local data
 ```
@@ -68,10 +66,6 @@ bucket with `curl -s "http://localhost:9090/orchestra-audio?list-type=2"`.
   `GET /api/jobs/:id`.
 - **Alignment and exports** run in the browser; the server stores the results
   (`PUT /projects/:id/sync`, `POST /projects/:id/exports`).
-- **Transcription** (`/api/transcriptions`, `/api/sheets`, `/api/files`) is
-  the original audio-to-score pipeline: Step Functions in production, inline
-  locally. Not surfaced in the UI; see `../../infra/README.md` and
-  `scripts/pipeline-init.sh`.
 
 ## Changing the database
 
@@ -82,9 +76,9 @@ edit a file that has already been applied. Test it from scratch with
 
 ## Deploying
 
-Push to `main`. `.github/workflows/deploy.yml` builds the Next.js standalone
-image, pushes it to ECR and waits for App Runner; the worker job updates the
-transcription Lambdas when they exist. One-time setup by the AWS account
+Push to `main`. `.github/workflows/deploy.yml` runs the CI workflow (`ci.yml`:
+lint, typecheck, unit, API and e2e tests) and, only when it passes, builds the
+Next.js standalone image, pushes it to ECR and waits for App Runner. One-time setup by the AWS account
 owner: `scripts/deploy-init.sh` (creates ECR, roles, secrets and the App
 Runner service; health check path `/api/health`). Database network notes and
 known gaps are in `../../infra/README.md`.

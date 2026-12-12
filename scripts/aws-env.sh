@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Writes .env.aws: the settings that point a local `npm run dev:aws` at the
-# shared AWS stack (Aurora, the S3 bucket, the transcription state machine).
+# shared AWS stack (Aurora and the S3 bucket).
 #
 # Nothing secret is committed: every value is read from AWS with your own
 # credentials (`aws configure`), and .env.aws is gitignored. This repo is
@@ -31,9 +31,6 @@ echo "AWS identity: $who"
 
 host=$(aws rds describe-db-clusters --region "$REGION" --db-cluster-identifier "$CLUSTER" \
   --query 'DBClusters[0].Endpoint' --output text)
-state_machine=$(aws stepfunctions list-state-machines --region "$REGION" \
-  --query "stateMachines[?name=='$APP-transcription'].stateMachineArn | [0]" --output text 2>/dev/null || true)
-[ "$state_machine" = "None" ] && state_machine=""
 
 ssm() {
   aws ssm get-parameter --region "$REGION" --name "/$APP/$1" --with-decryption \
@@ -68,10 +65,6 @@ BETTER_AUTH_SECRET=local-only-secret-not-for-production
 BETTER_AUTH_URL=http://localhost:3000
 GOOGLE_CLIENT_ID=$google_id
 GOOGLE_CLIENT_SECRET=$google_secret
-
-# Leave the pipeline inline locally; set PIPELINE_MODE=stepfunctions to use AWS.
-STATE_MACHINE_ARN=$state_machine
-PIPELINE_MODE=inline
 EOF
 
 echo "Wrote $OUT (database $host, bucket $BUCKET${google_id:+, Google sign-in})."

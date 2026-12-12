@@ -12,6 +12,3 @@ export function soundingTranspose(inst: Instrument): number {
   const t = inst.transpose;
   return typeof t === "number" && Number.isFinite(t) ? t : 0;
 }
-
-/** @deprecated Instrument now has `transpose`; use Instrument. */
-export type ParsedInstrument = Instrument;

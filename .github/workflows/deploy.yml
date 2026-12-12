@@ -1,44 +1,41 @@
-name: CI and deploy
+name: Deploy
 
+# Pushes to main run the full CI workflow first and deploy only when it passes.
+# Pull requests are checked by ci.yml alone; nothing here runs for them.
 on:
   push:
     branches: [main]
-    # Docs-only pushes do not need a new image. PRs still run the typecheck.
+    # Docs-only pushes do not need a new image.
     paths-ignore:
       - "docs/**"
       - "infra/**"
       - "**.md"
-  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  # Lets the job request a GitHub OIDC token, which AWS exchanges for
-  # short-lived credentials for the deploy role. No AWS keys are stored.
-  id-token: write
 
 env:
   AWS_REGION: us-east-1
   APP_NAME: orchestra-writer
 
 jobs:
-  check:
-    name: Typecheck and build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run build
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
 
   deploy:
     name: Build image and deploy
-    needs: check
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: ci
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # Lets this job (and only this job) request a GitHub OIDC token, which AWS
+      # exchanges for short-lived credentials for the deploy role. No AWS keys
+      # are stored.
+      id-token: write
     environment:
       name: production
       url: ${{ steps.rollout.outputs.url }}
@@ -105,8 +102,3 @@ jobs:
           URL=$(aws apprunner describe-service --service-arn "$ARN" --query Service.ServiceUrl --output text)
           echo "url=https://$URL" >> "$GITHUB_OUTPUT"
           echo "Deployed: https://$URL"
-
-  # The Lambda pipeline (Dockerfile.worker, scripts/pipeline-init.sh) is no
-  # longer built here: it has no UI, still runs a placeholder model, and its
-  # Dockerfile expects the old repo's server/ layout. The six functions keep
-  # the image they last had. See infra/README.md, "Transcription pipeline".

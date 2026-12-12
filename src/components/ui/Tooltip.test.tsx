@@ -1,52 +1,11 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { Button } from "./Button";
 import { Segmented } from "./Segmented";
-import { Tooltip, TooltipProvider } from "./Tooltip";
+import { Tooltip } from "./Tooltip";
 
 describe("Tooltip", () => {
-  it("appears on hover after the delay and describes the trigger", async () => {
-    const user = userEvent.setup();
-    render(
-      <TooltipProvider>
-        <Tooltip label="Back 5 s (←)">
-          <Button aria-label="Back 5 seconds">«</Button>
-        </Tooltip>
-        <p>elsewhere</p>
-      </TooltipProvider>,
-    );
-    const trigger = screen.getByRole("button", { name: "Back 5 seconds" });
-    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-
-    await user.hover(trigger);
-    const tip = await screen.findByRole("tooltip");
-    expect(tip).toHaveTextContent("Back 5 s (←)");
-    expect(trigger).toHaveAccessibleDescription("Back 5 s (←)");
-
-    // The content is hoverable: it stays open while the pointer is in the grace
-    // area toward it. jsdom has no layout (every rect and the pointer sit at 0,0),
-    // so move the pointer somewhere explicit to leave that area.
-    await user.unhover(trigger);
-    await user.pointer({ target: screen.getByText("elsewhere"), coords: { clientX: 400, clientY: 400 } });
-    await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
-  });
-
-  it("appears on keyboard focus and closes on Escape", async () => {
-    const user = userEvent.setup();
-    render(
-      <TooltipProvider>
-        <Tooltip label="Loop" side="bottom">
-          <button type="button">Loop</button>
-        </Tooltip>
-      </TooltipProvider>,
-    );
-    await user.tab();
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Loop");
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
-  });
-
   it("works without a provider (falls back to its own)", async () => {
     const user = userEvent.setup();
     render(

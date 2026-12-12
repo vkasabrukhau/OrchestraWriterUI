@@ -1,5 +1,5 @@
 import { DYNAMIC_INDEX, DYNAMICS, type Dynamic } from "@/shared/dynamics";
-import type { InfoMap, Instrument } from "@/shared/info-map";
+import type { Instrument } from "@/shared/info-map";
 
 /**
  * Activity helpers over the info map (score time). The renderer asks "is this
@@ -101,26 +101,4 @@ export function measureDynamic(inst: Instrument, measure: number): Dynamic | nul
     if (best === null || DYNAMIC_INDEX[notes[i].dynamics] > DYNAMIC_INDEX[best]) best = notes[i].dynamics;
   }
   return best;
-}
-
-const segmentCache = new WeakMap<Instrument, ActivitySegment[]>();
-
-/** Cached activitySegments(inst) with the default gap. */
-export function cachedSegments(inst: Instrument): ActivitySegment[] {
-  let segs = segmentCache.get(inst);
-  if (!segs) {
-    segs = activitySegments(inst);
-    segmentCache.set(inst, segs);
-  }
-  return segs;
-}
-
-/** Parts sounding at score time t, in info-map order, with their written dynamic. */
-export function partsPlayingAt(infoMap: InfoMap, t: number): Array<{ id: string; dynamic: Dynamic }> {
-  const out: Array<{ id: string; dynamic: Dynamic }> = [];
-  for (const inst of infoMap.instruments) {
-    const seg = segmentAt(cachedSegments(inst), t);
-    if (seg) out.push({ id: inst.id, dynamic: seg.dynamic });
-  }
-  return out;
 }

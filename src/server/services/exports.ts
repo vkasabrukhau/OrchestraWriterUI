@@ -2,8 +2,9 @@
 // uploaded to the project's exports/ folder. The row records it; the file is in S3.
 import type { ExportDto, ExportKind } from "@/shared/api";
 import { query } from "../db/client";
-import { ConflictError, ForbiddenKeyError, NotFoundError, ValidationError } from "../errors";
-import { headObject, isProjectObjectKey, presignDownload } from "../storage/keys";
+import { ConflictError, ForbiddenKeyError, NotFoundError, TooLargeError, ValidationError } from "../errors";
+import { deleteObject, headObject, isProjectObjectKey, presignDownload } from "../storage/keys";
+import { MAX_UPLOAD_BYTES } from "../storage/limits";
 import type { ExportRow } from "../types/db";
 import { logActivity } from "./activity";
 import { assertProjectOwned } from "./projects";
@@ -47,6 +48,10 @@ export async function registerExport(userId: number, projectId: number, input: E
   if (!isProjectObjectKey(input.key, userId, projectId, "exports")) throw new ForbiddenKeyError();
   const head = await headObject(input.key);
   if (!head) throw new ValidationError("No uploaded export at that key; PUT the file to the upload URL first");
+  if (head.bytes > MAX_UPLOAD_BYTES.export) {
+    await deleteObject(input.key).catch((err) => console.error(`Failed to delete S3 object ${input.key}`, err));
+    throw new TooLargeError(`The export is larger than ${Math.round(MAX_UPLOAD_BYTES.export / (1024 * 1024))} MB`);
+  }
 
   let row: ExportRow;
   try {

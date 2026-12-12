@@ -16,7 +16,6 @@ const { api } = vi.hoisted(() => ({
 
 vi.mock("@/lib/api", () => ({
   api,
-  API_MOCK: false,
   onAuthRequired: () => () => {},
   errorMessage: (e: unknown, f: string) => (e instanceof Error ? e.message : f),
 }));
@@ -87,13 +86,10 @@ afterEach(() => {
 const s = () => useProject.getState();
 
 describe("display undo/redo", () => {
-  it("starts empty after load", () => {
+  it("starts empty, then undoes and redoes one edit at a time", () => {
+    const original = s().display!;
     expect(s().canUndo).toBe(false);
     expect(s().canRedo).toBe(false);
-  });
-
-  it("undoes and redoes one edit at a time", () => {
-    const original = s().display!;
     s().setShowLabels(false);
     s().setGlowScale(1.2);
     expect(s().canUndo).toBe(true);

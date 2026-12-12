@@ -215,8 +215,9 @@ export function api(request: APIRequestContext) {
   const send = async <T>(method: "POST" | "PUT" | "PATCH", url: string, data: unknown) => json<T>(await request.fetch(url, { method, data, headers }));
 
   async function upload(kind: "score" | "audio", projectId: string, file: string, contentType: string): Promise<string> {
-    const target = await send<UploadTarget>("POST", "/api/uploads", { kind, filename: path.basename(file), contentType, projectId });
-    const put = await request.put(target.uploadUrl, { data: readFileSync(file), headers: { "content-type": contentType } });
+    const data = readFileSync(file);
+    const target = await send<UploadTarget>("POST", "/api/uploads", { kind, filename: path.basename(file), contentType, projectId, bytes: data.byteLength });
+    const put = await request.put(target.uploadUrl, { data, headers: { "content-type": contentType } });
     if (!put.ok()) throw new Error(`S3 PUT failed: ${await describeResponse(put)}`);
     return target.key;
   }

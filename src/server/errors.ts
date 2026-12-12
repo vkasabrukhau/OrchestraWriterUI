@@ -3,7 +3,7 @@
 
 export class AppError extends Error {
   constructor(
-    readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 503,
+    readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 429 | 503,
     message: string,
     readonly code: string,
   ) {
@@ -44,6 +44,13 @@ export class ConflictError extends AppError {
 export class TooLargeError extends AppError {
   constructor(message: string) {
     super(413, message, "too_large");
+  }
+}
+
+/** 429: the caller already has as much of this work in flight as one account may. */
+export class TooManyRequestsError extends AppError {
+  constructor(message: string) {
+    super(429, message, "too_many_requests");
   }
 }
 

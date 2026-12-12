@@ -6,7 +6,6 @@
  *
  * Writes:
  *   fixtures/scores/orchestra-demo.musicxml   14-part demo score ("Overture in D")
- *   fixtures/scores/orchestra-demo.mxl        the same score, compressed
  *   fixtures/audio/orchestra-demo.mp3         synthesized, tempo-warped demo recording (22050 Hz mono, 48 kbps)
  *   fixtures/audio/orchestra-demo.json        true measure starts in the recording (for scoring the aligner)
  *   fixtures/scores/quirks/compressed.mxl            .mxl with META-INF/container.xml pointing into a folder
@@ -79,7 +78,6 @@ async function main() {
   console.log("Demo score");
   const xml = writeMusicXml(buildDemoScore());
   write("fixtures/scores/orchestra-demo.musicxml", xml);
-  write("fixtures/scores/orchestra-demo.mxl", mxl([["orchestra-demo.musicxml", strToU8(xml)]], "orchestra-demo.musicxml"));
 
   const parsed = parseMusicXml({ bytes: strToU8(xml), filename: "orchestra-demo.musicxml" });
   if (!parsed.ok) throw new Error(`demo score does not parse: ${parsed.error}`);

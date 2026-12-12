@@ -11,11 +11,6 @@ describe("Toggle", () => {
     expect(toggle).toHaveAccessibleDescription("Fades become instant switches.");
   });
 
-  it("reflects checked in aria-checked", () => {
-    render(<Toggle checked onChange={() => {}} label="Show part labels" />);
-    expect(screen.getByRole("switch", { name: "Show part labels" })).toHaveAttribute("aria-checked", "true");
-  });
-
   it("calls onChange with the next value from the switch, the label text, and the keyboard", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
@@ -37,6 +32,7 @@ describe("Toggle", () => {
     const onChange = vi.fn();
     render(<Toggle checked onChange={onChange} ariaLabel="Follow playback" disabled size="sm" />);
     const toggle = screen.getByRole("switch", { name: "Follow playback" });
+    expect(toggle).toHaveAttribute("aria-checked", "true");
     expect(toggle).toBeDisabled();
     await user.click(toggle);
     expect(onChange).not.toHaveBeenCalled();

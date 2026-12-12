@@ -3,7 +3,6 @@
 - `schema/`     The original CREATE TABLE files (`001_init.sql`, `002_auth.sql`). Frozen:
                 they have been applied to live databases and run first on a fresh one.
 - `migrations/` Every change since, including **new tables**. Name as `YYYYMMDD_NN_description.sql`.
-- `seeds/`      Lookup data (instruments). Re-run on every boot, so write `ON CONFLICT DO NOTHING`.
 
 Files are plain Postgres SQL. `server/db/migrate.ts` applies `schema/` then `migrations/`, in
 filename order, each exactly once, each in its own transaction, and records them in
@@ -25,11 +24,22 @@ exports, activity).
 Since `migrations/20261022_01_auth_app_schemas.sql` the tables live in two schemas:
 
 - `auth`: `users`, `sessions`, `accounts`, `verifications`. Owned by Better Auth; only the API touches them.
-- `app`: everything else: transcription tables and the visualizer tables.
+- `app`: everything else: the visualizer tables (plus the unused transcription tables, below).
 
 Every connection uses `search_path = app, auth, public`, so code may write plain `users` or `audio_files`.
 Name the schema explicitly in new SQL (`CREATE TABLE app.something`, `FROM app.projects`) so there is no doubt where a table lands.
 
-The pipeline workers log in as `orchestra_worker`, which has privileges on selected `app` tables and none on `auth`.
-When you add an `app` table the workers need, add the matching `GRANT ... TO orchestra_worker` in the same file.
-The visualizer tables are API-only and grant nothing.
+## Unused tables left from the transcription pipeline
+
+The pipeline code was removed on 2026-12-11 (ADR 0043). Its schema is still
+created by the frozen files and still exists in deployed databases; no code
+reads or writes it:
+
+- `app.transcription_jobs`, `app.sheets`, `app.orchestral_sets`,
+  `app.audio_file_instruments`, `app.instruments`, the `app.instrument_family`
+  type, and the `orchestra_worker` role.
+
+Still in use from those early files: `app.audio_files` (project recordings)
+and the `app.job_status` type (`app.jobs`). Dropping the unused tables is a
+destructive migration against the shared database and needs the team's
+go-ahead first (`infra/README.md`); ADR 0043 has the SQL.

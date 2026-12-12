@@ -27,7 +27,8 @@ to S3 with a presigned URL, then registers the key (see "Upload flow").
   | 403 | `forbidden_origin` | a form-style request (urlencoded, multipart, text/plain) from another origin (CSRF check) |
   | 404 | `not_found` | the record does not exist **or is not yours** (never 403, which would confirm the id) |
   | 409 | `conflict` | handle taken; key already registered |
-  | 413 | `too_large` | JSON body over 4 MB; score over 50 MB; recording over 500 MB |
+  | 413 | `too_large` | JSON body over 4 MB; score over 50 MB; recording over 500 MB; export over 2 GB |
+  | 429 | `too_many_requests` | the account already has 3 scores being read (parse-score jobs in flight) |
   | 503 | `db_unreachable` | Postgres is down: `{ "error": "Database unreachable" }` |
   | 503 | `storage_unconfigured` | `S3_AUDIO_BUCKET` not set |
   | 500 | `internal` | anything else; the detail is logged on the server, never returned |
@@ -38,27 +39,13 @@ to S3 with a presigned URL, then registers the key (see "Upload flow").
   seeds on boot. Until they have run, DB routes wait; while Postgres is
   unreachable they answer 503 and retry the connection every 5 s.
 
-## Health and status (no session)
+## Health (no session)
 
 | Method | Path | Returns |
 |---|---|---|
 | GET | `/api/health` | `{ ok: true }`; liveness, no DB. App Runner's health check. |
-| GET | `/api/health/db` | `{ ok: true }` or 503 `{ ok: false }` |
-| GET | `/api/config` | `{ googleEnabled: boolean }` |
-| GET | `/api/status` | self-checks, below |
-
-`GET /api/status`:
-
-```json
-{
-  "ok": true,
-  "server":   { "env": "production", "time": "2026-10-26T06:20:42.189Z", "baseUrl": "https://..." },
-  "database": { "ok": true, "latencyMs": 12, "instruments": 31, "detail": "PostgreSQL 17.9, 31 instruments seeded, host orchestra-db-1" },
-  "storage":  { "ok": true, "latencyMs": 80, "bucket": "orchestra-audio", "detail": "bucket orchestra-audio reachable in us-east-1" },
-  "pipeline": { "mode": "inline", "stateMachine": null },
-  "auth":     { "googleEnabled": false, "signedIn": true, "user": { "id": "1", "name": "Ada", "email": "ada@example.com" } }
-}
-```
+| GET | `/api/health/db` | `{ ok: true }`, or 503 `{ ok: false }` when Postgres is unreachable, or 503 `{ ok: false, reason: "migrations_failed" }` when the boot migrations failed |
+| GET | `/api/config` | `AppConfig`: `{ googleEnabled: boolean, sampleEnabled: boolean }` (`sampleEnabled` is false when `SAMPLE_PROJECT=off`) |
 
 ## Auth (Better Auth, under `/api/auth`)
 
@@ -94,11 +81,13 @@ curl and tests must send it). Google sign-in appears only when
 
 ## Upload flow
 
-1. `POST /api/uploads` with `{ kind, filename, contentType, projectId? }`. The
-   server checks the content type and that the project is yours, mints a key,
-   and signs a PUT (15 min).
-2. `PUT <uploadUrl>` with the raw file as the body and the **same**
-   `Content-Type` header. This goes straight to S3.
+1. `POST /api/uploads` with `{ kind, filename, contentType, projectId, bytes }`.
+   `bytes` is the file's exact size. The server checks the content type, the
+   size against the limit for that kind (413 when over) and that the project is
+   yours, mints a key, and signs a PUT (15 min) with that Content-Length.
+2. `PUT <uploadUrl>` with the raw file as the body and the same
+   `Content-Type` header. This goes straight to S3, which refuses a body
+   whose size is not the `bytes` that was signed.
 3. Register the key: `POST /api/projects/:id/score`, `/audio` or `/exports`.
    The server only accepts a key of the exact shape it minted for that project
    and folder (else 403), and reads the real size from S3 (HeadObject).
@@ -114,7 +103,10 @@ curl and tests must send it). Google sign-in appears only when
 | `score` | required | `application/vnd.recordare.musicxml+xml`, `application/vnd.recordare.musicxml`, `application/xml`, `text/xml`, `application/octet-stream` | `users/<uid>/projects/<pid>/score/<uuid>-<name>` |
 | `audio` | required | `audio/*` | `users/<uid>/projects/<pid>/audio/<uuid>-<name>` |
 | `export` | required | `video/mp4`, `application/zip`, `application/octet-stream` | `users/<uid>/projects/<pid>/exports/<uuid>-<name>` |
-| `project` | ignored | `application/zip`, `application/octet-stream` | `users/<uid>/imports/<uuid>-<name>` |
+
+Size limits: score 50 MB, recording 500 MB, export 2 GB. They are checked again
+against the object's real size when the key is registered; an object over the
+limit is deleted and the registration answers 413.
 
 `<name>` is the filename lowercased, `[a-z0-9._-]` only, at most 80 characters.
 Browsers report an empty type for `.mxl` and sometimes `.musicxml`; send
@@ -129,7 +121,8 @@ Browsers report an empty type for `.mxl` and sometimes `.musicxml`; send
 | GET | `/api/projects/:id` | | `{ project: ProjectDto }` (includes `sync`, `display`, `motifs`, `audioPeaks`) |
 | PATCH | `/api/projects/:id` | `ProjectPatch` `{ title?, subtitle?, composer?, movement?, stage?, programIds? }` | `{ project }`. `programIds` replaces the project's program memberships (new ones go to the end of that program's running order); every id must be your program (else 404). |
 | DELETE | `/api/projects/:id` | | 204. Deletes the project, its jobs, exports, activity, running-order entries, its recording row, and every S3 object under `users/<uid>/projects/<pid>/`. |
-| POST | `/api/projects/:id/score` | `RegisterScoreRequest` `{ key, filename }` | 202 `RegisterScoreResponse` `{ project, job }`; starts the parse-score job (below) |
+| POST | `/api/projects/:id/score` | `RegisterScoreRequest` `{ key, filename }` | 202 `RegisterScoreResponse` `{ project, job }`; starts the parse-score job (below). 429 while the account already has 3 parse jobs in flight |
+| POST | `/api/projects/:id/sample-files` | | 202 `RegisterScoreResponse`. Temporary: fills the project with the sample score and recording. 404 when `SAMPLE_PROJECT=off` |
 | POST | `/api/projects/:id/audio` | `RegisterAudioRequest` `{ key, filename, durationSec, peaks? }` | `{ project }`. Records the recording (replacing and deleting any previous one), stores `peaks` (≤ 4096 numbers in 0–1), clears `sync`, sets `stage` to `sync`. |
 | DELETE | `/api/projects/:id/audio` | | `{ project }`. Deletes the recording row and object, clears peaks and sync; `stage` `sync` becomes `customize`. |
 | GET | `/api/projects/:id/urls` | | `ProjectUrls` `{ score, audio, infoMap, expiresInSeconds: 900 }` (presigned GETs; `null` when absent) |
@@ -216,28 +209,6 @@ Job ids are numeric strings (`"42"`). Poll every 0.5–2 s until `succeeded` or 
 
 `ActivityDto`: `{ id, kind: "import" | "sync" | "export" | "edit" | "share", projectId, text, at }`.
 
-## Transcription pipeline (kept from the backend repo; not in the visualizer UI)
-
-Session required. Turns a recording into sheet music through AWS Step Functions
-in production, or the same steps in-process locally.
-
-| Method | Path | Body | Returns |
-|---|---|---|---|
-| GET | `/api/files` | | `{ files: File[] }`, newest first |
-| POST | `/api/files/upload-url` | `{ filename, contentType }` (`audio/*`, `video/*`, `application/octet-stream`) | `{ key, uploadUrl }` (key `users/<uid>/<uuid>-<name>`) |
-| POST | `/api/files` | `{ name, key, audioLengthSeconds }` | 201 `{ file }`; 403 if `key` is not under your prefix |
-| GET | `/api/files/:id/download-url` | | `{ url }` (15 min) |
-| DELETE | `/api/files/:id` | | 204 |
-| POST | `/api/transcriptions` | `{ audioFileId }` | 201 `{ job: Transcription }`, status `running` |
-| GET | `/api/transcriptions` | | `{ jobs: Transcription[] }`, newest first, at most 50 |
-| GET | `/api/transcriptions/:id` | | `{ job: Transcription }`, with `sheets` once `succeeded` |
-| GET | `/api/sheets/:id/download-url` | | `{ url }`, presigned MusicXML download (15 min) |
-
-`File`: `{ id: number, name, key, audioLengthSeconds, createdAt }`.
-`Transcription`: `{ id, audioFileId, audioName, status, chunkCount, setId, error, createdAt, startedAt, finishedAt, sheets?: { id, name, instrument }[] }`.
-(These two keep the backend's numeric ids.) The model is a placeholder until
-the model team replaces `src/server/pipeline/model.ts`.
-
 ## Trying it with curl
 
 ```bash
@@ -249,6 +220,5 @@ curl -s -b jar -H "Origin: $B" -H 'content-type: application/json' -X POST $B/ap
 ```
 
 `scripts/smoke-test.sh [base-url]` runs the whole flow (sign-up, project,
-score upload, parse job, display, delete, recordings, transcription, sign-out,
-account deletion). `npm run test:api` runs the integration tests in
+score upload, parse job, display, delete, sign-out, account deletion). `npm run test:api` runs the integration tests in
 `tests/api/` against `docker compose up -d`.

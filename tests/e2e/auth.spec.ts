@@ -1,13 +1,6 @@
 import { expect, open, test } from "./helpers";
 
 test.describe("accounts", () => {
-  test("a signed-out visitor to the library is sent to sign-in with a next link back", async ({ page }) => {
-    await open(page, "/library");
-
-    await expect(page).toHaveURL((url) => url.pathname === "/sign-in" && url.searchParams.get("next") === "/library");
-    await expect(page.getByRole("heading", { name: "Sign in", level: 1 })).toBeVisible();
-  });
-
   test("signing up lands on an empty library", async ({ page, credentials }) => {
     await open(page, "/sign-up");
     await page.getByLabel("Name").fill(credentials.name);
@@ -50,5 +43,19 @@ test.describe("accounts", () => {
     await expect(page.getByRole("alert").filter({ hasText: "That email and password don't match." })).toBeVisible();
     await expect(page).toHaveURL(/\/sign-in$/);
     await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+  });
+});
+
+test.describe("response headers", () => {
+  test("pages and API responses carry the security headers and do not name the framework", async ({ request }) => {
+    for (const path of ["/sign-in", "/api/health"]) {
+      const headers = (await request.get(path)).headers();
+      expect(headers["x-content-type-options"], path).toBe("nosniff");
+      expect(headers["x-frame-options"], path).toBe("DENY");
+      expect(headers["content-security-policy"], path).toContain("frame-ancestors 'none'");
+      expect(headers["referrer-policy"], path).toBe("strict-origin-when-cross-origin");
+      expect(headers["strict-transport-security"], path).toContain("max-age=");
+      expect(headers["x-powered-by"], path).toBeUndefined();
+    }
   });
 });

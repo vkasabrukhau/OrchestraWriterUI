@@ -30,8 +30,8 @@ export interface ExportMp4Options {
 /**
  * The one client the pages talk to. `http.ts` implements it against the Hono
  * API (uploads go straight to S3 with presigned URLs; alignment and exports
- * run in the browser and persist their results through the API). `mock.ts`
- * implements the same interface in memory for tests and design work.
+ * run in the browser and persist their results through the API). Component
+ * tests stub this interface.
  */
 export interface ApiClient {
   // session & profile

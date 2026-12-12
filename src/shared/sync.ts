@@ -479,7 +479,7 @@ export function scoreToRecordingTime(infoMap: InfoMap, aligned: MeasureAlignment
 }
 
 /* ------------------------------------------------------------------ */
-/* Validation (server, mock and project files share one validator)     */
+/* Validation (server and project files share one validator)           */
 /* ------------------------------------------------------------------ */
 
 export const MAX_SYNC_MEASURES = 20_000;

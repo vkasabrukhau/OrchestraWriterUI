@@ -34,4 +34,4 @@ export {
   type SynthNote,
   type SynthVoice,
 } from "./synth";
-export { attachPlaybackSource, createEngineFor, useAudioEngine, usePlaybackEngine, type PlaybackSource } from "./usePlaybackEngine";
+export { attachPlaybackSource, createEngineFor, useAudioEngine, type PlaybackSource } from "./usePlaybackEngine";
