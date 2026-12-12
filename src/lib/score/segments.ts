@@ -102,15 +102,3 @@ export function measureDynamic(inst: Instrument, measure: number): Dynamic | nul
   }
   return best;
 }
-
-const segmentCache = new WeakMap<Instrument, ActivitySegment[]>();
-
-/** Cached activitySegments(inst) with the default gap. */
-export function cachedSegments(inst: Instrument): ActivitySegment[] {
-  let segs = segmentCache.get(inst);
-  if (!segs) {
-    segs = activitySegments(inst);
-    segmentCache.set(inst, segs);
-  }
-  return segs;
-}

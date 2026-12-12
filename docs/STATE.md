@@ -3,7 +3,7 @@
 Edited only on `main` (or in the PR that merges). Everything Claude needs to
 know about *where we are* lives here; *what we're building* lives in `docs/spec/`.
 
-Last updated: 2026-12-03 (`feat/marker-guide`, PR #12: marker guide and walkthrough on Sync, not deployed until it merges; before that `feat/sync-revamp`, `feat/customize-redesign` and `feat/redline-sync` merged and deployed to App Runner from `main`)
+Last updated: 2026-12-12 (`chore/repo-audit-cleanup`: repository audit and cleanup, ADRs 0043–0046, not deployed until it merges; before that PR #14, the effects stack, merged on 2026-12-11, and PR #12, the marker guide)
 
 ## Status by requirement
 
@@ -28,7 +28,7 @@ Status values: not started · in progress · in review · done · blocked
 | Screen | Status | Notes |
 |---|---|---|
 | Sign in / Sign up | wired | email + password; Google when configured |
-| Library, Programs, Profile, Settings | wired | real data; decluttered; a temporary sample project (Tchaikovsky 6 · Hallé) is added to every library unless `SAMPLE_PROJECT=off`; it opens on Sync |
+| Library, Programs, Profile, Settings | wired | real data; decluttered; a temporary sample project (Tchaikovsky 6 · Hallé) is added to every library unless `SAMPLE_PROJECT=off` (which also removes the Import card and the `sample-files` route, ADR 0046); it opens on Sync |
 | Import | wired | real uploads, parse job, open `.ovproj`; temporary "Use sample files" |
 | Sync | wired | workspace with resizable panes (ADR 0017): engraved score with confidence per bar (ADR 0015), joint playback with piano roll and waveform (ADR 0020), markers and measures sidebar; nudge default, ms advanced; marker guide with a first-visit walkthrough (ADR 0042) |
 | Customize | wired | Editor chrome (ADR 0022); narrow layouts collapse the menus and steps |
@@ -42,14 +42,17 @@ Status values: not started · in progress · in review · done · blocked
 3. ~~Visual direction~~ – A by default, B as a theme (ADR 0005).
 4. **Audience** – new listeners following a symphony vs musicians maximizing prep time; needs confirmation.
 5. ~~MP4 export~~ – in-browser WebCodecs (ADR 0010).
-6. **Transcription pipeline** – the backend's audio-to-score pipeline is kept under `/api/transcriptions` but has no UI. Keep, surface, or remove?
-7. ~~Hosting the Next.js image~~ – App Runner, deployed from `main` by `deploy.yml` (first green deploy 2026-11-16).
+6. ~~Transcription pipeline~~ – removed from the code (ADR 0043). **Still to do by hand:** drop its unused tables (SQL in ADR 0043; destructive, and `dev:aws` shares the production database) and delete its idle AWS resources (`infra/README.md`).
+7. ~~Hosting the Next.js image~~ – App Runner, deployed from `main` by `deploy.yml` (first green deploy 2026-11-16); since ADR 0045 only after the CI workflow passes.
 10. **Sample project and Redline experiment** – both are on by default and marked temporary. The Hallé recording is a commercial release and the redline source license is unconfirmed: remove or switch off before an official launch (README checklist, ADR 0026).
 11. **Old info maps** – scores imported before `feat/redline-sync` keep the old score clock until re-imported. Re-parse on load when `timing.expression` is missing?
 8. **Password reset** – needs an email provider (Better Auth `sendResetPassword`); until then a lost password loses the account.
 12. **Marker guide strictness** – the walkthrough opens by itself on a user's first Sync visit and returns until finished or dismissed, but does not block "Continue to Customize" (ADR 0042). Should it?
-13. **Open work outside `main`** – PR #5 (audio-to-score transcription, experimental) conflicts with `main`; `feat/motif-detection` (motif recognition and particle visuals) has no PR and reads as later-phase display scope. Neither is reflected in the tables above.
-9. **Storage quotas** – uploads are capped per file (50 MB score, 500 MB recording, 2 GB export) but there is no per-user quota or lifecycle rule for abandoned uploads yet.
+13. **Open work outside `main`** – PR #5 (audio-to-score transcription, experimental) conflicts with `main` and edits files ADR 0043 removed (`src/server/pipeline/`): rebase it onto the removal, or close it. Motif detection and the effects stack merged with PR #14.
+9. **Storage quotas** – uploads are capped per file (50 MB score, 500 MB recording, 2 GB export; enforced by a signed size since ADR 0046) but there is no per-user quota, no limit on the number of projects, and no lifecycle rule for abandoned uploads yet.
+14. **Security follow-ups** – from the 2026-12-11 review, listed in ADR 0046: the score parse still runs on the server's one thread (a worker with a memory limit and a timeout is the fix); no rate limit outside `/api/auth/*`; no email verification; the Next.js upgrade (16.5.1 fixes the advisories against 16.4.3); no script Content-Security-Policy.
+15. **Repository settings** – `main` is not protected, the `production` environment has no branch rule, and secret scanning and Dependabot alerts are off (ADR 0045). Needs a repository admin.
+16. **Test-only code in the effects stack** – `sectionTints`, `segmentAt`, `stackRows`, `visibleMotifs` and the `PALETTES` re-export are used only by tests. Wire them up or remove them with their tests.
 
 ## Known breakage
 
@@ -67,11 +70,18 @@ Status values: not started · in progress · in review · done · blocked
 - Marker details in the Sync sidebar are 300 px wide in a narrower column and
   are clipped on the right (seen at 1440 px).
 - `next dev` on Next.js 16.4.3 prints a security advisory notice and can exit
-  once before starting on a second run. The upgrade has not been evaluated.
+  once before starting on a second run; `next build` did the same once on
+  2026-12-12 (exit 1, then a clean build on retry). The upgrade has not been
+  evaluated.
+- `next build` logs a `BetterAuthError: Invalid base URL` when
+  `BETTER_AUTH_URL` is not set at build time; the build still succeeds.
 - Sample projects created before `feat/marker-guide` stay at Customize; new
   ones open on Sync.
 - Better Auth's production rate limit trusts a client-supplied
-  `x-forwarded-for`; set `advanced.ipAddress` for the App Runner proxy.
+  `x-forwarded-for`; set `advanced.ipAddress` for the App Runner proxy (what
+  App Runner forwards has not been checked).
+- `docs/backend/architecture.drawio` and its PNG still show the removed
+  transcription pipeline.
 
 ## Later-phase backlog (not in scope)
 

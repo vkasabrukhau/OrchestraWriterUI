@@ -54,6 +54,7 @@ describe("protected routes", () => {
     ["GET", "/api/projects/1/urls"],
     ["PUT", "/api/projects/1/sync"],
     ["PUT", "/api/projects/1/display"],
+    ["PUT", "/api/projects/1/motifs"],
     ["GET", "/api/projects/1/exports"],
     ["POST", "/api/projects/1/exports"],
     ["GET", "/api/exports/1/download-url"],

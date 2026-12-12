@@ -7,7 +7,6 @@ import { MOTIF, filler, makeInfoMap, place } from "../../../tests/unit/motifs/he
 const { api } = vi.hoisted(() => ({ api: { saveDisplay: vi.fn(async () => null), saveMotifs: vi.fn(async () => null) } }));
 vi.mock("@/lib/api", () => ({
   api,
-  API_MOCK: false,
   onAuthRequired: () => () => {},
   errorMessage: (_e: unknown, f: string) => f,
 }));

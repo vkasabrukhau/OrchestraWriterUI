@@ -63,6 +63,7 @@ parser runs inside the one server process.
      address can be registered by someone who does not own it.
   5. `next` 16.4.3 has advisories fixed in 16.5.1; the upgrade is its own
      change.
-  6. `display` and `sync` bodies are shape-checked loosely and may carry
-     unknown keys up to the 4 MB body limit.
+  6. The values in `sync.diagnostics` and a marker's `createdAt` string are
+     stored as sent, up to the 4 MB body limit (`display` and `motifs` go
+     through strict readers that drop unknown keys).
   7. No script or style Content-Security-Policy.

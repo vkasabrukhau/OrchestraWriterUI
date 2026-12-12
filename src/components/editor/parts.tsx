@@ -38,20 +38,6 @@ export function ToolSeparator({ className }: { className?: string }) {
   return <span className={cx("mx-1 h-4.5 w-px shrink-0 bg-line", className)} aria-hidden />;
 }
 
-export function PanelHeader({ title, meta, actions, id }: { title: string; meta?: ReactNode; actions?: ReactNode; id?: string }) {
-  return (
-    <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-line px-4">
-      <div className="flex min-w-0 items-baseline gap-2">
-        <h2 id={id} className="truncate text-[12px] font-semibold uppercase tracking-wide text-ink-2">
-          {title}
-        </h2>
-        {meta && <span className="tnum truncate text-[11px] text-ink-3">{meta}</span>}
-      </div>
-      {actions && <div className="flex shrink-0 items-center gap-0.5">{actions}</div>}
-    </div>
-  );
-}
-
 export function PropSection({ title, detail, children, className, labelledBy }: { title: string; detail?: ReactNode; children: ReactNode; className?: string; labelledBy?: string }) {
   return (
     <section className={cx("space-y-3 border-b border-line px-4 py-4 last:border-b-0", className)} aria-labelledby={labelledBy}>
