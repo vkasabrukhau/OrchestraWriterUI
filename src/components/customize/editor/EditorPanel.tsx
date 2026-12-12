@@ -146,7 +146,8 @@ export function EditorPanel({ infoMap, display }: { infoMap: InfoMap; display: D
         <span className="ml-auto" />
         {actions}
       </div>
-      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">{body}</div>
+      {/* room at the end so the last row scrolls clear of the floating ? button (ADR 0054) */}
+      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto pb-14">{body}</div>
     </aside>
   );
 }
