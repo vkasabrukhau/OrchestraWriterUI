@@ -77,7 +77,7 @@ npm run dev               # http://localhost:3000 (database migrations run on bo
 1. Sign up with any email and a password of 8 or more characters.
 2. Your library starts with **Sample · Tchaikovsky 6 (Hallé)**: the first
    movement's score, the Hallé recording and a finished sync (no markers). It
-   opens on Sync, where a new user gets the marker walkthrough (ADR 0042). It
+   opens on Sync, where a new user gets the spotlight walkthrough (ADR 0054). It
    is the shared baseline for manual testing, created once per user the first time the library loads (deleting it does not bring
    it back), from `fixtures/sample/`. `SAMPLE_PROJECT=off` switches all of it
    off: no sample project in new libraries, no card on Import, and the
@@ -86,10 +86,11 @@ npm run dev               # http://localhost:3000 (database migrations run on bo
    `fixtures/scores/orchestra-demo.musicxml`. To try the Sync step, also drop
    `fixtures/audio/orchestra-demo.mp3`. To start a fresh project from the
    sample files instead, use **Use sample files** on the Import page.
-4. On **Sync**, pick an aligner and click **Start sync**. Click a bar or note
+4. On **Sync**, the first alignment starts by itself (ADR 0052). Click a bar or note
    in the score, or drag a handle in the piano roll, to place a marker; then
    **Recompute** to re-run alignment with it.
-5. On **Customize**, drag glows, recolor parts and sections, hide parts, and
+5. On **Customize**, a first visit opens Arrangement; confirm a seating, then
+   drag glows, recolor parts and sections, hide parts, and
    undo/redo (`⌘Z` / `⇧⌘Z`).
 6. Watch it in **Preview**, then export a `.ovproj` project file or an MP4
    from **Export**.
@@ -129,7 +130,7 @@ menu shortcuts (see **Help** in its menu bar).
 ```bash
 npm run lint
 npm run typecheck     # next typegen + tsc --noEmit
-npm test              # unit and component tests (Vitest; 824 tests in 89 files)
+npm test              # unit and component tests (Vitest; 894 tests in 91 files)
 npm run test:api      # API integration tests; needs `docker compose up -d`
 npm run test:e2e      # Playwright end-to-end tests in Chromium; starts the dev server
 npm run build         # production build
@@ -162,7 +163,7 @@ compares it with a reference table (needs `ffmpeg`).
 - `fixtures/`: the demo score and recording, parser quirk fixtures
   (`npm run fixtures` regenerates the generated ones), and `sample/` (the
   library's sample project).
-- `docs/`: the spec, design decisions (`decisions/`, ADRs 0001–0046), plans,
+- `docs/`: the spec, design decisions (`decisions/`, ADRs 0001–0055), plans,
   research, backend docs and handoff notes (`handoffs/`, one per branch).
 - `infra/`, `scripts/`: AWS resources and deploy scripts.
 

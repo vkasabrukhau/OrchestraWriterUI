@@ -1,11 +1,11 @@
 # Orchestra Visualizer: specification
 
 Last updated: 2026-12-12, final submission. This spec describes what is built
-on `main` (through PR #16). Each requirement has acceptance criteria that can
+on `main` (through PR #25). Each requirement has acceptance criteria that can
 be checked by hand in the running app or by the named automated tests. The
 original requirement text is in `docs/spec/requirements.md` and
 `docs/spec/design.md`; the reason behind each technical choice is in an ADR
-in `docs/decisions/` (0001–0046), cited as "ADR nnnn".
+in `docs/decisions/` (0001–0055), cited as "ADR nnnn".
 
 ## 1. Purpose
 
@@ -27,35 +27,52 @@ Which of the first two is the primary audience is still open (§10).
 
 ### 1.1 Design principles
 
-1. **Match the score.** A part's light shows whether it plays and its
+1. **Match the score.** A part's glow shows whether it plays and its
    *written* dynamic. A loud recording never makes a quiet written passage look
    loud.
 2. **No training needed.** Plain part names and a legend, so a first-time
    listener can name the section that is playing.
-3. **Clear when busy.** With many parts bright at once, sections still read as
+3. **Clear when busy.** With many parts loud at once, sections still read as
    separate.
 
 ### 1.2 Visual encoding (default, before any user effect)
 
 | What | Encoding |
 |---|---|
-| A part is playing | its glow is on, with attack and release envelopes |
-| Written dynamic | brightness on a fixed ladder pp, p, mp, mf, f, ff, fff (sf/sfz/ppp map onto it; hairpins ramp between) |
+| A part is playing | its glow is filled in, with attack and release envelopes; a resting part keeps an empty hairline ring at its seat |
+| Written dynamic | depth of color on a fixed ladder pp, p, mp, mf, f, ff, fff: pp is a faint wash, fff the full color (sf/sfz/ppp map onto it; hairpins ramp between) |
 | Section | hue: strings, woodwinds, brass, percussion, other; parts inside a section get tints of the section hue |
 | Part name and current dynamic | a label beside the glow; the dynamic is set in the Bravura Text music font |
+
+**Ink on paper** (ADR 0048). The stage is the page's own paper, in the app
+and in the MP4, and each glow is ink. The renderer accumulates absorbance,
+not light: each part's color is converted to ink (`inkOf` in
+`src/lib/visualizer/glow/webgl.ts`) and the finish pass lays the sum on the
+paper (paper × e^−ink, with a shoulder `INK_LIMIT`). Overlapping parts
+multiply like watercolor washes, so the overlap is darker than either part
+and both outlines stay readable (principle 3). A label's text and leader
+line use the part's color darkened to about 4:1 contrast on paper
+(`labelInk`), even where the glow itself is pale.
+
+**A clean stage** (ADR 0049). The stage draws no fixed chrome: no pp → fff
+ladder and no conductor mark, in the app or in video. The dynamic marking
+beside each label explains the depth of color on the stage; Preview's side
+panel and the help dialog keep a dynamics legend. The seating grid (arcs and
+spokes) is an editing aid, off by default and drawn only in Customize.
 
 The stage is the **Orchestra Glow** renderer (WebGL 2, ADR 0028), a port of a
 colleague's Python visualizer. Besides the encoding above it draws note
 articulation (attack shape, staccato, tremolo), sustain motion and links
 between parts in harmony, and it takes one global input from the recording:
 the overall RMS level drives the backdrop and ensemble "swells". Per-part
-brightness still comes from the written dynamic. This is a deliberate,
+depth of color still comes from the written dynamic. This is a deliberate,
 documented stretch of principle 1 (ADR 0028 is "proposed" until the team signs
 it off).
 
 User-placed **effects** (§3.4) add further channels on request: rings around
 a motif, a spotlight, a rhythm line, a pitch trail, and bands between doubled
-parts. No effect may use brightness or section hue, which stay reserved for
+parts. Effects are ink too: their overlay multiplies onto the paper. No effect
+may change a glow's depth of color or its section hue, which stay reserved for
 dynamics and sections.
 
 ## 2. Scope
@@ -63,8 +80,8 @@ dynamics and sections.
 | Area | Built (MVP) | Later phase (not built) |
 |---|---|---|
 | Input | MusicXML (`.musicxml`, `.xml`, `.mxl`), optional MP3 | Sibelius, PDF, other audio formats, audio from video |
-| Sync | automatic alignment, per-bar confidence, note-level markers as anchors, range recomputes, a marker walkthrough | hand-calibrated confidence |
-| Display | one style (Standard), seating presets, colors and positions, up to 64 parts, color groups and timeline transforms, five effect types, motif detection | the "Abstract" style, a second whole view, pitch on the glows, look-ahead ring |
+| Sync | automatic alignment, per-bar confidence, note-level markers as anchors, range recomputes, a spotlight walkthrough | hand-calibrated confidence, a "rigid" aligner |
+| Display | one style on a paper stage, seating presets, colors and positions, up to 64 parts, color groups and timeline transforms, transform labels, five effect types, motif detection, text-on-screen settings, a spotlight walkthrough | the "Abstract" style, a second whole view, pitch on the glows, look-ahead ring |
 | Playback | transport, current-bar highlight, click a bar or note to start, generated audio when there is no recording | — |
 | Saving | `.ovproj` project file, server-side projects per account, MP4 export | account-free mode, public share pages, auto-restore |
 
@@ -79,8 +96,9 @@ the Playwright spec in `tests/e2e/` that checks it; "API" a suite in
 Email and password sign-up (password of at least 8 characters), and Google
 sign-in when `GOOGLE_CLIENT_ID` is set (Better Auth, ADR 0007). Each user has a
 library of projects, concert **programs** (an ordered list of projects), a
-profile with storage usage, and settings (theme, reduced motion, export
-defaults, palettes). Every row and S3 object is owned by one user.
+profile with storage usage, and settings (reduced motion, labels, export
+defaults, palettes). There is one light theme (ADR 0048); the stored `theme`
+preference is kept for old profiles but not applied. Every row and S3 object is owned by one user.
 
 - AC0.1 A new user can sign up, is signed in, and lands on an empty library
   (plus the sample project when `SAMPLE_PROJECT` is not `off`). *E2E auth,
@@ -122,17 +140,22 @@ with "Next uncertain"), the **engraved score** (OpenSheetMusicDisplay, ADR
 by section, over a zoomable waveform, ADR 0020) and a sidebar with Measures,
 Markers and Sync settings.
 
-The first sync waits for the user to choose an aligner and press **Start
-sync** (ADR 0026). Aligners, behind the single entry point `runSync`
-(`src/lib/align/sync-function.ts`, ADR 0019), all run in a cancellable Web
-Worker:
+On the first visit the sync starts by itself; there is no aligner choice and
+no "Start sync" step (ADR 0052). Alignment goes through the single entry
+point `runSync` (`src/lib/align/sync-function.ts`, ADR 0019) and runs in a
+cancellable Web Worker:
 
-- **Integrated tempo** (default, ADRs 0014, 0024): chroma, expected vs heard
-  loudness, attacks and ensemble rests; a whole-piece search at 2 Hz, a ±4 s
-  corridor at 50 Hz and a 10 Hz refinement; one continuous tempo curve that
-  only jumps at fermatas and rests; DTW jumps for repeated or cut passages.
-- **Redline** (experimental, ADR 0026), a port of a second reference aligner.
-- **Chroma DTW** (fallback, ADR 0009).
+- **Smooth**, the integrated tempo aligner (ADRs 0014, 0024), runs every
+  sync, recompute and retry: chroma, expected vs heard loudness, attacks and
+  ensemble rests; a whole-piece search at 2 Hz, a ±4 s corridor at 50 Hz and
+  a 10 Hz refinement; one continuous tempo curve that only jumps at fermatas
+  and rests; DTW jumps for repeated or cut passages.
+- **Chroma DTW** (ADR 0009) is an internal fallback: if Smooth fails (not
+  when it is cancelled), the user still gets a result, labeled "fallback
+  aligner".
+- **Redline** (ADR 0026), a port of a second reference aligner, is still in
+  `src/lib/align/redline/` but cannot be reached from the interface; a project
+  synced with it earlier still shows "Redline" as its method.
 
 Corrections: a user places a **marker** on any note (in the score or by
 dragging a note handle in the piano roll). A marker is **pending** until a
@@ -142,11 +165,18 @@ range, or on the whole piece; inside the aligner every applied marker is a
 (ADR 0021), and its effect stays local to the stretch it reaches (ADR 0024).
 Confidence always comes from the aligner, never from a marker.
 
-A **marker guide** (ADR 0042) opens on a user's first Sync visit: a seven-step
-walkthrough on their own project that ticks steps off by watching the page,
-plus a reference dialog. Completion is stored on the profile.
+A **spotlight walkthrough** (ADR 0054, `src/components/tour/`) replaces the
+earlier marker guide. On a user's first visit to Sync (8 steps) and to
+Customize (11 steps), the page fades toward paper and one feature at a time is
+lit in a cut-out with a blue ring, with a small box beside it: a short title,
+one or two sentences, key chips (for example `A` to add a marker, `R` to
+recompute), Back, Next/Done and Skip. The lit feature stays usable; the rest
+of the page can't be clicked. A step opens what it needs (a pane, a panel, an
+Editor section) and is skipped when its feature isn't on the page. Finishing
+or skipping saves `preferences.toursDone` on the account; a ? button in the
+bottom-right corner replays it. Steps live in `src/components/tour/steps.ts`.
 
-- AC2.1 After "Start sync", every bar has a time and a confidence of 0–100 %,
+- AC2.1 On the first visit, the sync runs without any input, and then every bar has a time and a confidence of 0–100 %,
   shown as a colored cell; "Next uncertain" jumps to the next bar under the
   threshold. *E2E sync-workspace*
 - AC2.2 Placing a marker draws it immediately, hatches its bar as pending and
@@ -159,8 +189,12 @@ plus a reference dialog. Completion is stored on the profile.
 - AC2.4 Accuracy on real recordings, measured by `scripts/eval-real.ts`
   against a consensus reference (§9): Tchaikovsky 6/I (Hallé) 288 of 290
   consensus bars within 100 ms; *Romeo and Juliet* (live) 393 of 426.
-- AC2.5 The marker guide opens on the first visit, can be skipped or dismissed
-  for good, and does not block "Continue to Customize". *E2E marker-guide*
+- AC2.5 The walkthrough opens by itself on the first visit to Sync and to
+  Customize. While it runs, the lit feature works (Play plays) and the rest
+  of the page can't be clicked. It steps with Next/Back (or ← → Enter), Esc
+  skips it, and once finished or skipped it is saved in `toursDone` and does
+  not open again after a reload. The ? button replays it. It is never a
+  condition for "Continue". *E2E walkthrough*
 - AC2.6 Sync state (aligner result, manual and applied markers) is saved with
   `PUT /api/projects/:id/sync` and comes back on reload. *API projects*
 
@@ -185,23 +219,42 @@ never raw MusicXML.
 
 ### R4. Customize the display
 
-**Setup** (first visit, ADR 0027): a style chooser (Standard; Abstract is shown
-as coming later) and an **Arrangement** screen with seating presets (symphony
+**Setup** (first visit, ADRs 0027, 0055): Customize opens on the
+**Arrangement** screen (there is no style chooser) with seating presets (symphony
 orchestra, chamber orchestra, string orchestra, chamber group, small ensemble,
 wind symphony, brass ensemble, percussion ensemble, original seating), one of
-which is suggested from the score's sections and part count.
+which is suggested from the score's sections and part count. On a first visit
+Back leaves Customize for the previous step. Every preset and default seat is
+fitted inside a safe stage area (`STAGE_SAFE`, ADR 0047), keeping its shape,
+and drags are clamped to the same area.
 
 **Editor** (ADRs 0029–0034): a dock of five movable, resizable, minimizable
 panels (Stage, Playback, Score, Timeline, Editor; ADR 0031). On the stage a
 user drags glows to new seats, selects parts and hides them (hiding changes
 the picture, never the audio). The Editor panel shows the selected part, the
-selected clip, or the Display view.
+selected clip, or the Display view. The Display view reads top-down, with one
+place per control (ADR 0053):
+
+1. **Parts & positions**: the parts list (the one place for group
+   membership), then the seating guide, position lock, Arrangement and reset.
+2. **Colors**: each group's color rule, with Palettes.
+3. **Look**: glow size, labels, movement, reduced motion.
+4. **Effects**: Motifs first, then adding effects, the clips, and one "Show
+   on the stage" list with a master switch.
+5. **Text on screen**: see below.
+
+Labels: a part's name and current dynamic marking sit beside its glow. When a
+side column crowds, it switches to a compact one-line form (name, then the
+glyph in a fixed slot). Names are capped at `min(150 px, 22 %` of the stage
+width`)` and end in an ellipsis; joining scripts (Arabic, Hebrew, …) are drawn
+without tracking or uppercase (ADR 0047).
 
 - **Color groups** (ADR 0030): parts belong to groups (by default one per
   section). Each group has a rule for hue, saturation and brightness, and each
-  channel can vary by none, pitch, instrument or dynamic. Brightness varies by
-  dynamic unless the user changes it; when they do, the legend adds a line for
-  it and those labels drop the dynamic glyph. Hue ranges can be set by two end
+  channel can vary by none, pitch, instrument or dynamic. The brightness
+  channel (on paper: depth of color) varies by dynamic unless the user changes
+  it; when they do, the legend adds a line for it and those labels drop the
+  dynamic glyph. Hue ranges can be set by two end
   colors; palettes (five presets plus up to 24 of the user's own) apply in one
   step (ADR 0034).
 - **Timeline transforms** (ADRs 0030, 0032, 0033): a transform covers a bar
@@ -209,6 +262,21 @@ selected clip, or the Display view.
   changes color, movement (shake, a pull toward a point) or size, with fades,
   and is either added on top of or replaces what is below. Transforms live on
   layers with on/off, opacity and order.
+- **Transform labels** (ADR 0050): a transform may carry a `label` (1–200
+  characters, new lines allowed), anchored at a normalized stage point with
+  left, center or right alignment, 12–96 px on a 1280-wide stage, Lora or
+  Inter, bold, italic, a palette color and an optional box. It shows while its
+  transform does and fades with it. One canvas function,
+  `drawTransformLabels`, draws it on the stage and in the MP4. In Customize the
+  selected transform's label has a dashed handle that can be dragged or moved
+  with the arrow keys, plus nine preset spots.
+- **Text on screen** (ADR 0051): `display.stageText` switches the color key
+  (shown when labels are off), the transforms' automatic notes, the effects
+  key, the caption (title · bar N of M) and the bar number, and sets the
+  effects key's heading and the caption's title. Absent means shown with the
+  default wording. Customize and Preview show the same text as the MP4; Export
+  has no text switches of its own. Preview has a Text button with the same
+  settings.
 - **Effects** (ADRs 0036–0041): effect clips on the Timeline's Effects row,
   inserted with quick insert (`E`) or from the Effects library. Five types,
   from one registry (`src/lib/effects/registry.ts`):
@@ -217,7 +285,7 @@ selected clip, or the Display view.
   |---|---|
   | Note rings | a ring and particles per phrase or motif occurrence |
   | Spotlight | darkens the stage except the chosen parts (never darkens a glow) |
-  | Rhythm line | a row of points that flash on note starts; beat strength sets the spread, never the brightness |
+  | Rhythm line | a row of points that flash on note starts; beat strength sets the spread, never the depth of color |
   | Pitch trail | particles that drift from a part, offset by pitch |
   | Doubling bands | ribbons between parts that play the same line (unison, octaves, or parallel) |
 
@@ -232,9 +300,12 @@ selected clip, or the Display view.
 - Also: label mode (sections or parts), glow size, reduced motion, render
   scale, full screen, undo/redo (100 steps; a drag is one step), and settings
   that autosave to the server.
+- The Customize walkthrough (11 steps) is described under R2.
 
-- AC4.1 A new project opens on setup; confirming an arrangement opens the
-  editor with every part seated and labeled. *E2E customize-editor*
+- AC4.1 A new project's first visit opens on Arrangement (no style screen);
+  confirming an arrangement opens the editor with every part seated inside the
+  stage and labeled. *E2E customize-editor; Unit
+  `tests/unit/visualizer/arrangements.test.ts`*
 - AC4.2 Dragging a glow, recoloring a group and hiding a part change the
   stage at once, autosave, survive a reload, and each undo as one step.
   *E2E customize-editor; Unit `display-history.test.ts`*
@@ -250,13 +321,25 @@ selected clip, or the Display view.
 - AC4.6 Applying a palette sets the groups' colors in order as one undo step.
   *E2E palettes*
 - AC4.7 64 parts play at 60 fps on a recent laptop with a GPU.
+- AC4.8 Writing a transform label, styling it and dragging its handle moves
+  it on the stage; it shows only while its transform does. *E2E
+  transform-label; Unit `tests/unit/visualizer/transform-labels.test.ts`*
+- AC4.9 Rewording the caption and switching off the bar number and the notes
+  in Text on screen changes the Customize stage, and Preview shows and can
+  change the same setting. *E2E stage-text*
+- AC4.10 When two-line labels don't fit a side column (24 labels on a 720 px
+  stage), the column switches to one-line compact labels with no overlaps; a
+  long name is cut with an ellipsis at `min(150 px, 22 %` of the stage
+  width`)`; Arabic names keep their letters joined. *Unit
+  `tests/unit/visualizer/labels.test.ts`*
 
 ### R5. Generate the visual (Preview)
 
 Preview plays the stage full size with the uploaded or generated audio, with
 collapsible score and stage panels, and links back to **Edit display** and,
-when there is a recording, **Edit sync**. It has switches for the effect types
-the project uses.
+when there is a recording, **Edit sync**. It has quick switches for labels,
+reduced motion, the effect types the project uses, and Text on screen, and a
+dynamics legend beside the stage.
 
 - AC5.1 Preview and the MP4 draw the same frame for the same time: one
   evaluator and renderer serve Customize, Preview and export. *E2E
@@ -270,7 +353,8 @@ the project uses.
 The Export page saves a `.ovproj` project file, or renders an MP4 in the
 browser: WebCodecs H.264 video and AAC audio, muxed by `mp4-muxer`
 (ADR 0010), at 720p, 1080p or 4K and 30 or 60 fps, with the recording or the
-generated audio. Exports show progress, can be cancelled and retried, upload to
+generated audio. The video has the paper stage and the text set in Text on
+screen. Exports show progress, can be cancelled and retried, upload to
 S3 and appear in an export history.
 
 - AC6.1 Exporting a short score-only piece produces a playable MP4 with an
@@ -299,8 +383,9 @@ synthesizer plays the info map.
 
 Projects live on the server per account (Postgres rows for metadata, sync,
 display and motifs; S3 for files) and autosave. A `.ovproj` is a zip of
-`project.json` (score, audio reference, markers, display settings, effect
-clips; `PROJECT_FILE_VERSION` 4) with the original score and audio
+`project.json` (score, audio reference, markers, display settings including
+transform labels and text on screen, effect clips; `PROJECT_FILE_VERSION` 4;
+the newer fields are optional, and an older reader drops them) with the original score and audio
 (ADR 0012). Opening one creates a new project and parses the score again.
 Older file versions are migrated; a newer one is refused with "made in a
 newer version".
@@ -318,7 +403,7 @@ newer version".
 |---|---|---|
 | Info map | `info-map.ts` | Parts, notes, bars, tempo map, `timing.expression` for hairpins |
 | Sync state | `sync.ts` | `auto[]` per-bar results with confidence, `manual` and `applied` markers, the monotonic merge, strict validation |
-| Display settings | `project-file.ts`, `display.ts` | Positions, colors, visibility, groups, transforms, layers, effect clips, hidden effects; one strict `parseDisplay` used by the server and the file loader |
+| Display settings | `project-file.ts`, `display.ts` | Positions, colors, visibility, groups, transforms (with optional `label`), layers, effect clips, hidden effects, `stageText`; one strict `parseDisplay` used by the server and the file loader (a bad `stageText` is dropped, not fatal) |
 | Effect clips | `effect-clips.ts` | A tagged union over the five effect types |
 | Motif map | `motifs/types.ts` | Motifs, occurrences (part, notes, span, transposition, similarity), status suggested / accepted / rejected |
 | Project file | `project-file.ts` | Version 4 with migrations from 1 |
@@ -342,8 +427,8 @@ Browser (Next.js pages, React 19)                 Server (same Next.js process)
 │ Screens ── zustand stores ── ApiClient│──HTTP──▶│ /api/* → Hono app (src/server)   │
 │   Sync workspace, Customize dock      │         │   Better Auth   /api/auth/*      │
 │ Score panel: OSMD (engraved MusicXML) │         │   routes → services → db/storage │
-│ Stage: Orchestra Glow (WebGL 2)       │         │   parse-score job (shared parser)│
-│   + effects overlay (Canvas 2D)       │         │   migrations on boot             │
+│ Stage: Orchestra Glow (WebGL 2), ink  │         │   parse-score job (shared parser)│
+│   on paper + effects overlay (2D)     │         │   migrations on boot             │
 │ Audio: decoded recording + Web Audio  │         └──────────┬───────────────┬───────┘
 │   synth for score playback            │                    │ pg            │ AWS SDK
 │ Workers: runSync (aligners, anchors), │                    ▼               ▼
@@ -358,14 +443,15 @@ Browser (Next.js pages, React 19)                 Server (same Next.js process)
 
 | Component | Where | Responsibility |
 |---|---|---|
-| Screens and UI | `src/app`, `src/components` | Routes in `(auth)`, `(app)`, `(workflow)`; Radix primitives, sonner, Lucide, Tailwind v4 tokens |
+| Screens and UI | `src/app`, `src/components` | Routes in `(auth)`, `(app)`, `(workflow)`; Radix primitives, sonner, Lucide, Tailwind v4 tokens for one light theme (ADR 0048: paper surfaces, ink text, hue reserved for the music, confidence, errors and the blue `--mark`); Inter for the interface, Lora for the music's names, Bravura Text for dynamics |
+| Walkthrough | `src/components/tour` | The spotlight overlay and its Sync and Customize steps (ADR 0054) |
 | Client state | `src/lib/store` | zustand stores: project (info map, display with undo history, sync, autosave), playback clock, editor, preferences, session |
 | API client | `src/lib/api` | Typed `ApiClient` with one HTTP implementation; long work is a job the UI polls |
 | Shared contracts | `src/shared` | §4; the only code both halves import |
 | Parser | `src/shared/score` | MusicXML → info map with `fast-xml-parser` and `fflate` |
-| Aligners | `src/lib/align` | `runSync` and the three methods, anchors, range splicing |
+| Aligners | `src/lib/align` | `runSync`, Smooth and the chroma DTW fallback (Redline code unreachable), anchors, range splicing |
 | Motif engine | `src/shared/motifs`, `src/lib/motifs` | Discovery and similarity search, in a worker |
-| Renderer | `src/lib/visualizer/glow` | Scene evaluator on a fixed grid, `compose` per frame (layout, colors, transforms), WebGL 2 passes |
+| Renderer | `src/lib/visualizer/glow`, `src/lib/visualizer` | Scene evaluator on a fixed grid, `compose` per frame (layout, colors, transforms), WebGL 2 passes ending in the ink-on-paper finish; seating and `STAGE_SAFE`, label placement, transform labels |
 | Effects | `src/lib/effects`, `src/lib/visualizer/effect-*.ts` | Registry, search, pure per-frame models, a 2D overlay and a WebGL shade pass |
 | Audio | `src/lib/audio` | Decoded recording playback, peak pyramid for the waveform, synthesizer (live and offline) |
 | Export | `src/lib/export` | Frame loop, encoders, muxer, upload |
@@ -374,7 +460,9 @@ Browser (Next.js pages, React 19)                 Server (same Next.js process)
 ### 5.2 Interfaces that let parts change independently
 
 - **`runSync(request) → SyncResult`** (ADR 0019): the UI never knows which
-  aligner ran. A new method registers behind it.
+  aligner ran. A new method registers behind it (`src/lib/align/methods.ts`
+  already names a "rigid" style for one); Redline was taken out of the UI
+  (ADR 0052) without touching any screen that reads sync results.
 - **Info map**: the parser's only output and every consumer's only input.
 - **`GlowRenderer`** and the scene evaluator: the stage, Preview and export
   share one renderer; the Canvas 2D renderer was replaced by WebGL without
@@ -429,9 +517,9 @@ Pull requests also build the image. Resources: `infra/README.md`.
 
 | Suite | Command | Covers |
 |---|---|---|
-| Unit and component | `npm test` | 89 files, 824 tests (2026-12-12): parser, info map, sync merge, aligners, motifs, effects, renderer math, stores, project file |
+| Unit and component | `npm test` | 91 files, 894 tests (2026-12-12): parser, info map, sync merge, aligners, motifs, effects, renderer math, stores, project file |
 | API | `npm run test:api` | Auth, projects, profile, programs, parse failures, sample project, against Docker Postgres and S3Mock |
-| End to end | `npm run test:e2e` | 15 Playwright specs over the whole workflow in Chromium |
+| End to end | `npm run test:e2e` | 17 Playwright specs over the whole workflow in Chromium |
 | Alignment evaluation | `npx tsx scripts/eval-align.ts`, `scripts/eval-real.ts` | Accuracy on synthetic and real recordings |
 
 ## 9. How alignment accuracy is measured
@@ -442,6 +530,8 @@ independent methods agree within 150 ms (ADR 0024):
 - Tchaikovsky 6/I: the Python reference pipeline from Score Sync Lab, and
   Sync Toolbox's MrMsDTW with DLNCO onset features (290 consensus bars of 354).
 - *Romeo and Juliet* (live, held out): MrMsDTW and our Redline port (426 bars).
+  Redline is no longer offered in the app (ADR 0052) but still serves as a
+  reference method here.
 - Repeat and cut tests: the Hallé recording edited with ffmpeg, the truth
   shifted by the edit.
 
@@ -454,8 +544,21 @@ independent methods agree within 150 ms (ADR 0024):
 - Confidence is a heuristic, not calibrated against hand-labeled bars.
 - Changing what a channel follows is declarative only inside color groups
   (none, pitch, instrument, dynamic); other mappings are code.
-- Labels in "parts" mode overlap with 64 parts (a compact label is on the
-  unmerged `fix/customize-stress` branch).
+- On the smallest stages (64 labels on a stage about 262 px tall) even
+  compact labels can't all fit, and side label columns can sit over glows
+  near the stage edges (ADR 0047).
+- The stage and the video have no pp → fff legend (ADR 0049); each label's
+  dynamic marking is the only on-stage explanation of depth of color. Whether
+  a small ladder should come back to the video is open.
+- Every MP4 has the paper background; there is no dark ("night") stage
+  (ADR 0048). A near-white part color is faint on paper, and dense loud
+  tuttis of different sections darken toward a neutral color.
+- The Paper and ink restyle is unfinished in a few places: Settings and some
+  Customize Editor views (the Part view, effect clip views) keep older styling,
+  and some of their text still says "brightness" about the dynamic.
+- The walkthrough replaced the marker guide's depth (choosing a clear note,
+  how far a marker reaches) with short boxes; that guidance is no longer in
+  the app.
 - Preview at 64 parts with 4× CPU throttle runs about 10 fps; the WebGL stage
   is slow without a GPU (CI exports a short piece for that reason).
 - Safari and Firefox are not exercised.
