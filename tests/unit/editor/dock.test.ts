@@ -8,6 +8,11 @@ import {
   STRIP,
   dropTarget,
   evenColumns,
+  guestOf,
+  hostOf,
+  placeBeside,
+  resizeSide,
+  unside,
   cascade,
   fitSizes,
   layoutDock,
@@ -235,5 +240,64 @@ describe("dropTarget", () => {
   it("over itself, nothing", () => {
     const r = l.rects.timeline;
     expect(dropTarget(DEFAULT_DOCK, l, "timeline", r.x + r.w / 2, r.y + 20, BOX.width)).toBeNull();
+  });
+});
+
+describe("a panel beside another (side)", () => {
+  const box = { width: 1600, height: 900 };
+  const scoreBeside = () => placeBeside(setMinimized(DEFAULT_DOCK, "score", false), "score", "stage", "left");
+
+  it("puts the score in the stage's row; the panels below keep the column's full width", () => {
+    const m = scoreBeside();
+    expect(hostOf(m, "score")).toBe("stage");
+    expect(guestOf(m, "stage")).toBe("score");
+    expect(m.columns[0].panels).toEqual(["stage", "playback", "timeline"]);
+    const l = layoutDock(m, box);
+    const col = l.columns[0];
+    expect(l.rects.score.x).toBe(col.x);
+    expect(l.rects.score.y).toBe(l.rects.stage.y);
+    expect(l.rects.score.h).toBe(l.rects.stage.h);
+    expect(l.rects.stage.x).toBe(l.rects.score.x + l.rects.score.w + SEP);
+    expect(l.rects.stage.x + l.rects.stage.w).toBe(col.x + col.w);
+    expect(l.rects.timeline.w).toBe(col.w);
+    expect(l.rects.playback.w).toBe(col.w);
+    expect(l.sideSeps).toHaveLength(1);
+  });
+
+  it("resizes the pair by the line between them, within both minimums", () => {
+    const m = scoreBeside();
+    const l = layoutDock(m, box);
+    const sep = l.sideSeps[0];
+    const wide = layoutDock(resizeSide(m, sep, sep.value + 200), box);
+    expect(wide.rects.score.w).toBeCloseTo(l.rects.score.w + 200, 0);
+    const huge = layoutDock(resizeSide(m, sep, 1e6), box);
+    expect(huge.rects.stage.w).toBeGreaterThanOrEqual(DOCK_MIN.stage.w - 1);
+  });
+
+  it("goes back under its host when asked, when the host is minimized, and when moved elsewhere", () => {
+    expect(unside(scoreBeside(), "score").columns[0].panels).toEqual(["stage", "score", "playback", "timeline"]);
+    const min = setMinimized(scoreBeside(), "stage", true);
+    expect(hostOf(min, "score")).toBeNull();
+    expect(min.columns[0].panels).toEqual(["stage", "score", "playback", "timeline"]);
+    const moved = movePanel(scoreBeside(), "score", { column: 1, index: 1 });
+    expect(hostOf(moved, "score")).toBeNull();
+    expect(moved.columns[1].panels).toEqual(["editor", "score"]);
+  });
+
+  it("survives a round trip through storage, and a broken pair is repaired", () => {
+    const m = scoreBeside();
+    expect(parseDock(JSON.parse(JSON.stringify(m)))).toEqual(m);
+    const broken = parseDock({ ...JSON.parse(JSON.stringify(m)), side: { score: { host: "nope", edge: "left", share: 0.4 } } })!;
+    expect(DOCK_IDS.every((id) => broken.columns.some((c) => c.panels.includes(id)))).toBe(true);
+  });
+
+  it("dropping on a panel's outer fifth puts the dragged panel beside it", () => {
+    const m = setMinimized(DEFAULT_DOCK, "score", false);
+    const l = layoutDock(m, box);
+    const r = l.rects.stage;
+    const left = dropTarget(m, l, "score", r.x + r.w * 0.1, r.y + r.h / 2, box.width);
+    expect(left?.target).toEqual({ beside: "stage", edge: "left" });
+    const middle = dropTarget(m, l, "score", r.x + r.w / 2, r.y + r.h / 4, box.width);
+    expect(middle?.target).toEqual({ column: 0, index: 0 });
   });
 });

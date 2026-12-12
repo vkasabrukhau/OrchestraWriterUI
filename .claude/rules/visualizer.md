@@ -41,7 +41,8 @@ through the effect registry (`src/lib/effects/registry.ts`). On the WebGL
 stage (ADR 0039) effects are a 2D overlay drawn by `drawEffects`, placed from
 the composed frame (so they follow pulls and transforms) and multiplied onto
 the paper (`EFFECTS_BLEND`), so effects are ink too; the spotlight is a WebGL
-shade pass that greys the paper around its holes, never a glow.
+shade pass that greys the paper around its holes, never a glow, plus a thin
+warm wash on the paper under each spotlit part (also under the glows).
 
 How the paper stage works (ADR 0048): the WebGL scene buffer holds
 absorbance, not light. Colors go in through `inkOf` (`glow/webgl.ts`), passes

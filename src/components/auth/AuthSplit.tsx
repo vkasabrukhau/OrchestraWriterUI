@@ -35,7 +35,7 @@ export function AuthSplit({ children }: { children: React.ReactNode }) {
       </div>
 
       <div className="relative z-10 hidden flex-col justify-center py-10 pr-10 lg:flex xl:py-14 xl:pr-14">
-        <Stage infoMap={infoMap} display={display} clock={clock} showLegend />
+        <Stage infoMap={infoMap} display={display} clock={clock} />
         <p className="mt-5 text-[13px] leading-relaxed text-ink-3">
           Color deepens with the written dynamic, <Dyn value="pp" size="sm" className="text-ink-2" /> to <Dyn value="fff" size="sm" className="text-ink-2" />; hue names the
           section.

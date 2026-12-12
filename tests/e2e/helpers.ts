@@ -118,10 +118,10 @@ export async function deleteAccount(request: APIRequestContext, account: Account
   if (res.status() !== 204) throw new Error(`account deletion failed: ${await describeResponse(res)}`);
 }
 
-/** Whether this account has finished the Sync marker walkthrough (`preferences.markerGuideDone`). */
-export async function setMarkerGuideDone(request: APIRequestContext, done: boolean): Promise<void> {
-  const res = await request.put("/api/me", { data: { preferences: { markerGuideDone: done } }, headers: { origin: ORIGIN } });
-  if (!res.ok()) throw new Error(`setting markerGuideDone failed: ${await describeResponse(res)}`);
+/** The pages whose walkthrough this account has finished (`preferences.toursDone`, ADR 0054). */
+export async function setToursDone(request: APIRequestContext, pages: Array<"sync" | "customize">): Promise<void> {
+  const res = await request.put("/api/me", { data: { preferences: { toursDone: pages } }, headers: { origin: ORIGIN } });
+  if (!res.ok()) throw new Error(`setting toursDone failed: ${await describeResponse(res)}`);
 }
 
 /** Dev-server HMR messages that patch or reload the page; the handshake (connected, sync) still passes. */
@@ -186,9 +186,9 @@ export const test = base.extend<Fixtures>({
   account: async ({ page, clientIp }, provide) => {
     const account = newCredentials();
     await signUpViaApi(page.request, account, clientIp);
-    // A new account gets the marker walkthrough on its first visit to Sync (ADR 0042).
-    // Tests start past it; the walkthrough's own test turns it back on with showMarkerGuide.
-    await setMarkerGuideDone(page.request, true);
+    // A new account gets a walkthrough on its first visit to Sync and Customize (ADR 0054).
+    // Tests start past them; the walkthrough's own test turns them back on.
+    await setToursDone(page.request, ["sync", "customize"]);
     await provide(account);
     await deleteAccount(page.request, account, clientIp);
   },
@@ -349,8 +349,31 @@ export async function previewBar(page: Page): Promise<number> {
  * Sets a native color input the way the picker does: the value through the
  * prototype setter (React tracks the instance one), then input and change.
  */
+/**
+ * Set a color picker to `hex`. A palette picker (a button named `label`) opens
+ * its palette and sets the custom color inside it; a bare native input is set
+ * directly.
+ */
 export async function pickColor(page: Page, label: string, hex: string, scope = page.locator("body")): Promise<void> {
-  await scope.getByLabel(label, { exact: true }).evaluate((el, value) => {
+  const button = scope.getByRole("button", { name: label, exact: true });
+  if ((await button.count()) > 0) {
+    await button.click();
+    const pop = page.getByRole("dialog", { name: `${label}: palette` });
+    await setColorInput(pop.getByLabel(`${label}: custom color`, { exact: true }), hex);
+    await page.keyboard.press("Escape");
+    await expect(pop).toBeHidden();
+    return;
+  }
+  await setColorInput(scope.getByLabel(label, { exact: true }), hex);
+}
+
+/** The color a palette picker (a button named `label`) shows. */
+export function pickerColor(scope: Locator, label: string): Promise<string | null> {
+  return scope.getByRole("button", { name: label, exact: true }).getAttribute("data-color");
+}
+
+async function setColorInput(input: Locator, hex: string): Promise<void> {
+  await input.evaluate((el, value) => {
     const input = el as HTMLInputElement;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -359,21 +382,10 @@ export async function pickColor(page: Page, label: string, hex: string, scope = 
 }
 
 /**
- * Start the first sync on the Sync page. While the aligner experiment is on
- * (ADR 0026, `REDLINE_EXPERIMENT`), Sync waits for "Start sync" with the
- * default aligner (Smooth) instead of aligning by itself. When the experiment
- * is removed and auto-start returns, delete this helper and its calls.
- */
-export async function startSync(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Start sync" }).click();
-}
-
-/**
- * A new project's first visit to Customize opens setup (ADR 0027): pick
- * Standard, then Confirm the suggested arrangement. Waits for the editor.
+ * A new project's first visit to Customize opens setup (ADR 0027): Confirm
+ * the suggested arrangement. Waits for the editor.
  */
 export async function passCustomizeSetup(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Standard" }).click();
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect(page.getByRole("heading", { name: "Customize the display", level: 1 })).toBeAttached();
   // the chosen seating is on the server before a test reads it back

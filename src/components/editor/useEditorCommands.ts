@@ -27,7 +27,6 @@ export function useEditorCommands(projectId: string): Commands {
   const selectedId = useEditor((s) => s.selectedId);
   const hidden = useEditorLayout((s) => s.dock.hidden);
   const showSeating = useEditor((s) => s.showSeating);
-  const showLegend = useEditor((s) => s.showLegend);
   const locked = useEditor((s) => s.locked);
   const playing = usePlayback((s) => s.playing);
   const loop = usePlayback((s) => s.loop);
@@ -61,7 +60,6 @@ export function useEditorCommands(projectId: string): Commands {
       showLabels: display?.showLabels ?? true,
       labelMode: display?.labelMode ?? "sections",
       showSeating,
-      showLegend,
       locked,
       reducedMotion: display?.reducedMotion ?? false,
       playing,
@@ -111,7 +109,6 @@ export function useEditorCommands(projectId: string): Commands {
         setShowLabels: p.setShowLabels,
         setLabelMode: p.setLabelMode,
         setShowSeating: editor.setShowSeating,
-        setShowLegend: editor.setShowLegend,
         setLocked: editor.setLocked,
         fullscreen: editor.requestFullscreen,
         setReducedMotion: p.setReducedMotion,
@@ -138,7 +135,7 @@ export function useEditorCommands(projectId: string): Commands {
         },
       },
     });
-  }, [router, projectId, ready, dirty, canUndo, canRedo, display, partCount, selectedId, hidden, picking, context, clipboard, maximized, projectClock, showSeating, showLegend, locked, playing, loop, muted, rate]);
+  }, [router, projectId, ready, dirty, canUndo, canRedo, display, partCount, selectedId, hidden, picking, context, clipboard, maximized, projectClock, showSeating, locked, playing, loop, muted, rate]);
 }
 
 function hasTextSelection(): boolean {

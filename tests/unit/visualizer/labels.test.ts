@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   COMPACT_BLOCK_HEIGHT,
+  motifKeyTitle,
   LABEL_BLOCK_HEIGHT,
   LABEL_METRICS,
   fitLabelText,
@@ -13,7 +14,6 @@ import {
   drawLabels,
   drawLegend,
   labelInk,
-  LADDER_ALPHA,
   labelWidthEstimate,
   legendBounds,
   placeLabels,
@@ -389,13 +389,13 @@ describe("drawLabels", () => {
 
   const layout = placeLabels(computeLabels(infoMap, display, parts, "sections"), 1280, 720);
 
-  it("draws a leader line, an uppercase name and the dynamic for each label, plus the conductor caption", () => {
+  it("draws a leader line, an uppercase name and the dynamic for each label, and no conductor caption", () => {
     const { ctx, calls } = fakeCtx();
-    drawLabels(ctx as never, layout, { width: 1280, height: 720, showConductor: true });
+    drawLabels(ctx as never, layout, { width: 1280, height: 720 });
     const texts = calls.filter((c) => c.op === "fillText").map((c) => c.args[0]);
     expect(texts).toContain("VIOLIN I");
     expect(texts).toContain("WOODWINDS");
-    expect(texts).toContain("CONDUCTOR");
+    expect(texts).not.toContain("CONDUCTOR");
     // fallback style (no Bravura loaded in node): dynamics drawn as Lora italic letters
     expect(texts).toContain("ff");
     expect(calls.filter((c) => c.op === "stroke")).toHaveLength(layout.length);
@@ -429,7 +429,6 @@ describe("drawLabels", () => {
     drawLabels(ctx as never, layout, {
       width: 1280,
       height: 720,
-      showConductor: false,
       style: { sans: "Inter", serif: "Lora", bravura: true, text: "#aaa", textStrong: "#fff", textMuted: "#777", accent: "#d7ae55" },
     });
     const glyph = calls.find((c) => c.op === "fillText" && c.args[0] === BRAVURA_DYNAMICS.ff)!;
@@ -441,7 +440,7 @@ describe("drawLabels", () => {
 
   it("draws the name of a silent group without a dynamic glyph", () => {
     const { ctx, calls } = fakeCtx();
-    drawLabels(ctx as never, layout, { width: 1280, height: 720, showConductor: false });
+    drawLabels(ctx as never, layout, { width: 1280, height: 720 });
     const texts = calls.filter((c) => c.op === "fillText");
     expect(texts.some((c) => c.args[0] === "CELLO")).toBe(true);
     // Violin I (f), Woodwinds (ff), Percussion (pp) get glyphs; the silent Cello does not
@@ -452,7 +451,7 @@ describe("drawLabels", () => {
   it("ellipsizes a long name to the label's width", () => {
     const { ctx, calls } = fakeCtx();
     const long = placeLabels([{ key: "x", text: "Solo Contrabassoon and Optional Bass Clarinet Doubling Part With A Very Very Long Name", dynamic: "f", color: "#fff", x: 0.3, y: 0.5, side: "left", level: 1, partIds: ["x"] }], 1280, 720);
-    drawLabels(ctx as never, long, { width: 1280, height: 720, showConductor: false });
+    drawLabels(ctx as never, long, { width: 1280, height: 720 });
     const name = calls.find((c) => c.op === "fillText" && String(c.args[0]).startsWith("SOLO"))!;
     expect(String(name.args[0]).endsWith("…")).toBe(true);
     expect(String(name.args[0]).length * 6).toBeLessThanOrEqual(long[0].maxWidth);
@@ -474,7 +473,7 @@ describe("drawLabels", () => {
       1280,
       720,
     );
-    drawLabels(ctx as never, placed, { width: 1280, height: 720, showConductor: false });
+    drawLabels(ctx as never, placed, { width: 1280, height: 720 });
     expect(calls.some((c) => c.op === "fillText" && c.args[0] === "الكمان")).toBe(true);
     expect(spacing).toContain("الكمان|0px");
     expect(spacing).toContain(`VIOLA|${LABEL_METRICS.tracking}px`);
@@ -485,7 +484,7 @@ describe("drawLabels", () => {
     const col: StageLabel[] = Array.from({ length: 20 }, (_, i) => ({ key: `c${i}`, text: `Flute ${i + 1}`, dynamic: "mp", color: "#0f0", x: 0.3, y: 0.5, side: "left", level: 1, partIds: [`c${i}`] }));
     const placed = placeLabels(col, 960, 540);
     expect(placed.every((l) => l.compact)).toBe(true);
-    drawLabels(ctx as never, [placed[0]], { width: 960, height: 540, showConductor: false });
+    drawLabels(ctx as never, [placed[0]], { width: 960, height: 540 });
     const texts = calls.filter((c) => c.op === "fillText");
     expect(texts).toHaveLength(2);
     const [name, glyph] = texts;
@@ -498,7 +497,7 @@ describe("drawLabels", () => {
 
   it("dims quiet labels like the DOM overlay (opacity 0.4 + level × 0.6)", () => {
     const { ctx, calls } = fakeCtx();
-    drawLabels(ctx as never, layout, { width: 1280, height: 720, showConductor: false });
+    drawLabels(ctx as never, layout, { width: 1280, height: 720 });
     const cello = calls.find((c) => c.op === "fillText" && c.args[0] === "CELLO")!;
     const violin = calls.find((c) => c.op === "fillText" && c.args[0] === "VIOLIN I")!;
     expect(cello.alpha).toBeCloseTo(0.4);
@@ -543,33 +542,16 @@ describe("drawLegend", () => {
 
   const base = { width: 1280, height: 720, sectionColors: display.sectionColors, sectionsPresent: [] as never[] };
 
-  it("draws the seven ladder dots, a faint wash to full depth, with their dynamics and the caption", () => {
+  it("draws nothing without a color key: the pp → fff ladder is gone (ADR 0049)", () => {
     const { ctx, calls } = legendCtx();
-    drawLegend(ctx as never, base);
-    const dotIdx = calls.flatMap((c, i) => (c.op === "arc" && c.args[2] === LEGEND_METRICS.dot / 2 ? [i] : []));
-    expect(dotIdx).toHaveLength(7);
-    // each dot is filled right after its arc, in the stage ink, deeper than the one before
-    const fills = dotIdx.map((i) => calls[i + 1]);
-    expect(fills.every((f) => f.op === "fill")).toBe(true);
-    const depth = fills.map((f) => {
-      const m = /^rgba\(22, 23, 26, ([\d.]+)\)$/.exec(String(f.fillStyle));
-      expect(m, String(f.fillStyle)).not.toBeNull();
-      return Number(m![1]);
-    });
-    for (let i = 1; i < depth.length; i++) expect(depth[i]).toBeGreaterThan(depth[i - 1]);
-    expect(depth[0]).toBeCloseTo(LADDER_ALPHA.from, 3);
-    expect(depth.at(-1)).toBeCloseTo(LADDER_ALPHA.to, 3);
-    const texts = calls.filter((c) => c.op === "fillText").map((c) => c.args[0]);
-    expect(texts).toEqual(["pp", "p", "mp", "mf", "f", "ff", "fff", "SOFTEST TO LOUDEST"]);
-    // dots left to right in the top-left corner
-    const xs = dotIdx.map((i) => calls[i].args[0] as number);
-    expect(xs).toEqual([...xs].sort((a, b) => a - b));
-    expect(xs[0]).toBeGreaterThan(LEGEND_METRICS.x);
-    expect(calls[0].op).toBe("save");
-    expect(calls.at(-1)!.op).toBe("restore");
+    const box = drawLegend(ctx as never, base);
+    expect(box.width).toBe(0);
+    expect(box.height).toBe(0);
+    expect(calls).toHaveLength(0);
+    expect(legendBounds(ctx as never, base).height).toBe(0);
   });
 
-  it("adds a section color key under the ladder when asked", () => {
+  it("draws a section color key in the top-left corner when asked", () => {
     const { ctx, calls } = legendCtx();
     const sections = visibleSections(infoMap, { ...display, visibleParts: ["P1", "P3", "P5"] });
     expect(sections).toEqual(["Strings", "Woodwinds", "Percussion"]);
@@ -577,28 +559,31 @@ describe("drawLegend", () => {
     const keyDots = calls.flatMap((c, i) => (c.op === "arc" && c.args[2] === LEGEND_METRICS.keyDot / 2 ? [calls[i + 1].fillStyle] : []));
     expect(keyDots).toEqual([display.sectionColors.Strings, display.sectionColors.Woodwinds, display.sectionColors.Percussion]);
     const texts = calls.filter((c) => c.op === "fillText").map((c) => c.args[0]);
-    expect(texts.slice(-3)).toEqual(["STRINGS", "WOODWINDS", "PERCUSSION"]);
-    // the key sits below the ladder, and the reported box covers both
-    const ladderOnly = legendBounds(ctx as never, base);
-    expect(box.height).toBeGreaterThan(ladderOnly.height + 3 * LEGEND_METRICS.keyRow);
+    expect(texts).toEqual(["STRINGS", "WOODWINDS", "PERCUSSION"]);
+    expect(box).toEqual(legendBounds(ctx as never, { ...base, sectionsPresent: sections }));
     expect(box.x).toBe(LEGEND_METRICS.x);
+    expect(box.y).toBe(LEGEND_METRICS.y);
+    expect(box.height).toBe(LEGEND_METRICS.keyPadY * 2 + 3 * LEGEND_METRICS.keyRow);
+    expect(calls[0].op).toBe("save");
+    expect(calls.at(-1)!.op).toBe("restore");
   });
 
   it("follows a section reassignment and leaves hidden sections out of the key", () => {
     expect(visibleSections(infoMap, { ...display, visibleParts: ["P3", "P4"], sections: { P4: "Brass" } })).toEqual(["Woodwinds", "Brass"]);
   });
 
-  it("uses Bravura glyphs when the music font is loaded", () => {
-    const { ctx, calls } = legendCtx();
-    drawLegend(ctx as never, { ...base, style: { sans: "Inter", serif: "Lora", bravura: true, text: "#aaa", textStrong: "#fff", textMuted: "#777", accent: "#ecc97a" } });
-    const glyph = calls.find((c) => c.op === "fillText" && c.args[0] === BRAVURA_DYNAMICS.fff)!;
-    expect(glyph.font).toContain("Bravura Text");
-    expect(glyph.fillStyle).toBe("#fff");
-  });
-
   it("skips a stage too small to hold it", () => {
     const { ctx, calls } = legendCtx();
-    expect(drawLegend(ctx as never, { ...base, width: 120, height: 60 }).width).toBe(0);
+    expect(drawLegend(ctx as never, { ...base, sectionsPresent: ["Strings", "Brass"], width: 120, height: 60 }).width).toBe(0);
     expect(calls.some((c) => c.op === "fillText")).toBe(false);
+  });
+});
+
+describe("motifKeyTitle", () => {
+  it("says Motifs only when every row is a motif", () => {
+    expect(motifKeyTitle([{ motifId: "m1" }, { motifId: "m2" }])).toBe("Motifs");
+    expect(motifKeyTitle([{ motifId: "m1" }, { motifId: "clip-abc" }])).toBe("Effects");
+    expect(motifKeyTitle([{ motifId: "trail:clip-a" }])).toBe("Effects");
+    expect(motifKeyTitle([{ motifId: "band:clip-a:octave" }])).toBe("Effects");
   });
 });

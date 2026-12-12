@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, type ReactNode } from "react";
-import { ArrowRight, LayoutGrid, MoreHorizontal, Redo2, Undo2 } from "lucide-react";
+import { ArrowRight, MoreHorizontal, Redo2, Undo2 } from "lucide-react";
 import {
   Menubar,
   MenubarCheckboxItem,
@@ -16,15 +16,14 @@ import { Button } from "@/components/ui/Button";
 import { formatShortcut, type Command, type Commands } from "@/lib/editor/commands";
 import { useEditor } from "@/lib/store/editor";
 import { useProject } from "@/lib/store/project";
-import { useCustomizeUi } from "@/lib/store/customize-ui";
 import { SECTIONS, SECTION_ORDER, type Section } from "@/shared/sections";
 import { EditorDialogs } from "./EditorDialogs";
-import { EditorButton, ToolButton, ToolSeparator } from "./parts";
+import { ToolButton } from "./parts";
 import { useEditorCommands, useEditorShortcuts } from "./useEditorCommands";
 
 /**
  * The editor's tool bar, the top row of the editor window (ADR 0027): undo,
- * redo, Arrangement (back to the setup's arrangement step), a `⋯` menu with
+ * redo (Arrangement moved to Parts & positions, ADR 0053), a `⋯` menu with
  * every command (File, Edit, View, Playback, Parts, Help) and Continue to
  * Preview. The steps, Save and the account menu are in the workflow header
  * above it, as on Sync. Every entry is a command from
@@ -150,7 +149,6 @@ function ViewItems({ commands: k }: { commands: Commands }) {
         </MenubarRadioGroup>
       </MenubarSub>
       <Check c={k["view.seating"]} />
-      <Check c={k["view.legend"]} />
       <MenubarSeparator />
       <Check c={k["view.lock"]} />
       <Item c={k["view.fullscreen"]} />
@@ -251,11 +249,6 @@ function ToolRow({ commands: k }: { commands: Commands }) {
       <ToolButton label="Redo" shortcut={sc(k["edit.redo"])} onClick={k["edit.redo"].run} disabled={!k["edit.redo"].enabled}>
         <Redo2 size={15} aria-hidden />
       </ToolButton>
-      <ToolSeparator />
-      <EditorButton variant="ghost" onClick={() => useCustomizeUi.getState().setPhase("arrangement", "editor")} disabled={!k["nav.preview"].enabled}>
-        <LayoutGrid size={14} aria-hidden />
-        Arrangement
-      </EditorButton>
 
       <span className="ml-auto" />
       <Menus commands={k} />
@@ -267,6 +260,7 @@ function ToolRow({ commands: k }: { commands: Commands }) {
         disabled={!k["nav.preview"].enabled}
         trailing={<ArrowRight size={14} />}
         aria-label="Continue to Preview"
+        data-tour="customize-continue"
       >
         <span className="max-sm:hidden">Continue to Preview</span>
         <span className="sm:hidden">Preview</span>

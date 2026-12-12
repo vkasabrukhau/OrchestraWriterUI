@@ -53,7 +53,6 @@ function Harness({ extra = {} }: { extra?: Partial<CommandContext> }) {
     showLabels: true,
     labelMode: "sections",
     showSeating: true,
-    showLegend: true,
     locked: false,
     reducedMotion: false,
     playing: false,

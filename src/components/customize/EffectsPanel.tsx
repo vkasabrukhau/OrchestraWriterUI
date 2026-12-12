@@ -73,10 +73,6 @@ export function EffectsOverview({ infoMap }: { infoMap: InfoMap }) {
         Effects draw around the glows: note rings, a spotlight, a rhythm line or pitch trails. They never change a glow&rsquo;s brightness or color.
       </p>
 
-      <PropSection title="Add an effect" labelledBy="effects-library-title">
-        <EffectLibrary infoMap={infoMap} />
-      </PropSection>
-
       <PropSection title="When it shows" labelledBy="effects-mode-title">
         <Segmented
           size="sm"
@@ -96,13 +92,8 @@ export function EffectsOverview({ infoMap }: { infoMap: InfoMap }) {
         </p>
       </PropSection>
 
-      <PropSection title="Show on the stage" labelledBy="effects-shown-title">
-        <EffectVisibility size="sm" />
-        <p className="text-[10.5px] leading-relaxed text-ink-3">
-          {display.showMotifs === false
-            ? "All effects are off (Show motifs, in the Motifs section)."
-            : "A hidden effect keeps its clips but isn’t drawn on the stage, in Preview or in the video."}
-        </p>
+      <PropSection title="Add an effect" labelledBy="effects-library-title">
+        <EffectLibrary infoMap={infoMap} />
       </PropSection>
 
       <PropSection
@@ -146,6 +137,14 @@ export function EffectsOverview({ infoMap }: { infoMap: InfoMap }) {
           </ul>
         )}
         {clips.length > 1 && <p className="text-[10.5px] leading-relaxed text-ink-3">Where two clips of the same effect overlap on a part, the one higher in the list wins. Different effects draw together.</p>}
+      </PropSection>
+
+      <PropSection title="Show on the stage" labelledBy="effects-shown-title">
+        <Toggle size="sm" label="Show effects" checked={display.showMotifs !== false} onChange={(v) => useProject.getState().setShowMotifs(v)} />
+        <EffectVisibility size="sm" className="pl-3" />
+        <p className="text-[10.5px] leading-relaxed text-ink-3">
+          {display.showMotifs === false ? "All effects are off." : "A hidden effect keeps its clips but isn’t drawn on the stage, in Preview or in the video."}
+        </p>
       </PropSection>
 
     </div>

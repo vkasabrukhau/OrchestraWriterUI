@@ -22,7 +22,7 @@ export function ContinueGuard({ onContinue, onRecompute, running }: { onContinue
   const ranges = pendingRanges(pending, count);
   return (
     <>
-      <Button size="sm" onClick={() => (pending.length > 0 ? setOpen(true) : onContinue())} trailing={<ArrowRight size={14} />}>
+      <Button size="sm" onClick={() => (pending.length > 0 ? setOpen(true) : onContinue())} trailing={<ArrowRight size={14} />} data-tour="sync-continue">
         Continue to Customize
       </Button>
       <Dialog

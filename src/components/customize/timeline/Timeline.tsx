@@ -187,7 +187,8 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
   // T, from the editor's shortcuts
   useEditorRequest("addTransform", () => (range ? addClip(range.start, range.end, range.layer) : addAtPlayhead()));
 
-  // drag across a track, the ruler or the pitch map: after a few px it marks a bar range; a click does `onClick`
+  // drag across a track, the ruler or the pitch map: after a few px it marks a bar range;
+  // a click moves the playhead to the clicked time, then does the row's `onClick` (select it)
   const rangeDrag = (e: ReactPointerEvent, onClick?: () => void, layer?: string) => {
     if (e.button !== 0) return;
     const sx = e.clientX;
@@ -208,9 +209,10 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
       target.removeEventListener("pointermove", move);
       target.removeEventListener("pointerup", up);
       target.removeEventListener("pointercancel", up);
-      if (!dragging && onClick) {
+      if (!dragging) {
         ui().setRange(null);
-        onClick();
+        seekScoreTime(Math.max(0, Math.min(infoMap.duration, t0)));
+        onClick?.();
       }
     };
     target.addEventListener("pointermove", move);
@@ -239,16 +241,19 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
           </span>
         }
         className="h-6"
+        tour="tl-ruler"
       >
-        <Ruler infoMap={infoMap} view={view} width={width} onPointerDown={(e) => rangeDrag(e, () => seekScoreTime(tOf(e.clientX)))} />
+        <Ruler infoMap={infoMap} view={view} width={width} onPointerDown={(e) => rangeDrag(e)} />
       </TrackRow>
 
       {/* effects, above the layers (ADR 0033, 0039) */}
-      <EffectsRows infoMap={infoMap} view={view} width={width} />
+      <div data-tour="tl-effects" className="shrink-0">
+        <EffectsRows infoMap={infoMap} view={view} width={width} />
+      </div>
 
       {/* layers, top first: each holds transforms that don't overlap (ADR 0033) */}
       {rows.length > 0 && (
-        <div className="relative max-h-[50%] min-h-[26px] shrink-0 overflow-y-auto overflow-x-hidden">
+        <div className="relative max-h-[50%] min-h-[26px] shrink-0 overflow-y-auto overflow-x-hidden" data-tour="tl-layers">
           <div role="list" aria-label="Layers, top first" className="relative">
             {rows.map(({ layer, transforms: ts }, row) => {
               const index = stack.length - 1 - row;
@@ -270,7 +275,7 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
                   <div
                     className={cx("relative min-w-0 flex-1 cursor-crosshair", off && "bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--line)_6px_7px)]")}
                     onPointerDown={(e) => rangeDrag(e, () => selectLayer(layer.id), layer.id)}
-                    title="Click to select the layer; drag across bars to mark a passage on it"
+                    title="Click to go there and select the layer; drag across bars to mark a passage on it"
                   />
                 </div>
               );
@@ -313,8 +318,8 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
       )}
 
       {/* the whole piece: selecting it edits everything (Display) */}
-      <TrackRow label={<span className={cx("truncate text-[12px]", wholePiece ? "font-medium text-ink" : "text-ink-2")}>Whole piece</span>} selected={wholePiece} className="h-7">
-        <div className="absolute inset-0 cursor-crosshair" onPointerDown={(e) => rangeDrag(e, selectWhole)} title="Click to edit the whole piece; drag across bars to mark a passage">
+      <TrackRow label={<span className={cx("truncate text-[12px]", wholePiece ? "font-medium text-ink" : "text-ink-2")}>Whole piece</span>} selected={wholePiece} className="h-7" tour="tl-whole">
+        <div className="absolute inset-0 cursor-crosshair" onPointerDown={(e) => rangeDrag(e, selectWhole)} title="Click to go there and edit the whole piece; drag across bars to mark a passage">
           {/* the track's name is in its row; the bar says only how to start, while there is nothing on the Timeline yet */}
           <span
             className={cx(
@@ -335,7 +340,7 @@ export function Timeline({ infoMap, display }: { infoMap: InfoMap; display: Disp
       {/* pitch map */}
       <div className="flex min-h-[40px] flex-1 border-b border-line">
         <div className="flex w-[var(--tl-label)] shrink-0 items-start border-r border-line px-2 py-1.5 text-[12px] text-ink-3">Pitch</div>
-        <div ref={plotRef} className="relative min-w-0 flex-1 cursor-crosshair overflow-hidden" onPointerDown={(e) => rangeDrag(e)} title="Drag across bars to mark a passage for a transform">
+        <div ref={plotRef} className="relative min-w-0 flex-1 cursor-crosshair overflow-hidden" onPointerDown={(e) => rangeDrag(e)} title="Click to go there; drag across bars to mark a passage for a transform">
           <PitchMap infoMap={infoMap} display={display} view={view} />
         </div>
       </div>
@@ -380,9 +385,23 @@ function clampView(v: View, duration: number): View {
   return { t0, t1: t0 + span };
 }
 
-function TrackRow({ label, children, selected, className, style }: { label: ReactNode; children: ReactNode; selected?: boolean; className?: string; style?: React.CSSProperties }) {
+function TrackRow({
+  label,
+  children,
+  selected,
+  className,
+  style,
+  tour,
+}: {
+  label: ReactNode;
+  children: ReactNode;
+  selected?: boolean;
+  className?: string;
+  style?: React.CSSProperties;
+  tour?: string;
+}) {
   return (
-    <div className={cx("flex shrink-0 border-b border-line", selected && "bg-paper-3", className)} style={style}>
+    <div className={cx("flex shrink-0 border-b border-line", selected && "bg-paper-3", className)} style={style} data-tour={tour}>
       <div className={cx("flex w-[var(--tl-label)] shrink-0 items-center border-r border-line px-2 text-ink-3", selected && SELECTED_ROW)}>{label}</div>
       <div className="relative min-w-0 flex-1 overflow-hidden">{children}</div>
     </div>

@@ -77,7 +77,7 @@ describe("insertEffect", () => {
     // the new clip is selected, and its settings replace the part in the Editor panel (ADR 0039)
     expect(useEditor.getState().selectedId).toBeNull();
     useEditor.setState({ selectedId: "Vc" });
-    expect(insertEffect("spotlight", { at: 0 })).toMatchObject({ effect: "spotlight", parts: ["Vc"], darkness: 0.6 });
+    expect(insertEffect("spotlight", { at: 0 })).toMatchObject({ effect: "spotlight", parts: ["Vc"], darkness: 0.8 });
     useEditor.setState({ selectedId: "Vc" });
     expect(insertEffect("pitch-trail", { at: 0 })).toMatchObject({ effect: "pitch-trail", parts: ["Vc"], heads: {} });
     expect(usePreferences.getState().recentEffects.slice(0, 3)).toEqual(["pitch-trail", "spotlight", "rhythm-line"]);

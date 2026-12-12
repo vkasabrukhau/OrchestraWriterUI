@@ -124,7 +124,7 @@ describe("ExportPage", () => {
     const history = screen.getByRole("region", { name: "Export history" });
     expect(within(history).queryByRole("list")).not.toBeInTheDocument();
 
-    expect(screen.getByRole("button", { name: "About the video" })).toHaveAccessibleDescription("The visualization with audio, rendered with the same stage as Preview.");
+    expect(screen.getByRole("button", { name: "About the video" })).toHaveAccessibleDescription("The visualization with audio, rendered with the same stage as Preview. Its caption, keys and notes are set in Customize, under Text on screen.");
     expect(screen.getByRole("button", { name: "About the project file" })).toHaveAccessibleDescription(/every display setting in one \.ovproj file\. Open it later from Import\./);
     // the option groups and the filename fields lost their visible labels, not their names
     for (const name of ["Resolution", "Frame rate", "Audio"]) expect(screen.getByRole("radiogroup", { name })).toBeInTheDocument();

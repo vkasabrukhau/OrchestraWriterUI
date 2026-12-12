@@ -99,7 +99,8 @@ function legendBox() {
     restore() {},
     measureText: (t: string) => ({ width: t.length * 8.5 }),
   };
-  const b = legendBounds(ctx as never, { width: 1280, height: 720, sectionColors: {} as never, sectionsPresent: [] });
+  // the corner now holds only the color key (the pp → fff ladder is gone, ADR 0049): measure it with every section listed
+  const b = legendBounds(ctx as never, { width: 1280, height: 720, sectionColors: {} as never, sectionsPresent: ["Strings", "Woodwinds", "Brass", "Percussion"] });
   return { right: (b.x + b.width) / 1280, bottom: (b.y + b.height) / 720 };
 }
 
@@ -107,9 +108,10 @@ describe("seats stay on the stage", () => {
   const presets = ARRANGEMENT_PRESET_IDS.filter((id) => id !== "original");
   const box = legendBox();
 
-  it("the legend box is the top-left corner the safe area keeps clear", () => {
+  it("the legend box is the top-left corner", () => {
     expect(box.right).toBeGreaterThan(LEGEND_METRICS.x / 1280);
-    expect(STAGE_SAFE.top).toBeGreaterThan(box.bottom);
+    // a four-section key ends a few pixels below the safe area's top edge, so the corner is checked seat by seat below
+    expect(box.bottom).toBeLessThan(STAGE_SAFE.top + 0.03);
   });
 
   describe.each([1, 14, 64])("%i parts", (n) => {

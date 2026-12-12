@@ -2,8 +2,9 @@ import { hexToRgb } from "@/lib/utils/color";
 import { ARC_RADIUS, CONDUCTOR } from "./seating";
 
 /**
- * Stage guides drawn over the glow: the seating-plan arcs, the conductor's
- * podium and Customize's selection rings. The WebGL glow output is opaque,
+ * Stage guides drawn over the glow: the seating-plan arcs (an editing aid,
+ * off by default and never in video, ADR 0049) and Customize's selection
+ * rings. The WebGL glow output is opaque,
  * so these always go on a layer above it (a 2D overlay canvas in Stage, the
  * export canvas after the glow is copied in), never under it.
  */
@@ -14,7 +15,7 @@ export interface StagePalette {
   paper: string;
   /** seating-plan arcs and spokes (--stage-line) */
   line: string;
-  /** the conductor's mark and Customize's selection ring (--stage-text) */
+  /** Customize's selection ring (--stage-text) */
   ink: string;
 }
 
@@ -34,9 +35,7 @@ const STAGE_TOKENS: Record<keyof StagePalette, string> = {
 /** Seating arcs and spokes as a fraction of --stage-line. */
 const SEATING_ARC_ALPHA = 1;
 const SEATING_SPOKE_ALPHA = 0.7;
-/** The conductor's mark and the selection ring, as fractions of the stage ink. */
-const CONDUCTOR_FILL_ALPHA = 0.05;
-const CONDUCTOR_LINE_ALPHA = 0.3;
+/** The selection ring, as a fraction of the stage ink. */
 const SELECTION_ALPHA = 0.6;
 
 /** `#rrggbb` (or `#rgb`) as 0–1 RGB; null for any other CSS color. */
@@ -83,9 +82,6 @@ export interface DrawGuidesOptions {
   height: number;
   palette: StagePalette;
   seating: boolean;
-  conductor: boolean;
-  /** 0–1; a rhythm line (ADR 0038) fades the conductor mark out (default 1) */
-  conductorOpacity?: number;
   selection?: SelectionRing[];
 }
 
@@ -111,21 +107,6 @@ export function drawGuides(ctx: GuideCtx, o: DrawGuidesOptions) {
       ctx.lineTo(cx + Math.sin(a) * 0.8 * w, cy - Math.cos(a) * 0.8 * w * 1.38);
       ctx.stroke();
     }
-    ctx.restore();
-  }
-  const conductorOpacity = Math.max(0, Math.min(1, o.conductorOpacity ?? 1));
-  if (o.conductor && conductorOpacity > 0) {
-    const r = Math.max(6, Math.min(w, h) * 0.018);
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = o.palette.ink;
-    ctx.globalAlpha = conductorOpacity * CONDUCTOR_FILL_ALPHA;
-    ctx.fill();
-    ctx.strokeStyle = o.palette.ink;
-    ctx.globalAlpha = conductorOpacity * CONDUCTOR_LINE_ALPHA;
-    ctx.lineWidth = 1;
-    ctx.stroke();
     ctx.restore();
   }
   for (const s of o.selection ?? []) {

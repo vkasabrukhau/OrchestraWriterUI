@@ -19,8 +19,8 @@ interface EditorState {
   selectedId: string | null;
   /** select only, no dragging on the stage */
   locked: boolean;
+  /** the seating-plan arcs on the stage: an editing aid, off by default, never in video (ADR 0049) */
   showSeating: boolean;
-  showLegend: boolean;
   search: string;
   filter: PartFilter;
   dialog: EditorDialog;
@@ -43,7 +43,6 @@ interface EditorState {
   select: (id: string | null) => void;
   setLocked: (v: boolean) => void;
   setShowSeating: (v: boolean) => void;
-  setShowLegend: (v: boolean) => void;
   setSearch: (v: string) => void;
   setFilter: (v: PartFilter) => void;
   openDialog: (d: EditorDialog) => void;
@@ -57,8 +56,7 @@ interface EditorState {
 const initial = {
   selectedId: null,
   locked: false,
-  showSeating: true,
-  showLegend: true,
+  showSeating: false,
   search: "",
   filter: "all" as PartFilter,
   dialog: null as EditorDialog,
@@ -77,7 +75,6 @@ export const useEditor = create<EditorState>((set, get) => ({
   select: (selectedId) => set({ selectedId }),
   setLocked: (locked) => set({ locked }),
   setShowSeating: (showSeating) => set({ showSeating }),
-  setShowLegend: (showLegend) => set({ showLegend }),
   setSearch: (search) => set({ search }),
   setFilter: (filter) => set({ filter }),
   openDialog: (dialog) => set({ dialog }),

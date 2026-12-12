@@ -65,7 +65,7 @@ export function RhythmLineSettings({ clip, edit }: { clip: RhythmLineClip; edit:
   return (
     <PropSection title="Rhythm line" labelledBy="clip-rhythm-title">
       <p className="text-[10.5px] leading-relaxed text-ink-3">
-        Every visible part lights the line under its seat, in its section&rsquo;s color, when it starts a note. The line takes the conductor point&rsquo;s place while the clip shows.
+        Every visible part lights the line under its seat, in its section&rsquo;s color, when it starts a note..
       </p>
       <div>
         <PropLabel id={`clip-accent-${clip.id}`}>Accent</PropLabel>

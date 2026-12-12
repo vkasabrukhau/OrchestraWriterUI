@@ -8,7 +8,7 @@ import type { InfoMap } from "@/shared/info-map";
 import { emptyMotifMap, type MotifMap } from "@/shared/motifs";
 import { DEFAULT_MOTIF_EFFECTS, type MotifEffects } from "@/shared/motif-effects";
 import { pruneClipParts, withEffectHidden, type EffectClip, type EffectType, type MotifMode } from "@/shared/effect-clips";
-import type { DisplayLayout, DisplaySettings, PartPosition } from "@/shared/project-file";
+import type { DisplayLayout, DisplaySettings, PartPosition, StageText } from "@/shared/project-file";
 import type { ArrangementPresetId } from "@/shared/arrangement";
 import { DEFAULT_SECTION_COLORS, type Section } from "@/shared/sections";
 import { appliedOf, markerBounds, markerPosition, normalizeMarkerLabel, sameMarkerSpot, type ManualMarker, type SyncState } from "@/shared/sync";
@@ -110,6 +110,8 @@ interface ProjectState {
   // display
   setVisible: (id: string, visible: boolean) => void;
   setSectionVisible: (section: Section, visible: boolean) => void;
+  /** show or hide these parts, in one undo step (a color group's eye) */
+  setPartsVisible: (partIds: string[], visible: boolean) => void;
   soloPart: (id: string) => void;
   setPartColor: (id: string, color: string | null, opts?: EditOptions) => void;
   setSectionColor: (section: Section, color: string, opts?: EditOptions) => void;
@@ -161,6 +163,8 @@ interface ProjectState {
   setShowLabels: (v: boolean) => void;
   setLabelMode: (m: DisplaySettings["labelMode"]) => void;
   setReducedMotion: (v: boolean) => void;
+  /** which text the stage and video show and its wording (ADR 0051); a field set to undefined goes back to the default */
+  setStageText: (patch: Partial<StageText>, opts?: EditOptions) => void;
   /** motif progress rings on the stage (ADR 0035) */
   setShowMotifs: (v: boolean) => void;
   /** hide or show one effect type on the stage (ADR 0040) */
@@ -679,6 +683,17 @@ export const useProject = create<ProjectState>((set, get) => {
         return { ...s.display, visibleParts: [...setV] };
       }),
 
+    setPartsVisible: (partIds, visible) =>
+      editDisplay((s) => {
+        if (!s.display || partIds.length === 0) return null;
+        const setV = new Set(s.display.visibleParts);
+        for (const id of partIds) {
+          if (visible) setV.add(id);
+          else setV.delete(id);
+        }
+        return { ...s.display, visibleParts: [...setV] };
+      }),
+
     soloPart: (id) =>
       editDisplay((s) => {
         if (!s.display || !s.infoMap) return null;
@@ -971,6 +986,15 @@ export const useProject = create<ProjectState>((set, get) => {
     setShowLabels: (showLabels) => editDisplay((s) => (s.display ? { ...s.display, showLabels } : null)),
     setLabelMode: (labelMode) => editDisplay((s) => (s.display ? { ...s.display, labelMode } : null)),
     setReducedMotion: (reducedMotion) => editDisplay((s) => (s.display ? { ...s.display, reducedMotion } : null)),
+    setStageText: (patch, opts) =>
+      editDisplay((s) => {
+        if (!s.display) return null;
+        const next: StageText = { ...s.display.stageText, ...patch };
+        for (const k of Object.keys(next) as (keyof StageText)[]) if (next[k] === undefined) delete next[k];
+        const rest: DisplaySettings = { ...s.display };
+        delete rest.stageText;
+        return Object.keys(next).length > 0 ? { ...rest, stageText: next } : rest;
+      }, opts),
     setShowMotifs: (showMotifs) => editDisplay((s) => (s.display ? { ...s.display, showMotifs } : null)),
     setEffectHidden: (type, hidden) =>
       editDisplay((s) => {

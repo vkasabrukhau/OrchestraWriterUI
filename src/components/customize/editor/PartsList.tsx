@@ -1,8 +1,7 @@
 "use client";
 
-import { sectionColor } from "@/lib/visualizer/scene";
 import { useMemo, useState } from "react";
-import { Eye, EyeOff, Search, X } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, MoreHorizontal, Plus, Search, Undo2, X } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
 import { partColor } from "@/lib/visualizer";
@@ -15,21 +14,31 @@ import { nextFreeName } from "@/lib/utils/names";
 import { Dyn } from "@/components/music/Dyn";
 import { EditorButton, FieldBox, ToolButton, bareInput } from "@/components/editor/parts";
 import { toast } from "@/components/ui/toast";
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/Menu";
 import { groupsOf } from "@/lib/visualizer/scene";
+import { MAX_GROUPS } from "@/shared/display";
 import { TextButton, rowPress, tickBox } from "./fields";
 
+/** drag payload type for a part row dragged onto a group */
+const PART_DRAG_MIME = "application/x-ov-part";
+
 /**
- * Every part of the score, grouped by section (ADR 0029): the way to find a
- * part by name, select it (also when it is hidden and so not on the stage),
- * and show or hide a part or a whole section. While playing, each row shows
- * the part's current written dynamic. In Select mode, ticked parts can be
- * made into a color group (ADR 0030).
+ * Every part of the score, grouped by color group (ADR 0029, 0030): a
+ * section's own group, or one the user made. The way to find a part by name,
+ * select it (also when it is hidden and so not on the stage), and show or
+ * hide a part or a whole group. While playing, each row shows the part's
+ * current written dynamic. A part's menu moves it to another group, makes a
+ * new group of it, or takes it out of a group it was added to; a part can
+ * also be dragged onto a group. In Select mode, ticked parts can be made
+ * into a color group.
  */
 export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: DisplaySettings }) {
   const [query, setQuery] = useState("");
   const groups = useMemo(() => partsListModel(infoMap, display, query), [infoMap, display, query]);
   const selectedId = useEditor((s) => s.selectedId);
-  const { setVisible, setSectionVisible } = useProject.getState();
+  const { setVisible, setPartsVisible } = useProject.getState();
+  const resolved = groupsOf(infoMap, display);
+  const [dropOn, setDropOn] = useState<string | null>(null);
   const searchable = infoMap.instruments.length > PARTS_SEARCH_THRESHOLD;
   const total = infoMap.instruments.length;
   const hidden = total - display.visibleParts.length;
@@ -59,6 +68,37 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
     useCustomizeUi.getState().setChecked(null);
     useEditor.getState().select(null);
     useCustomizeUi.getState().setContext({ kind: "group", id });
+  };
+
+  const nameOf = (id: string) => infoMap.instruments.find((i) => i.id === id)?.name ?? id;
+  const groupName = (id: string) => resolved.groups.find((g) => g.id === id)?.name ?? "";
+  const moveTo = (partId: string, groupId: string) => {
+    if (resolved.groupOf[partId] === groupId) return;
+    useProject.getState().moveToGroup([partId], groupId);
+    toast.success(`${nameOf(partId)} moved to ${groupName(groupId)}`);
+  };
+  const ownGroup = (partId: string) => {
+    const from = groupName(resolved.groupOf[partId]);
+    const id = useProject.getState().createGroup(nameOf(partId), [partId]);
+    if (!id) {
+      toast.info(`There can be at most ${MAX_GROUPS} color groups.`);
+      return;
+    }
+    toast.success(`${nameOf(partId)} has its own group`, { description: `Taken out of ${from}.` });
+  };
+  // out of a group it was added to: back to its section's own group
+  const backToSection = (partId: string) => {
+    useProject.getState().ungroupParts([partId]);
+    toast.success(`${nameOf(partId)} is back in ${display.sections[partId] ?? infoMap.instruments.find((i) => i.id === partId)?.section}`);
+  };
+  const openGroup = (id: string) => {
+    useEditor.getState().select(null);
+    useCustomizeUi.getState().setContext({ kind: "group", id });
+  };
+  const newEmptyGroup = () => {
+    const id = useProject.getState().createGroup(nextFreeName("Group", resolved.groups.map((g) => g.name)), []);
+    if (id) openGroup(id);
+    else toast.info(`There can be at most ${MAX_GROUPS} color groups.`);
   };
 
   const select = (id: string) => {
@@ -106,6 +146,12 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
           {selecting ? `${checked.length} ticked` : hidden === 0 ? `All ${total} parts shown` : `${hidden} of ${total} hidden`}
         </span>
         {!selecting && hidden > 0 && <TextButton onClick={showAll}>Show all</TextButton>}
+        {!selecting && (
+          <TextButton onClick={newEmptyGroup} disabled={resolved.groups.length >= MAX_GROUPS}>
+            <Plus size={12} aria-hidden />
+            New group
+          </TextButton>
+        )}
         <TextButton
           onClick={() => {
             useCustomizeUi.getState().setChecked(selecting ? null : []);
@@ -160,27 +206,70 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
 
       <ul aria-label="Parts" className="-mx-1.5 space-y-1.5">
         {groups.map((g) => (
-          <li key={g.section}>
+          <li
+            key={g.id}
+            className={cx("rounded-[var(--radius-sm)]", dropOn === g.id && "bg-accent-soft ring-1 ring-inset ring-accent")}
+            onDragOver={(e) => {
+              if (!Array.from(e.dataTransfer.types).includes(PART_DRAG_MIME)) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "move";
+              if (dropOn !== g.id) setDropOn(g.id);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropOn((cur) => (cur === g.id ? null : cur));
+            }}
+            onDrop={(e) => {
+              const id = e.dataTransfer.getData(PART_DRAG_MIME);
+              setDropOn(null);
+              if (!id) return;
+              e.preventDefault();
+              moveTo(id, g.id);
+            }}
+          >
             <div className="group/part flex h-7 items-center gap-2 pl-1.5 pr-0.5">
               {selecting && (
                 <input
                   type="checkbox"
-                  aria-label={`Tick all ${g.section}`}
-                  checked={g.parts.every((p) => checked.includes(p.id))}
+                  aria-label={`Tick all ${g.name}`}
+                  checked={g.parts.length > 0 && g.parts.every((p) => checked.includes(p.id))}
+                  disabled={g.parts.length === 0}
                   onChange={(e) => tickMany(g.parts.map((p) => p.id), e.target.checked)}
                   className={tickBox}
                 />
               )}
-              <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: sectionColor(display, g.section) }} />
-              <h4 className="min-w-0 flex-1 truncate text-[12px] font-medium text-ink-2">{g.section}</h4>
-              {g.shown < g.total && <span className="tnum shrink-0 text-[11px] text-ink-3">{`${g.shown} of ${g.total} shown`}</span>}
-              {!selecting && <EyeButton visible={g.shown > 0} label={`${g.shown > 0 ? "Hide" : "Show"} all ${g.section}`} onClick={() => setSectionVisible(g.section, g.shown === 0)} />}
+              <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: g.color }} />
+              <button
+                type="button"
+                onClick={() => openGroup(g.id)}
+                title={`Edit ${g.name}`}
+                className="group/row flex h-full min-w-0 flex-1 items-center rounded-[var(--radius-sm)] text-left text-[12px] font-medium text-ink-2 hover:text-ink"
+              >
+                <span className={cx("min-w-0 truncate", rowPress)}>{g.name}</span>
+              </button>
+              {g.total === 0 ? <span className="shrink-0 text-[11px] text-ink-3">empty</span> : g.shown < g.total && <span className="tnum shrink-0 text-[11px] text-ink-3">{`${g.shown} of ${g.total} shown`}</span>}
+              {!selecting && g.total > 0 && (
+                <EyeButton
+                  visible={g.shown > 0}
+                  label={`${g.shown > 0 ? "Hide" : "Show"} all ${g.name}`}
+                  onClick={() => setPartsVisible(infoMap.instruments.filter((i) => resolved.groupOf[i.id] === g.id).map((i) => i.id), g.shown === 0)}
+                />
+              )}
             </div>
-            <ul aria-label={g.section}>
+            {g.total === 0 && <p className="pb-1 pl-5.5 pr-1.5 text-[11.5px] text-ink-3">Drag a part here, or use a part&rsquo;s ⋯ menu.</p>}
+            <ul aria-label={g.name}>
               {g.parts.map((p) => {
                 const selected = selectedId === p.id;
                 return (
-                  <li key={p.id} className={cx("group/part flex h-7 items-center gap-1 rounded-[var(--radius-sm)] pr-0.5 transition-colors duration-100", selected ? "bg-accent-soft" : "hover:bg-paper-3")}>
+                  <li
+                    key={p.id}
+                    draggable={!selecting}
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData(PART_DRAG_MIME, p.id);
+                      e.dataTransfer.effectAllowed = "move";
+                    }}
+                    onDragEnd={() => setDropOn(null)}
+                    className={cx("group/part flex h-7 items-center gap-1 rounded-[var(--radius-sm)] pr-0.5 transition-colors duration-100", selected ? "bg-accent-soft" : "hover:bg-paper-3")}
+                  >
                     {selecting && (
                       <input
                         type="checkbox"
@@ -203,6 +292,17 @@ export function PartsList({ infoMap, display }: { infoMap: InfoMap; display: Dis
                         {!p.visible && <span className="sr-only">(hidden)</span>}
                       </span>
                     </button>
+                    {!selecting && (
+                      <PartMenu
+                        name={p.name}
+                        group={g}
+                        others={resolved.groups.filter((x) => x.id !== g.id)}
+                        canCreate={resolved.groups.length < MAX_GROUPS}
+                        onMove={(to) => moveTo(p.id, to)}
+                        onOwn={() => ownGroup(p.id)}
+                        onRemove={() => backToSection(p.id)}
+                      />
+                    )}
                     <EyeButton visible={p.visible} label={`${p.visible ? "Hide" : "Show"} ${p.name}`} onClick={() => setVisible(p.id, !p.visible)} />
                   </li>
                 );
@@ -221,8 +321,79 @@ function LiveDynamic({ id }: { id: string }) {
   return dyn ? <Dyn value={dyn} size="sm" className="shrink-0 text-ink-2" /> : null;
 }
 
+/** A row's button that stays out of sight until the row (`group/part`) is under the pointer or the button has focus; always there without a pointer. */
+const revealed = "opacity-0 transition-opacity duration-100 focus-visible:opacity-100 group-hover/part:opacity-100 [@media(hover:none)]:opacity-100";
+
+/** A part's ⋯ menu: move it to another group, give it its own group, or take it out of a group it was added to. */
+function PartMenu({
+  name,
+  group,
+  others,
+  canCreate,
+  onMove,
+  onOwn,
+  onRemove,
+}: {
+  name: string;
+  group: { name: string; section?: string; total: number };
+  others: { id: string; name: string; section?: string; rule: { hue: { base: string } } }[];
+  canCreate: boolean;
+  onMove: (groupId: string) => void;
+  onOwn: () => void;
+  onRemove: () => void;
+}) {
+  const custom = !group.section;
+  return (
+    <Menu
+      align="end"
+      sideOffset={4}
+      ariaLabel={`Group for ${name}`}
+      trigger={
+        // out of sight until its row is under the pointer, it has focus or its menu is open
+        <ToolButton
+          label={`Change ${name}'s group`}
+          tip="Change group"
+          size="sm"
+          tipSide="left"
+          quiet
+          className={cx(revealed, "data-[state=open]:bg-accent-soft data-[state=open]:text-ink data-[state=open]:opacity-100")}
+        >
+          <MoreHorizontal size={13} aria-hidden />
+        </ToolButton>
+      }
+    >
+      {custom ? (
+        <MenuItem icon={<Undo2 size={14} />} onSelect={onRemove}>
+          Remove from {group.name}
+        </MenuItem>
+      ) : (
+        <MenuItem icon={<X size={14} />} onSelect={onOwn} disabled={!canCreate || group.total <= 1}>
+          Remove from {group.name}
+        </MenuItem>
+      )}
+      {custom && (
+        <MenuItem icon={<Plus size={14} />} onSelect={onOwn} disabled={!canCreate || group.total <= 1}>
+          New group with {name}
+        </MenuItem>
+      )}
+      {others.length > 0 && (
+        <>
+          <MenuSeparator />
+          <MenuLabel>Move to</MenuLabel>
+          {others.map((o) => (
+            <MenuItem key={o.id} icon={<span className="block h-2.5 w-2.5 rounded-full" style={{ background: o.rule.hue.base }} />} onSelect={() => onMove(o.id)}>
+              <span className="min-w-0 flex-1 truncate">{o.name}</span>
+              <ArrowRight size={12} className="shrink-0 text-ink-3" aria-hidden />
+            </MenuItem>
+          ))}
+        </>
+      )}
+    </Menu>
+  );
+}
+
 /**
- * Show or hide a part (or a section). A shown part's eye stays out of sight
+ * Show or hide a part (or a group). A shown part's eye stays out of sight
  * until its row is under the pointer or the button has focus, so the column
  * reads as a list of what is hidden; a hidden part's closed eye always shows.
  */
@@ -233,7 +404,7 @@ function EyeButton({ visible, label, onClick }: { visible: boolean; label: strin
       size="sm"
       tipSide="left"
       onClick={onClick}
-      className={cx(visible && "opacity-0 transition-opacity duration-100 focus-visible:opacity-100 group-hover/part:opacity-100 [@media(hover:none)]:opacity-100")}
+      className={cx(visible && revealed)}
     >
       {visible ? <Eye size={13} aria-hidden /> : <EyeOff size={13} aria-hidden className="text-ink-3" />}
     </ToolButton>

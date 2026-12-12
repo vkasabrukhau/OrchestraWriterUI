@@ -1,4 +1,4 @@
-import { BG_FRAG, BG_VERT, FINISH_FRAG, FINISH_VERT, LINE_FRAG, LINE_VERT, ORB_FRAG, ORB_VERT, SHADE_FRAG, SHADE_MAX_HOLES, SHADE_VERT } from "./shaders";
+import { BG_FRAG, BG_VERT, FINISH_FRAG, FINISH_VERT, LINE_FRAG, LINE_VERT, ORB_FRAG, ORB_VERT, POOL_FRAG, SHADE_FRAG, SHADE_MAX_HOLES, SHADE_VERT } from "./shaders";
 import type { GlowFrame, Vec3 } from "./frame";
 import type { GlowRenderer } from "../renderer";
 
@@ -60,7 +60,7 @@ export class GlowRendererError extends Error {}
 export class WebGLGlowRenderer implements GlowRenderer {
   private canvas: HTMLCanvasElement | OffscreenCanvas | null = null;
   private gl: WebGL2RenderingContext | null = null;
-  private programs: Record<"bg" | "shade" | "orb" | "line" | "finish", Program> | null = null;
+  private programs: Record<"bg" | "shade" | "pool" | "orb" | "line" | "finish", Program> | null = null;
   private buffers: WebGLBuffer[] = [];
   private sceneTex: WebGLTexture | null = null;
   private sceneFbo: WebGLFramebuffer | null = null;
@@ -136,6 +136,7 @@ export class WebGLGlowRenderer implements GlowRenderer {
     this.programs = {
       bg: this.program(BG_VERT, BG_FRAG, quad),
       shade: this.program(SHADE_VERT, SHADE_FRAG, quad),
+      pool: this.program(SHADE_VERT, POOL_FRAG, quad),
       orb: this.program(ORB_VERT, ORB_FRAG, quad),
       line: this.program(LINE_VERT, LINE_FRAG, line),
       finish: this.program(FINISH_VERT, FINISH_FRAG, quad),
@@ -224,6 +225,16 @@ export class WebGLGlowRenderer implements GlowRenderer {
         this.set1(p.shade, "alpha", sh.alpha);
         gl.uniform1i(this.loc(p.shade, "count"), count);
         if (count > 0) gl.uniform3fv(this.loc(p.shade, "holes"), this.holeData(sh.holes, count));
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      // then a warm pool on the paper under each spotlit part (ink too, so it adds)
+      this.use(p.pool);
+      for (const sh of frame.shade) {
+        const count = Math.min(SHADE_MAX_HOLES, Math.floor(sh.holes.length / 3));
+        if (!(sh.alpha > 0) || count === 0) continue;
+        this.set1(p.pool, "alpha", sh.alpha);
+        gl.uniform1i(this.loc(p.pool, "count"), count);
+        gl.uniform3fv(this.loc(p.pool, "holes"), this.holeData(sh.holes, count));
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
     }

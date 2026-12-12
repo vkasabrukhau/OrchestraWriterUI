@@ -4,7 +4,21 @@ import { useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Copy, CopyPlus, Play, Plus, Scissors, SlidersHorizontal } from "lucide-react";
 import type { InfoMap } from "@/shared/info-map";
 import type { DisplaySettings } from "@/shared/project-file";
-import { DEFAULT_MOVEMENT, flatRule, layerFree, layerOf, layerStack, type ColorRule, type Movement, type Transform, type TransformLayer } from "@/shared/display";
+import {
+  DEFAULT_MOVEMENT,
+  DEFAULT_TRANSFORM_LABEL,
+  LABEL_SIZE_RANGE,
+  LABEL_TEXT_MAX,
+  flatRule,
+  layerFree,
+  layerOf,
+  layerStack,
+  type ColorRule,
+  type Movement,
+  type Transform,
+  type TransformLabel,
+  type TransformLayer,
+} from "@/shared/display";
 import { useEditor } from "@/lib/store/editor";
 import { toast } from "@/components/ui/toast";
 import { groupsOf } from "@/lib/visualizer/scene";
@@ -19,7 +33,8 @@ import { Segmented } from "@/components/ui/Segmented";
 import { FieldBox, ToolButton, bareInput } from "@/components/editor/parts";
 import { PanelSection } from "@/components/editor/PanelSection";
 import { barNumber } from "@/components/music/bars";
-import { Blocks, Caption, Row, SliderRow, SwitchRow, TextButton, rowPress } from "./fields";
+import { Blocks, Caption, Row, SliderRow, Stack, SwitchRow, TextButton, rowPress, segmentedFull } from "./fields";
+import { PaletteColor } from "./palette";
 import { PullControls, RuleRows, TargetPicker } from "./rules";
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -106,7 +121,7 @@ export function TransformContext({ infoMap, display, clip }: { infoMap: InfoMap;
   };
 
   const section = (id: EditorSectionId, title: string, on: boolean, setOn: (v: boolean) => void, children: ReactNode) => (
-    <PanelSection id={`editor-${id}`} title={title} summary={on ? "Changes" : "As is"} open={open.includes(id)} onToggle={(solo) => toggle(id, solo)}>
+    <PanelSection id={`editor-${id}`} title={title} open={open.includes(id)} onToggle={(solo) => toggle(id, solo)}>
       <SwitchRow label={`Change ${title.toLowerCase()}`} checked={on} onChange={setOn} />
       {on && children}
     </PanelSection>
@@ -274,9 +289,120 @@ export function TransformContext({ infoMap, display, clip }: { infoMap: InfoMap;
         (on) => update({ size: on ? 1.3 : undefined }),
         <SliderRow label="Glow size" value={clip.size ?? 1} min={0.3} max={3} step={0.05} format={pct} onChange={(size, merge) => update({ size }, merge ? "size" : undefined)} reset={1} />,
       )}
+
+      <PanelSection id="editor-t-label" title="Label" open={open.includes("t-label")} onToggle={(solo) => toggle("t-label", solo)}>
+        <LabelSettings key={clip.id} clip={clip} update={update} />
+      </PanelSection>
     </>
   );
 }
+
+/** Text on the stage while this transform is (ADR 0050): what it says, how it looks, where it sits. */
+function LabelSettings({ clip, update }: { clip: Transform; update: (patch: Partial<Omit<Transform, "id">>, merge?: string) => void }) {
+  const label = clip.label;
+  const [draft, setDraft] = useState<string | null>(null);
+  const set = (patch: Partial<TransformLabel>, merge?: string) => label && update({ label: { ...label, ...patch } }, merge);
+  return (
+    <div>
+      <SwitchRow label="Show a label" checked={Boolean(label)} onChange={(on) => update({ label: on ? { ...DEFAULT_TRANSFORM_LABEL, text: clip.name } : undefined })} />
+      {label && (
+        <>
+          <Stack label="Text">
+            <textarea
+              value={draft ?? label.text}
+              rows={2}
+              maxLength={LABEL_TEXT_MAX}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                // an empty label isn't saved: the last text stays until there is new text
+                if (e.target.value.trim()) set({ text: e.target.value }, "label-text");
+              }}
+              onBlur={() => setDraft(null)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  (e.target as HTMLTextAreaElement).blur();
+                }
+              }}
+              aria-label="Label text"
+              // a well like `FieldBox`: it rises to a white field with a hairline while the focus is inside
+              className="block w-full resize-y rounded-[var(--radius-sm)] border border-transparent bg-paper-3 px-2.5 py-1.5 text-[12px] text-ink outline-none transition-[background-color,border-color,box-shadow] duration-150 placeholder:text-ink-3 focus-visible:border-line-strong focus-visible:bg-paper-2 focus-visible:shadow-[0_0_0_3px_var(--accent-soft)]!"
+            />
+          </Stack>
+          <Row label="Font">
+            <Segmented
+              size="sm"
+              ariaLabel="Label font"
+              value={label.font}
+              onChange={(font) => set({ font })}
+              options={[
+                { value: "serif", label: "Serif" },
+                { value: "sans", label: "Sans" },
+              ]}
+            />
+            <span className="ml-auto flex items-center gap-0.5">
+              <ToolButton label="Bold" size="sm" pressed={label.bold} onClick={() => set({ bold: !label.bold })} className="text-[13px] font-bold">
+                B
+              </ToolButton>
+              <ToolButton label="Italic" size="sm" pressed={label.italic} onClick={() => set({ italic: !label.italic })} className="font-serif text-[13px] italic">
+                I
+              </ToolButton>
+            </span>
+          </Row>
+          <Row label="Color">
+            <PaletteColor value={label.color} onChange={(color) => set({ color }, "label-color")} onPick={(color) => set({ color })} label="Label color" />
+          </Row>
+          <SliderRow label="Size" value={label.size} min={LABEL_SIZE_RANGE.min} max={LABEL_SIZE_RANGE.max} step={1} format={(v) => `${Math.round(v)} px`} onChange={(size, merge) => set({ size: Math.round(size) }, merge ? "label-size" : undefined)} reset={DEFAULT_TRANSFORM_LABEL.size} />
+          <Stack label="Alignment">
+            <Segmented
+              size="sm"
+              ariaLabel="Label alignment"
+              value={label.align}
+              onChange={(align) => set({ align })}
+              options={[
+                { value: "left", label: "Left" },
+                { value: "center", label: "Center" },
+                { value: "right", label: "Right" },
+              ]}
+              className={segmentedFull}
+            />
+          </Stack>
+          <SwitchRow label="Box" ariaLabel="Box behind the label" checked={label.box} onChange={(box) => set({ box })} />
+          <Row label="Position" hint="Pick a spot, or drag the label on the stage. It shows while this transform does, fading with it, on the stage and in the video." className="py-1">
+            <div role="group" aria-label="Label position" className="grid shrink-0 grid-cols-3 gap-0.5 rounded-[var(--radius-sm)] bg-paper-3 p-0.5">
+              {LABEL_SPOTS.map((spot) => {
+                const on = Math.abs(label.x - spot.x) < 0.01 && Math.abs(label.y - spot.y) < 0.01;
+                return (
+                  <button
+                    key={spot.name}
+                    type="button"
+                    aria-label={spot.name}
+                    aria-pressed={on}
+                    title={spot.name}
+                    onClick={() => set({ x: spot.x, y: spot.y, align: spot.align })}
+                    className={cx("press h-4 w-6 rounded-[var(--radius-xs)]", on ? "bg-accent" : "bg-paper-2 hover:bg-paper-4")}
+                  />
+                );
+              })}
+            </div>
+          </Row>
+        </>
+      )}
+    </div>
+  );
+}
+
+const LABEL_SPOTS: Array<{ name: string; x: number; y: number; align: TransformLabel["align"] }> = [
+  { name: "Top left", x: 0.05, y: 0.1, align: "left" },
+  { name: "Top center", x: 0.5, y: 0.1, align: "center" },
+  { name: "Top right", x: 0.95, y: 0.1, align: "right" },
+  { name: "Middle left", x: 0.05, y: 0.5, align: "left" },
+  { name: "Center", x: 0.5, y: 0.5, align: "center" },
+  { name: "Middle right", x: 0.95, y: 0.5, align: "right" },
+  { name: "Bottom left", x: 0.05, y: 0.88, align: "left" },
+  { name: "Bottom center", x: 0.5, y: 0.88, align: "center" },
+  { name: "Bottom right", x: 0.95, y: 0.88, align: "right" },
+];
 
 function BarSelect({ infoMap, value, onChange, label }: { infoMap: InfoMap; value: number; onChange: (i: number) => void; label: string }) {
   return (
