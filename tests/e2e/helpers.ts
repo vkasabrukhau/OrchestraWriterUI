@@ -348,8 +348,31 @@ export async function previewBar(page: Page): Promise<number> {
  * Sets a native color input the way the picker does: the value through the
  * prototype setter (React tracks the instance one), then input and change.
  */
+/**
+ * Set a color picker to `hex`. A palette picker (a button named `label`) opens
+ * its palette and sets the custom color inside it; a bare native input is set
+ * directly.
+ */
 export async function pickColor(page: Page, label: string, hex: string, scope = page.locator("body")): Promise<void> {
-  await scope.getByLabel(label, { exact: true }).evaluate((el, value) => {
+  const button = scope.getByRole("button", { name: label, exact: true });
+  if ((await button.count()) > 0) {
+    await button.click();
+    const pop = page.getByRole("dialog", { name: `${label}: palette` });
+    await setColorInput(pop.getByLabel(`${label}: custom color`, { exact: true }), hex);
+    await page.keyboard.press("Escape");
+    await expect(pop).toBeHidden();
+    return;
+  }
+  await setColorInput(scope.getByLabel(label, { exact: true }), hex);
+}
+
+/** The color a palette picker (a button named `label`) shows. */
+export function pickerColor(scope: Locator, label: string): Promise<string | null> {
+  return scope.getByRole("button", { name: label, exact: true }).getAttribute("data-color");
+}
+
+async function setColorInput(input: Locator, hex: string): Promise<void> {
+  await input.evaluate((el, value) => {
     const input = el as HTMLInputElement;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));

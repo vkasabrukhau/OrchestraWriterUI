@@ -75,8 +75,13 @@ export function SwatchRow({ colors, value, onPick, name }: { colors: string[]; v
   );
 }
 
-/** The ▾ beside a color picker: the active palette's colors, a palette switch, and a way to keep this color. */
-export function PalettePopover({ value, onPick, label }: { value: string; onPick: (hex: string) => void; label: string }) {
+/**
+ * A color picker that starts from the palette: the swatch opens the active
+ * palette's colors (a click picks one and closes), a palette switch, the full
+ * picker under "Custom color" (`onCustom`, live while dragging), and a way to
+ * keep this color in your palette.
+ */
+export function PalettePopover({ value, onPick, onCustom, label }: { value: string; onPick: (hex: string) => void; onCustom?: (hex: string) => void; label: string }) {
   const { palette } = useActivePalette();
   const [open, setOpen] = useState(false);
   const own = !palette.id.startsWith("preset-");
@@ -84,8 +89,15 @@ export function PalettePopover({ value, onPick, label }: { value: string; onPick
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button type="button" aria-label={`${label}: palette`} title="Pick from a palette" className="grid h-5 w-4 place-items-center rounded-[3px] text-ink-3 hover:bg-paper-3 hover:text-ink">
-          <ChevronDown size={12} aria-hidden />
+        <button
+          type="button"
+          aria-label={label}
+          data-color={value.toLowerCase()}
+          title={`${value.toUpperCase()}: pick from the palette`}
+          className="inline-flex h-6 items-center gap-0.5 rounded-[4px] pr-0.5 hover:bg-paper-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+        >
+          <span aria-hidden className="h-6 w-6 rounded-[3px] shadow-sm ring-1 ring-black/10" style={{ background: value }} />
+          <ChevronDown size={12} aria-hidden className="text-ink-3" />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -107,6 +119,13 @@ export function PalettePopover({ value, onPick, label }: { value: string; onPick
               setOpen(false);
             }}
           />
+          {onCustom && (
+            <label className="flex items-center gap-2 border-t border-line pt-2 text-[11.5px] text-ink-2">
+              <ColorSwatch shape="square" value={value} onChange={onCustom} label={`${label}: custom color`} />
+              <span className="flex-1">Custom color</span>
+              <span className="tnum text-ink-3">{value.toUpperCase()}</span>
+            </label>
+          )}
           <div className="flex items-center justify-between gap-2 border-t border-line pt-1.5 text-[11.5px]">
             {own ? (
               <LinkButton
@@ -274,10 +293,7 @@ function PaletteEditor({ palette }: { palette: Palette }) {
 /** A color picker with its palette ▾ (the native input keeps `label`). */
 export function PaletteColor({ value, onChange, onPick, label }: { value: string; onChange: (hex: string) => void; onPick?: (hex: string) => void; label: string }) {
   return (
-    <span className="inline-flex items-center gap-0.5">
-      <ColorSwatch shape="square" value={value} onChange={onChange} label={label} />
-      <PalettePopover value={value} onPick={onPick ?? onChange} label={label} />
-    </span>
+    <PalettePopover value={value} onPick={onPick ?? onChange} onCustom={onChange} label={label} />
   );
 }
 
